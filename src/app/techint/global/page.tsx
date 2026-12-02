@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { DiscoverySummary } from "@/components/techint/discovery-summary";
 import { NodeGlobalView } from "@/components/techint/node-global-view";
-import { globalRangeSchema } from "@/lib/baykush-node/range";
+import { globalRangeSchema, sourceStatusRangeForGlobal } from "@/lib/baykush-node/range";
 import { getNodeChanges,getNodeComparisons,getNodeDiscoverySummary,getNodeMeasurements,getNodeRoutingMeasurements,getNodeRoutingStatus,getNodeSourceStatus } from "@/lib/baykush-node/queries";
 import { requireUser } from "@/lib/auth";
 import { NodeClientError } from "@/lib/baykush-node/errors";
@@ -11,7 +11,7 @@ function safeNodeFailureCode(error:unknown){return error instanceof NodeClientEr
 function latestGeneratedAt(...values:(string|undefined)[]){return values.filter((value):value is string=>Boolean(value)).sort().at(-1)??new Date().toISOString();}
 
 export default async function Page({searchParams}:{searchParams:Promise<{range?:string}>}){await requireUser();const query=await searchParams;const range=globalRangeSchema.catch('24h').parse(query.range);// Prioritize the two essential reads. If both fail, do not flood the Node with optional requests.
-const sourceStatusRange=range==="30d"?"24h":range;
+const sourceStatusRange=sourceStatusRangeForGlobal(range);
 // 30D source-status coverage aggregation is expensive; show recent operational health
 // with its own explicitly labelled 24H scope, never as 30D coverage.
 const [status,measurements]=await Promise.allSettled([getNodeSourceStatus(sourceStatusRange),getNodeMeasurements(range)]);
