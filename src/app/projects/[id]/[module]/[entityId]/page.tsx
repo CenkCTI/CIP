@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ThreatBehaviorProfile } from "@/components/attack/threat-behavior-profile";
 import { CtiDelete, CtiForm } from "@/components/cti-forms";
 import {
   ActorProfileHeader,
@@ -285,10 +286,13 @@ export default async function Detail({
   searchParams,
 }: {
   params: Promise<{ id: string; module: string; entityId: string }>;
-  searchParams: Promise<{ historical?: string }>;
+  searchParams: Promise<{ historical?: string; profilePage?: string; compare?: string }>;
 }) {
   const { id, module, entityId } = await params;
-  const showHistorical = (await searchParams).historical === "1";
+  const query = await searchParams;
+  const showHistorical = query.historical === "1";
+  const requestedProfilePage = Number(query.profilePage ?? 1);
+  const profilePage = Number.isSafeInteger(requestedProfilePage) && requestedProfilePage >= 1 && requestedProfilePage <= 10000 ? requestedProfilePage : 1;
   if (!ctiTabs.includes(module as never)) notFound();
   const tab = module as keyof typeof entityTables;
   const { supabase, user } = await requireUser();
@@ -659,6 +663,9 @@ export default async function Detail({
         </article>
       )}
 
+      {(tab === "actors" || tab === "campaigns" || tab === "malware") && (
+        <ThreatBehaviorProfile projectId={id} module={tab} profileId={entityId} page={profilePage} compare={typeof query.compare === "string" ? query.compare : undefined} entity={row as Row} />
+      )}
       <SourceAnnotationSupport projectId={id} items={sourceSupport as Row[]} />
       {tab === "actors" ? (
         <SourceAttributionClaims

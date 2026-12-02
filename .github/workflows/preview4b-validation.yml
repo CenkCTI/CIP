@@ -5,11 +5,12 @@ on:
     paths:
       - 'src/lib/processing/**'
       - 'src/lib/attack/**'
+      - 'src/components/attack/**'
       - 'src/app/projects/**'
       - 'src/components/investigations/**'
-      - 'supabase/migrations/*preview4b*'
+      - 'supabase/migrations/*preview4*'
       - 'scripts/*preview4b*'
-      - 'tests/*preview4b*'
+      - 'tests/*preview4*'
       - '.github/workflows/preview4b-validation.yml'
 permissions:
   contents: read
@@ -30,7 +31,7 @@ jobs:
         run: |
           node scripts/generate-preview4b-mapping-seed.mjs > "$RUNNER_TEMP/preview4b-seed.sql"
           node --input-type=module -e 'import {readFileSync} from "node:fs";import assert from "node:assert/strict";const seed=readFileSync(process.env.RUNNER_TEMP+"/preview4b-seed.sql","utf8");const sql=readFileSync("supabase/migrations/202612020094_preview4b_attack_mapping.sql","utf8");assert(sql.includes(seed),"Database seed must exactly match installed catalog");'
-      - run: npm test -- tests/preview4b-processing-queue.test.ts tests/preview4b-mapping.test.ts tests/preview4b-mapping-panel.test.tsx tests/investigation-workspace-nav.test.ts tests/stage3-source-reader-processing.test.ts
+      - run: npm test -- tests/preview4b-processing-queue.test.ts tests/preview4b-mapping.test.ts tests/preview4b-mapping-panel.test.tsx tests/investigation-workspace-nav.test.ts tests/stage3-source-reader-processing.test.ts tests/preview4c-fusion.test.ts tests/preview4d-behavior.test.ts tests/preview4e-structured.test.ts tests/preview4f-profiles.test.tsx
       - run: npm run typecheck
       - run: npm run lint
   postgres:
