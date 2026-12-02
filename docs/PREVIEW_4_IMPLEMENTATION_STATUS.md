@@ -22,7 +22,7 @@
 | 4D | Implemented, locally validated and committed as `99d73ce`; CI pending |
 | 4E | Implemented and locally validated; commit/CI pending |
 | 4F | Threat Behavior Profiles implemented; verify final 4F CI and browser acceptance separately |
-| 4G | Deferred until P0 acceptance |
+| 4G | Detection Opportunities and Navigator export implemented; final acceptance pending |
 
 No production deployment, merge or migration execution. Draft PR only.
 
@@ -70,3 +70,10 @@ No production deployment, merge or migration execution. Draft PR only.
 - Descriptive comparisons validate two existing profiles within the same owned Investigation; exact shared/only-A/only-B counts, up to 50 displayed techniques per category, explicitly bounded entity picker (100 per type), no similarity score or probability. Profile source context is kept separate.
 - Initial 4F CI 46879537828 completed both isolated PostgreSQL 16 fresh/upgrade migration chains (including B/C/D/E and F SQL tests), targeted tests and typecheck. Final refinements add verified parent links, navigation, and rendered UI tests; verify final CI separately.
 - The existing Ubuntu-latest PostgreSQL installation jobs remain infrastructure failures; the dedicated disposable PostgreSQL service runs the actual migrations. Real authenticated browser acceptance remains unverified. P1/4G not started.
+
+## PREVIEW-4G — Detection Opportunities and Navigator Export (2026-12-02)
+- User explicitly requested the optional P1 slice and database application. A–F dedicated SQL/targeted gates and full Stage 3 application CI passed at 79cb360; authenticated browser acceptance was not demonstrated. P1 implementation does not waive that release gate.
+- Pinned raw STIX v20.1 checksum verified; extracted actual active detects/mitigates relationships from detection strategies and course-of-action objects. CI extraction 46881077274 covered 706 technique IDs. Checked-in gzip is compared byte-for-byte (after decompression) against deterministic regenerated JSON. No runtime network requirement.
+- Migration 099: owner-scoped single analyst opportunity per canonical technique, optional project-scoped evidence, revision conflict detection and RPC-only writes. No deployed rule or coverage model. Existing evidence deletion is restricted while linked; clear the optional evidence selection first.
+- Navigator official v5.3.2 layer-format 4.5: explicit selected technique UUIDs validated against owner/project, unique active official IDs, categorical colors (no numeric score), local JSON attachment, no automatic upload. Unknown/revoked/deprecated omitted; private source passages, comments, storage paths, credentials, private URLs and unselected rationale excluded. Investigation name explicitly approved.
+- Final migration/application CI and live schema verification recorded in PR; browser acceptance remains separate.
