@@ -1,7 +1,8 @@
 "use client";
 
 import { AttackMatrixPicker } from "@/components/attack/attack-matrix-picker";
-import { insertAttackReferences } from "@/lib/attack/editor-insert";
+import { FusionDocumentPicker } from "@/components/fusion/fusion-document-picker";
+import { insertAttackReferences,insertFusionReferences } from "@/lib/attack/editor-insert";
 import { useMemo, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { WorkspaceExplorer, type ExplorerFolder } from "@/components/document-workspace/workspace-explorer";
@@ -134,7 +135,7 @@ export function NotesWorkspace({ projectId, folders, notes, activeNoteId }: Prop
                 <SaveState status={autosave.status} retry={() => void autosave.retry()} />
               </div>
               <Toolbar editor={editor} />
-              <div className="border-b border-slate-800 px-4 py-2"><AttackMatrixPicker projectId={projectId} mode="document" label="Insert ATT&CK TTP table" onInsert={rows=>insertAttackReferences(editor,rows)}/></div>
+              <div className="flex flex-wrap gap-2 border-b border-slate-800 px-4 py-2"><AttackMatrixPicker projectId={projectId} mode="document" label="Insert ATT&CK TTP table" onInsert={rows=>insertAttackReferences(editor,rows)}/><FusionDocumentPicker projectId={projectId} onInsert={(rows,summary)=>insertFusionReferences(editor,rows,summary)}/></div>
               <div className="mx-auto max-w-4xl"><EditorContent editor={editor} /></div>
             </>
           )}

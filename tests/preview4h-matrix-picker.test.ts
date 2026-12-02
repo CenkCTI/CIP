@@ -23,3 +23,15 @@ describe("Full ATT&CK picker",()=>{
   expect(result.success).toBe(true);expect(JSON.stringify(blocks)).toContain("PowerShell (Sub-technique)");expect(JSON.stringify(blocks)).toContain("not an assessment");
  });
 });
+
+import {fusionReferenceTable} from "@/lib/fusion/document-references";
+describe("Fusion document references",()=>{
+ it("copies explicit selected record snapshots and excludes summaries by default",()=>{
+  const record={id:"test-uuid",type:"RESEARCH_NOTE",title:"Selected note",summary:"Sensitive summary"};
+  const blocks=fusionReferenceTable([record,record],false);
+  expect(parseJsonDoc({type:"doc",attrs:{version:1},content:blocks}).success).toBe(true);
+  expect(JSON.stringify(blocks)).toContain("Selected note");
+  expect(JSON.stringify(blocks)).not.toContain("Sensitive summary");
+  expect(JSON.stringify(fusionReferenceTable([record],true))).toContain("Sensitive summary");
+ });
+});

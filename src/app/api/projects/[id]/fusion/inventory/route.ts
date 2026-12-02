@@ -26,6 +26,16 @@ export async function GET(req:NextRequest,{params}:{params:Promise<{id:string}>}
   const context=await requireOwnedProject(projectId);
   const {supabase}=context;
   const q=req.nextUrl.searchParams;
+  if(q.get("mode")==="document"){
+   const type=q.get("type")||"",term=scrub(q.get("q")??""),page=pageOf(q.get("page"));
+   if(type&&!recordTypes.safeParse(type).success)return NextResponse.json({error:"Invalid record type"},{status:400,headers:{"Cache-Control":"private, no-store"}});
+   let request=supabase.from("fusion_inventory_items").select("record_id,record_type,title,summary",{count:"exact"}).eq("project_id",projectId);
+   if(type)request=request.eq("record_type",type);
+   if(term)request=request.ilike("title",`%${term}%`);
+   const result=await request.order("title").order("record_type").order("record_id").range((page-1)*25,page*25-1);
+   if(result.error)throw Error("Unable to load authorized document references");
+   return NextResponse.json({items:(result.data??[]).map(row=>({id:row.record_id,type:row.record_type,title:String(row.title??"Untitled").slice(0,500),summary:String(row.summary??"").slice(0,300)})),total:result.count??0,page},{headers:{"Cache-Control":"private, no-store"}});
+  }
   if(q.get("mode")==="lookup"){
    const kind=kinds.parse(q.get("kind"));
    const {table,field}=config[kind];
