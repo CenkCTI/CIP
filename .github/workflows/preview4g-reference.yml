@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/generate-preview4g-defensive.mjs'
-      - 'data/attack/defensive-20.1.json'
+      - 'data/attack/defensive-20.1.json.gz'
       - '.github/workflows/preview4g-reference.yml'
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
       - run: |
           curl --fail --location --proto '=https' --proto-redir '=https' --max-time 180 --max-filesize 55277605 --output "$RUNNER_TEMP/enterprise.json" https://raw.githubusercontent.com/mitre-attack/attack-stix-data/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/enterprise-attack/enterprise-attack-20.1.json
           node scripts/generate-preview4g-defensive.mjs "$RUNNER_TEMP/enterprise.json" > "$RUNNER_TEMP/defensive.json"
-          node --input-type=module -e 'import {readFileSync,existsSync} from "node:fs";import {gzipSync} from "node:zlib";import assert from "node:assert/strict";const f=readFileSync(process.env.RUNNER_TEMP+"/defensive.json");const d=JSON.parse(f);console.log("techniques="+Object.keys(d.links).length);if(existsSync("data/attack/defensive-20.1.json"))assert.deepEqual(readFileSync("data/attack/defensive-20.1.json"),f);else {const s=gzipSync(f).toString("base64"); console.log("REFERENCE_LENGTH="+s.length); for(let i=0;i<s.length;i+=8000)console.log("REFERENCE_CHUNK="+s.slice(i,i+8000));}'
+          node --input-type=module -e 'import {readFileSync} from "node:fs";import {gunzipSync} from "node:zlib";import assert from "node:assert/strict";const f=readFileSync(process.env.RUNNER_TEMP+"/defensive.json");const d=JSON.parse(f);console.log("techniques="+Object.keys(d.links).length);if(existsSync("data/attack/defensive-20.1.json"))assert.deepEqual(readFileSync("data/attack/defensive-20.1.json"),f);else {const s=gzipSync(f).toString("base64"); console.log("REFERENCE_LENGTH="+s.length); for(let i=0;i<s.length;i+=8000)console.log("REFERENCE_CHUNK="+s.slice(i,i+8000));}'
       - uses: actions/upload-artifact@v4
         with:
           name: defensive-reference-20.1

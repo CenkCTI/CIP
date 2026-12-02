@@ -87,4 +87,5 @@ SQL
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview4d-behavior-postgres-acceptance.sql"
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview4e-structured-postgres-acceptance.sql"
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview4f-profiles-postgres-acceptance.sql"
-echo "PASS: PREVIEW-4B/4C/4D/4E/4F $MODE migrations, provenance, Fusion, assessments, SAT dependencies and RLS"
+"${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview4g-postgres-acceptance.sql"
+echo "PASS: PREVIEW-4B/4C/4D/4E/4F/4G $MODE migrations, provenance, Fusion, assessments, SAT dependencies and RLS"

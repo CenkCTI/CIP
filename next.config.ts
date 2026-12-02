@@ -5,7 +5,9 @@ const nextConfig: NextConfig = {
   // outside the Next.js server bundler. Browser PDF viewing is unaffected.
   serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas"],
   outputFileTracingIncludes: {
-    "/projects/*/*/*": ["./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],
+    "/api/projects/*/attack-export": ["./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],
+    "/projects/*/attack-export": ["./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],
+    "/projects/*/*/*": ["./data/attack/defensive-20.1.json.gz", "./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],
     "/projects/*": ["./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],
     "/api/projects/*/attack-techniques/*": ["./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],
     "/api/projects/*/attack-catalog": ["./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],

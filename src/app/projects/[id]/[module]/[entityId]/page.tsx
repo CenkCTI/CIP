@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { DetectionOpportunity } from "@/components/attack/detection-opportunity";
 import { ThreatBehaviorProfile } from "@/components/attack/threat-behavior-profile";
 import { CtiDelete, CtiForm } from "@/components/cti-forms";
 import {
@@ -666,6 +667,7 @@ export default async function Detail({
       {(tab === "actors" || tab === "campaigns" || tab === "malware") && (
         <ThreatBehaviorProfile projectId={id} module={tab} profileId={entityId} page={profilePage} compare={typeof query.compare === "string" ? query.compare : undefined} entity={row as Row} historical={showHistorical} />
       )}
+      {tab === "mitre" && <DetectionOpportunity projectId={id} techniqueId={entityId} attackId={ss(row.technique_id)} />}
       <SourceAnnotationSupport projectId={id} items={sourceSupport as Row[]} />
       {tab === "actors" ? (
         <SourceAttributionClaims
