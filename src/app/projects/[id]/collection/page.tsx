@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { loadCollectionMetrics } from "@/lib/analysis/annotation-credibility/collection-metrics";
 import { notFound } from "next/navigation";
 
@@ -5,12 +6,23 @@ import { CollectionWorkspace } from "@/components/investigations/collection/coll
 import { requireOwnedProject } from "@/lib/projects/ownership";
 
 export default async function CollectionPage({
-  params,
+  params, searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ gap?:string; requirement?:string }>;
 }) {
   const { id } = await params;
   const context = await requireOwnedProject(id).catch(() => notFound());
+  const query = await searchParams;
+  const gap = z.uuid().safeParse(query?.gap);
+  const requirement = z.uuid().safeParse(query?.requirement);
+  const focus = gap.success ? gap.data : requirement.success ? requirement.data : null;
+  const related = focus ? await context.supabase.from("structured_analysis_entries")
+    .select("session_id").eq("project_id",context.projectId).eq("archived",false)
+    .in("kind",["FEEDBACK","CONVERSION"]).eq("data->>recordId",focus).limit(30) : {data:[],error:null};
+  const analysisIds=[...new Set((related.data??[]).map(row=>row.session_id))];
+  const analyses=analysisIds.length ? await context.supabase.from("structured_analysis_sessions")
+    .select("id,title").eq("project_id",context.projectId).in("id",analysisIds) : {data:[],error:null};
 
   const [
     projectResult,
@@ -91,6 +103,10 @@ export default async function CollectionPage({
 
   return (
     <CollectionWorkspace
+      key={focus ?? id}
+      focusedGapId={gap.success ? gap.data : undefined}
+      focusedRequirementId={requirement.success ? requirement.data : undefined}
+      originatingAnalyses={analyses.data ?? []}
       projectId={context.projectId}
       project={projectResult.data}
       metrics={metrics}

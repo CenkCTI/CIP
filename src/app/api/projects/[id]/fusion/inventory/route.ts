@@ -1,3 +1,4 @@
+import { materialTypes } from "@/lib/analysis/structured/schema";
 import { loadAnnotationQuality } from "@/lib/analysis/annotation-credibility/queries";
 import { NextRequest,NextResponse } from "next/server";
 import { z } from "zod";
@@ -78,7 +79,16 @@ export async function GET(req:NextRequest,{params}:{params:Promise<{id:string}>}
   for(const row of sources.data??[])labels[row.id]=row.title;
   for(const row of gaps.data??[])labels[row.id]=row.description;
   for(const row of requirements.data??[])labels[row.id]=row.requirement;
-  return NextResponse.json({item,relatedQuality,relatedTruncated:relatedIds.length>100,reviewStatus:sourceReview.data?.review_status??null,manual:entries,
+  const analysisLinks=materialTypes.some(type=>type===recordType)
+    ? await supabase.from("structured_analysis_entries").select("session_id").eq("project_id",projectId)
+      .eq("kind","MATERIAL").eq("archived",false).eq("data->>type",recordType).eq("data->>recordId",recordId).limit(30)
+    : {data:[]};
+  const analysisIds=[...new Set((analysisLinks.data??[]).map(link=>link.session_id))];
+  const usedInAnalysis=analysisIds.length
+    ? await supabase.from("structured_analysis_sessions").select("id,title,method,status").eq("project_id",projectId)
+      .in("id",analysisIds).order("updated_at",{ascending:false})
+    : {data:[]};
+  return NextResponse.json({item,usedInAnalysis:usedInAnalysis.data??[],relatedQuality,relatedTruncated:relatedIds.length>100,reviewStatus:sourceReview.data?.review_status??null,manual:entries,
    countries:linkRows.map(l=>({
     id:l.id,country_iso2:countryIndex[l.investigation_country_id]??null,
     relation_type:l.relation_type,rationale:l.rationale

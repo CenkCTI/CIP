@@ -60,6 +60,8 @@ export function getInvestigationNavGroups(projectId: string): InvestigationNavGr
       label: "02 — Analysis & Reporting",
       description: "Analyze evidence, evaluate explanations and produce intelligence products.",
       items: [
+        page("analysis", "Structured Analysis"),
+        page("judgments", "Analytical Judgments"),
         page("canvas", "Analysis Canvas"),
         page("fusion", "Fusion Workspace"),
         tab("mitre", "MITRE ATT&CK", true),

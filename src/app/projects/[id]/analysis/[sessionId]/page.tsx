@@ -1,0 +1,196 @@
+import Link from "next/link";
+import { SignpostsWorkspace } from "@/components/analysis/structured/signposts-workspace";
+
+import { AchWorkspace, type AchRole } from "@/components/analysis/structured/ach-workspace";
+import type { HypothesisVersion } from "@/lib/analysis/hypotheses/schema";
+
+import { QicWorkspace } from "@/components/analysis/structured/qic-workspace";
+import type { QicSnapshot } from "@/lib/analysis/structured/qic";
+
+import { BrainstormWorkspace, AssumptionsWorkspace, type SessionChoice } from "@/components/analysis/structured/brainstorm-workspace";
+
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { requireOwnedProject } from "@/lib/projects/ownership";
+import { label, materialLink, materialRoles, materialTypes, methods, type AnalysisEntry, type AnalysisSession, type Material } from "@/lib/analysis/structured/schema";
+import { materialChoices, pageOf, value, type Search } from "@/lib/analysis/structured/queries";
+import { MutationForm } from "@/components/analysis/structured/mutation-form";
+import { envelope, ArchiveEntry, EntryForm, MaterialContext, Picker, SessionFeedback, SessionFindings, SessionRelations } from "@/components/analysis/structured/session-tools";
+import { options, prose, select, sessionFields } from "@/components/analysis/structured/fields";
+
+export default async function SessionPage({ params, searchParams }: {
+  params: Promise<{id:string;sessionId:string}>; searchParams: Promise<Search>;
+}) {
+  const { id, sessionId } = await params;
+  if (!z.uuid().safeParse(sessionId).success) notFound();
+  const context = await requireOwnedProject(id).catch(() => notFound());
+  const { supabase, projectId } = context;
+  const filters = await searchParams;
+  const page = pageOf(filters.history);
+  const base = `/projects/${projectId}/analysis`;
+  const root = `${base}/${sessionId}`;
+  const endpoint = `/api/projects/${projectId}/analysis/sessions`;
+  const pickId = z.uuid().safeParse(filters.pickId);
+  const pickType = z.enum(materialTypes).safeParse(filters.pickType);
+  const [sessionResult, entriesResult, dependencies, revisions, questions, related, gapResult, requirementResult, choices, chosen] = await Promise.all([
+    supabase.from("structured_analysis_directory_v1").select("*").eq("project_id",projectId).eq("id",sessionId).maybeSingle(),
+    supabase.from("structured_analysis_entries").select("*").eq("project_id",projectId).eq("session_id",sessionId).eq("archived",false).limit(600),
+    supabase.from("structured_analysis_dependencies_v1").select("id,kind,current_basis").eq("project_id",projectId).eq("session_id",sessionId).limit(600),
+    supabase.from("structured_analysis_revisions").select("id,revision,saved_at,actor,change",{count:"exact"}).eq("project_id",projectId)
+      .eq("session_id",sessionId).order("revision",{ascending:false}).range((page-1)*15,page*15-1),
+    supabase.from("investigation_questions").select("id,question").eq("project_id",projectId).order("sort_order").limit(100),
+    supabase.from("structured_analysis_sessions").select("id,title,method,revision,status").eq("project_id",projectId).neq("id",sessionId).order("title").limit(100),
+    supabase.from("investigation_information_gaps").select("id,description").eq("project_id",projectId).order("sort_order").limit(100),
+    supabase.from("collection_requirements").select("id,requirement").eq("project_id",projectId).order("sort_order").limit(100),
+    materialChoices(context,filters),
+    pickId.success && pickType.success
+      ? supabase.rpc("structured_material_v1",{p_project:projectId,p_type:pickType.data,p_id:pickId.data})
+      : {data:null,error:null},
+  ]);
+  if (sessionResult.error || entriesResult.error || revisions.error) return <p role="alert" className="card text-amber-200">Analytical session storage unavailable.</p>;
+  if (!sessionResult.data) notFound();
+  const session=sessionResult.data as AnalysisSession;
+  const entries=(entriesResult.data ?? []) as AnalysisEntry[];
+  const qicScope=session.method==="QIC"?entries.find(entry=>entry.kind==="QIC_SCOPE"):undefined;
+  const qic=qicScope?await supabase.rpc("structured_qic_snapshot_v1",{
+    p:projectId,s:sessionId,scope:qicScope.data.scope,refs:qicScope.data.material,
+  }):{data:null,error:null};
+  const memberIds=entries.filter(e=>e.kind==="ACH_HYPOTHESIS").map(e=>String(e.data.hypothesisId));
+  const [achWarnings, achAssumptions, achRoles, achMembers]=session.method==="ACH"?await Promise.all([
+    supabase.from("structured_ach_dependencies_v1").select("id,review_required").eq("project_id",projectId).eq("session_id",sessionId).limit(600),
+    supabase.from("structured_analysis_entries").select("id,data").eq("project_id",projectId).eq("kind","ASSUMPTION").eq("archived",false)
+      .order("updated_at",{ascending:false}).limit(150),
+    memberIds.length?supabase.from("analytic_hypothesis_evidence_current_v1").select("hypothesis_id,role,source_label_snapshot,claim_summary_snapshot")
+      .eq("project_id",projectId).in("hypothesis_id",memberIds).order("reviewed_at",{ascending:false}).limit(40):{data:[],error:null},
+    memberIds.length?supabase.from("analytic_hypothesis_current_v1").select("*").eq("project_id",projectId).in("hypothesis_id",memberIds):{data:[],error:null},
+  ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null}];
+  const signpostWarnings=session.method==="ISC"?await supabase.from("structured_signpost_dependencies_v1")
+    .select("id,overdue,review_required").eq("project_id",projectId).eq("session_id",sessionId).limit(100):{data:[],error:null};
+  const iscAssumptions=session.method==="ISC"?await supabase.from("structured_analysis_entries").select("id,data")
+    .eq("project_id",projectId).eq("kind","ASSUMPTION").eq("archived",false).limit(150):{data:[],error:null};
+  const materials=entries.filter(entry=>entry.kind==="MATERIAL");
+  const linkedTerm=value(filters.linkedQ).slice(0,100).toLocaleLowerCase();
+  const linkedType=z.enum(materialTypes).safeParse(filters.linkedType);
+  const visibleMaterials=materials.filter(e=>(!linkedType.success || e.data.type===linkedType.data)
+    && (!linkedTerm || (e.data.basis as Material).label.toLocaleLowerCase().includes(linkedTerm)));
+  const selected=materials.find(entry=>entry.id===filters.inspect) ?? materials[0];
+  const baseline=selected?.data.basis as Material | undefined;
+  const current=new Map((dependencies.data??[]).map(row=>[row.id,row.current_basis as Material|null]));
+  const live=selected ? current.get(selected.id) : null;
+  const changed=Boolean(baseline && JSON.stringify(baseline)!==JSON.stringify(live));
+  const [judgmentLinks, provenance]=await Promise.all([
+    supabase.from("structured_judgment_sessions_v1").select("judgment_id,title,status").eq("project_id",projectId)
+      .eq("session_id",sessionId).limit(30),
+    baseline?supabase.from("fusion_inventory_items").select("gap_ids,requirement_ids,preview_text").eq("project_id",projectId)
+      .eq("record_type",baseline.type).eq("record_id",baseline.id).maybeSingle():{data:null,error:null},
+  ]);
+  const tools={session,endpoint,entries};
+  const questionOptions=(questions.data??[]).map(q=>({value:q.id,label:q.question}));
+  const [hypothesisResult, assumptionResult] = (["KAC","ACH","ISC"].includes(session.method)) ? await Promise.all([
+    supabase.from("analytic_hypothesis_current_v1").select("*").eq("project_id",projectId).order("title").limit(100),
+    supabase.from("structured_assumption_dependencies_v1").select("id,review_required").eq("project_id",projectId).eq("session_id",sessionId).limit(600),
+  ]) : [{data:[]},{data:[]}];
+  const hypothesisOptions=(hypothesisResult.data??[]).map(h=>({value:h.hypothesis_id,label:h.title}));
+  const assumptionWarnings=new Set((assumptionResult.data??[]).filter(row=>row.review_required).map(row=>row.id as string));
+  const linkedSessions=(related.data??[]) as SessionChoice[];
+  const candidates=(related.data??[]).map(s=>({value:s.id,label:s.title}));
+  const feedbackTargets=[
+    ...(gapResult.data??[]).map(g=>({value:g.id,label:`INFORMATION_GAP · ${g.description}`})),
+    ...(requirementResult.data??[]).map(r=>({value:r.id,label:`COLLECTION_REQUIREMENT · ${r.requirement}`})),
+  ];
+  return <section className="mx-auto max-w-[1650px] space-y-4 pb-10">
+    <header className="card">
+      <Link href={base} className="text-sm text-amber-300 underline">Structured Analysis</Link>
+      <p className="citem-label mt-2">{methods[session.method].title} · {label(session.status)} · Revision {session.revision}</p>
+      <h1 className="mt-1 break-words text-2xl font-semibold">{session.title}</h1>
+      <p className="mt-2 whitespace-pre-wrap break-words text-sm text-stone-300">{session.question}</p>
+      <Link className="mt-2 inline-block text-sm text-amber-300 underline" href={`/projects/${projectId}/judgments?session=${sessionId}`}>
+        Create or link Analytical Judgment
+      </Link>
+      {Boolean(judgmentLinks.data?.length) && <ul className="mt-2 space-y-1 text-xs">
+        {judgmentLinks.data?.map(item=><li key={item.judgment_id}><Link className="text-amber-300 underline"
+          href={`/projects/${projectId}/judgments/${item.judgment_id}`}>{item.title}</Link> · {label(item.status)}</li>)}
+      </ul>}
+      {session.review_required && <p className="mt-2 font-semibold text-amber-300">Review Required</p>}
+      {session.status==="ARCHIVED" && <p className="mt-2 text-sm text-stone-400">Archived session. Restore it to resume editing.</p>}
+      {session.limitations && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-stone-400">Limitations · {session.limitations}</p>}
+      <details className="mt-3"><summary className="cursor-pointer text-sm text-amber-300">Session scope and lifecycle</summary>
+        <MutationForm className="mt-2" endpoint={endpoint} submit="Save session revision" fields={sessionFields(questionOptions,session)}
+          defaults={{...session,questionId:session.question_id,reviewOn:session.review_on}}
+          envelope={envelope(session)} fixed={{op:"METADATA"}} />
+      </details>
+    </header>
+    <div className="grid items-start gap-3 xl:grid-cols-[minmax(230px,0.8fr)_minmax(0,2fr)_minmax(245px,0.9fr)]">
+      <aside className="min-w-0 space-y-3">
+        <section className="card">
+          <h2 className="font-semibold">Session material</h2>
+          {!materials.length && <p className="text-xs text-stone-400">No material linked.</p>}
+          {materials.length>0&&<form className="mt-2 space-y-1" action={root}>
+            <label className="block text-xs">Search linked material<input className="field mt-1" name="linkedQ" maxLength={100} defaultValue={value(filters.linkedQ)} /></label>
+            <label className="block text-xs">Linked type<select className="field mt-1" name="linkedType" defaultValue={value(filters.linkedType)}><option value="">All types</option>
+              {materialTypes.map(type=><option key={type} value={type}>{label(type)}</option>)}</select></label>
+            <button type="submit" className="citem-button-ghost">Filter references</button>
+          </form>}
+          <ul className="mt-2 max-h-80 space-y-1 overflow-auto">{visibleMaterials.map(entry=><li key={entry.id}>
+            <Link aria-current={entry.id===selected?.id?"true":undefined} className="block rounded border border-stone-800 px-2 py-1 text-xs text-amber-300"
+              id={entry.id} href={`${root}?inspect=${entry.id}`}>{(entry.data.basis as Material).label} · {label(String(entry.data.role))}</Link>
+          </li>)}</ul>
+        </section>
+        <Picker tools={tools} filters={filters} choices={choices} picked={chosen.data as Material|null} />
+        {chosen.error && <p className="text-sm text-amber-300" role="alert">Selected material unavailable.</p>}
+      </aside>
+      <div className="min-w-0 space-y-3">
+        {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions}
+          selected={value(filters.idea)} page={pageOf(filters.ideaPage)} signposts judgments/>}
+        {session.method==="KAC" && <AssumptionsWorkspace tools={tools} criticality={value(filters.criticality)} status={value(filters.assumptionStatus)}
+          sessions={linkedSessions} hypotheses={hypothesisOptions} requiresReview={assumptionWarnings} selected={value(filters.assumption)}/>}
+        {session.method==="QIC" && <QicWorkspace tools={tools} snapshot={qic.data as QicSnapshot|null} unavailable={Boolean(qic.error)}/>}
+        {session.method==="ACH" && <AchWorkspace tools={tools} filters={filters}
+          hypotheses={[...new Map(([...(hypothesisResult.data??[]),...(achMembers.data??[])] as HypothesisVersion[])
+            .map(h=>[h.hypothesis_id,h])).values()]}
+          assumptions={(achAssumptions.data??[]).map(row=>({value:row.id,label:String(row.data.statement)}))}
+          warningIds={new Set((achWarnings.data??[]).filter(row=>row.review_required).map(row=>row.id as string))}
+          roles={(achRoles.data??[]) as AchRole[]} unavailable={Boolean(achWarnings.error||achAssumptions.error||achRoles.error||achMembers.error)}/>}
+        {session.method==="ISC" && <SignpostsWorkspace tools={tools} hypotheses={hypothesisOptions}
+          assumptions={(iscAssumptions.data??[]).map(row=>({value:row.id,label:String(row.data.statement)}))}
+          warnings={new Map((signpostWarnings.data??[]).map(row=>[row.id,{overdue:row.overdue,review_required:row.review_required}]))}
+          unavailable={Boolean(signpostWarnings.error||iscAssumptions.error)}/>}
+        <SessionFindings tools={tools}/>
+        <SessionFeedback tools={tools} targets={feedbackTargets} current={current} initialOrigin={value(filters.feedback)}/>
+        <SessionRelations tools={tools} candidates={candidates}/>
+        <section className="card">
+          <h2 className="font-semibold">Revision history</h2>
+          <ol className="mt-2 space-y-2">{(revisions.data ?? []).map(row=><li key={row.id}>
+            <details><summary className="cursor-pointer text-sm text-amber-300">Revision {row.revision} · {row.saved_at.slice(0,10)} · {row.change.entry?.kind ?? row.change.op}</summary>
+              <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded bg-black/40 p-2 text-xs">{JSON.stringify(row.change,null,2)}</pre>
+            </details></li>)}</ol>
+          <div className="mt-2 flex gap-3 text-sm text-amber-300">
+            {page>1 && <Link href={`${root}?history=${page-1}`}>Newer revisions</Link>}
+            {(revisions.count??0)>page*15 && <Link href={`${root}?history=${page+1}`}>Older revisions</Link>}
+          </div>
+        </section>
+      </div>
+      <aside className="card min-w-0 space-y-3">
+        <h2 className="font-semibold">Material inspector</h2>
+        {baseline && selected ? <>
+          <Link className="break-words text-sm text-amber-300 underline" href={materialLink(projectId,baseline)}>{baseline.label} · Original record</Link>
+          {changed && <p className="text-sm font-semibold text-amber-300">Review Required</p>}
+          {provenance.data?.preview_text && <p className="break-words text-xs text-stone-400">{provenance.data.preview_text.slice(0,320)}</p>}
+          {(provenance.data?.gap_ids ?? []).slice(0,10).map((id:string)=><Link className="block text-xs text-amber-300 underline"
+            key={id} href={`/projects/${projectId}/collection?gap=${id}#${id}`}>Linked gap · {id.slice(0,8)}</Link>)}
+          {(provenance.data?.requirement_ids ?? []).slice(0,10).map((id:string)=><Link className="block text-xs text-amber-300 underline"
+            key={id} href={`/projects/${projectId}/collection?requirement=${id}#${id}`}>Linked requirement · {id.slice(0,8)}</Link>)}
+          <h3 className="text-xs font-semibold">At assessment</h3>
+          <MaterialContext material={baseline}/>
+          <h3 className="text-xs font-semibold">Current quality</h3>
+          <MaterialContext material={live}/>
+          {live?.availability==="AVAILABLE" && <EntryForm tools={tools} kind="MATERIAL" entry={selected}
+            data={{type:baseline.type,recordId:baseline.id}} fields={[
+              select("role","Reference role",options(materialRoles)),prose("reason","Review rationale",10,2000),
+            ]} defaults={{role:selected.data.role}} submit="Save reviewed basis" />}
+          <ArchiveEntry tools={tools} entry={selected} submit="Remove session reference"/>
+        </> : <p className="text-sm text-stone-400">Choose a linked material record to inspect its provenance.</p>}
+      </aside>
+    </div>
+  </section>;
+}
