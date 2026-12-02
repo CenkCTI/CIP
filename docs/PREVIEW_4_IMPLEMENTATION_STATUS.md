@@ -15,7 +15,7 @@
 | Slice | Status |
 | --- | --- |
 | 4.0 | Partial remote audit; local baseline and full source audit pending |
-| 4A | Partial: pinned local-file importer, pure lookup/search and synthetic fixture checks; official data and integration pending |
+| 4A | Catalog implementation delivered; official import and targeted offline smoke passed; final repository-wide quality gates pending |
 | 4B | Not implemented |
 | 4C | Not implemented |
 | 4D | Not implemented |
@@ -29,3 +29,9 @@ No production deployment, merge or migration execution. Draft PR only.
 - Pinned upstream commit f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7 and blob 4acfc94abd56693ca590ccab493c087deaa7cfb5, 55,277,605 bytes. Full raw fetch also exceeded connector limit. No official SHA-256 claimed.
 - Added standalone STIX parser, offline import CLI, license, bounded search/lookup and synthetic fixture checks. Executed 13 pure JavaScript fixture checks in the available execution isolate; all passed. Node CLI, committed Node test runner, npm checks and full dataset import not executed. No application mutation or DB behavior changed.
 - Official full-bundle validation and repository lint/typecheck/test/build remain mandatory gates before 4B. Historical tactic/sub-technique edge cases must be checked against the real pinned release.
+
+## PREVIEW-4A — continuation (2026-12-02)
+- Fixed Node test/Vitest incompatibility observed in run 46855618247 (1,485 tests passed, catalog suite failed to load).
+- Official full-bundle import succeeded in GitHub Actions runs 46859177323, 46859367672 and 46859741973. Pinned SHA-256: 539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5. Artifact SHA-256: 76ae2da5dbc9da3a93fc410e909ccd7df7490abdbfcd48f7dcf96afd9579c214. Deterministic two-pass import, 15 tactics, 867 technique records, 497 sub-techniques, 149 revoked, 12 deprecated, 16 historical sub-techniques with no active parent. No fabricated records.
+- Added server-only offline loader, shared pinned release metadata, bounded gzip loading, artifact checksum verification, legacy resolution and targeted fixture tests. CI run 46859741973 passed targeted tests, official import and offline lookup. Generated gzip is attached to the branch with uncompressed checksum. No production changes, no DB migration, no 4B implementation.
+- Full repository CI on final code remains to be verified; existing Phase 2.1A workflow failed before migration tests because PostgreSQL socket was unavailable (run 46859367772). No /workspace/CIP checkout or authorized browser/DB environment here. Do not equate catalog tests with end-to-end application or database acceptance. Do not start 4B until user directs and applicable gates are resolved.
