@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const queueStates = ["UNPROCESSED","PROCESSED","IGNORED","ALL","INELIGIBLE"] as const;
-export const queueTypes = ["HIGHLIGHT","UNDERLINE","REGION","NOTE"] as const;
+export const queueTypes = ["HIGHLIGHT","UNDERLINE","REGION"] as const;
 export const queueOutputs = ["INDICATOR","MALWARE","CVE","MITRE_TECHNIQUE","CAMPAIGN","THREAT_ACTOR","ATTRIBUTION_CLAIM","TIMELINE_EVENT","SOURCE_CLAIM"] as const;
 const schema = z.object({
   state:z.enum(queueStates).catch("UNPROCESSED"),
