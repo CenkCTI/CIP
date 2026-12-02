@@ -3,13 +3,14 @@ import Link from "next/link";
 import { useMemo,useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AttackWorkspaceData,AttackWorkspaceRecord } from "@/lib/attack/workspace";
+import { AttackMatrixPicker } from "./attack-matrix-picker";
 import { BehavioralAssessmentPanel } from "./behavioral-assessment-panel";
 
 const assessmentLabel=(value?:string)=>({SUSPECTED:"Suspected",ASSESSED_OBSERVED:"Assessed observed",INCONCLUSIVE:"Inconclusive",ASSESSED_NOT_OBSERVED:"Assessed not observed"}[value??""]??"Not assessed");
 const statusTone=(record?:AttackWorkspaceRecord)=>record?.assessment?.status==="ASSESSED_OBSERVED"?"border-emerald-800 text-emerald-200":record?.assessment?.status==="SUSPECTED"?"border-amber-800 text-amber-200":record?.assessment?.status==="INCONCLUSIVE"?"border-orange-900 text-orange-200":record?.assessment?.status==="ASSESSED_NOT_OBSERVED"?"border-sky-900 text-sky-200":record?"border-stone-600 text-stone-200":"border-stone-800 text-stone-500";
 
 export function AdversaryBehaviorWorkspace({projectId,data}:{projectId:string;data:AttackWorkspaceData}){
- const router=useRouter();const [view,setView]=useState<"matrix"|"techniques"|"profiles">("matrix"),[scope,setScope]=useState<"project"|"catalog">("project");
+ const router=useRouter();const [view,setView]=useState<"matrix"|"techniques"|"profiles">("matrix"),[scope,setScope]=useState<"project"|"catalog">("catalog");
  const [query,setQuery]=useState(""),[tactic,setTactic]=useState(""),[platform,setPlatform]=useState(""),[assessment,setAssessment]=useState(""),[mapping,setMapping]=useState(""),[source,setSource]=useState(""),[entity,setEntity]=useState("");
  const [selected,setSelected]=useState<string|null>(null),[expanded,setExpanded]=useState(false),[openParents,setOpenParents]=useState<Set<string>>(new Set()),[detail,setDetail]=useState<Record<string,unknown>|null>(null),[adding,setAdding]=useState(false),[error,setError]=useState("");
  const recordByAttack=useMemo(()=>new Map(data.records.map(record=>[record.attackId,record])),[data.records]);
@@ -24,8 +25,8 @@ export function AdversaryBehaviorWorkspace({projectId,data}:{projectId:string;da
   if(assessment&&(assessment==="NOT_ASSESSED"?Boolean(record?.assessment):record?.assessment?.status!==assessment))return false;
   if(mapping&&!record?.mappingContexts.includes(mapping))return false;if(source==="yes"&&!record?.sourceCount||source==="no"&&Boolean(record?.sourceCount))return false;
   const related=(record?.actorCount??0)+(record?.campaignCount??0)+(record?.malwareCount??0);if(entity==="yes"&&!related||entity==="no"&&Boolean(related))return false;
-  if(technique.parentAttackId&&!openParents.has(technique.parentAttackId))return false;return true;
- }),[data.techniques,recordByAttack,scope,expanded,query,tactic,platform,assessment,mapping,source,entity,openParents]);
+  if(view==="matrix"&&!q&&technique.parentAttackId&&!openParents.has(technique.parentAttackId))return false;return true;
+ }),[data.techniques,recordByAttack,scope,expanded,query,tactic,platform,assessment,mapping,source,entity,openParents,view]);
  const selectedCatalog=selected?catalogByAttack.get(selected):undefined,selectedRecord=selected?recordByAttack.get(selected):undefined;
  async function inspect(attackId:string){setSelected(attackId);setDetail(null);setError("");const response=await fetch(`/api/projects/${projectId}/attack-techniques/${attackId}`,{cache:"no-store"});const body=await response.json();if(response.ok)setDetail(body.technique);else setError(body.error??"Official definition unavailable");}
  async function addTechnique(){if(!selected)return;setAdding(true);setError("");const response=await fetch(`/api/projects/${projectId}/attack-techniques/${selected}`,{method:"POST"});const body=await response.json();if(!response.ok)setError(body.error??"Technique could not be added");else router.refresh();setAdding(false);}
@@ -36,11 +37,11 @@ export function AdversaryBehaviorWorkspace({projectId,data}:{projectId:string;da
   <header><p className="citem-label">Analysis &amp; Reporting</p><h2 className="mt-1 text-2xl font-semibold text-stone-100">Adversary Behavior Analysis</h2>
    <p className="mt-1 max-w-4xl text-sm text-stone-500">Official ATT&amp;CK references, Investigation mappings and analyst assessments remain separate. A mapped technique is not automatically detected, observed, corroborated or attributed.</p></header>
   <div className="grid gap-2 sm:grid-cols-4 lg:grid-cols-8">{[["Investigation techniques",data.records.length],["With source mappings",counts.mapped],["Without provenance",counts.unprovenanced],["Reviewed assessments",counts.reviewed],["Suspected",counts.suspected],["Inconclusive",counts.inconclusive],["Review required",counts.stale],["Legacy unresolved",counts.legacy]].map(([label,value])=><div key={String(label)} className="rounded border border-stone-800 bg-[#14191d] p-3"><strong className="text-lg text-stone-200">{value}</strong><p className="text-[11px] text-stone-500">{label}</p></div>)}</div>
-  <Link href={`/projects/${projectId}/attack-export`} className="citem-button-ghost">Export Navigator layer</Link>
+  <div className="flex flex-wrap gap-2"><AttackMatrixPicker projectId={projectId} label="Select TTPs from full ATT&CK matrix"/><Link href={`/projects/${projectId}/attack-export`} className="citem-button-ghost">Export Navigator layer</Link></div>
   <div className="flex flex-wrap gap-2">{(["matrix","techniques","profiles"] as const).map(item=><button key={item} onClick={()=>setView(item)} className={`rounded border px-3 py-2 text-sm ${view===item?"border-amber-700 text-amber-200":"border-stone-800 text-stone-500"}`}>{item[0].toUpperCase()+item.slice(1)}</button>)}</div>
   {view!=="profiles"&&<div className="rounded border border-stone-800 bg-[#111518] p-3"><div className="grid gap-2 md:grid-cols-4 lg:grid-cols-7">
    <input aria-label="Technique search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search ID or technique" className="field"/>
-   <select aria-label="Catalog scope" value={scope} onChange={e=>setScope(e.target.value as "project"|"catalog")} className="field"><option value="project">Investigation only</option><option value="catalog">Catalog reference</option></select>
+   <select aria-label="Catalog scope" value={scope} onChange={e=>setScope(e.target.value as "project"|"catalog")} className="field"><option value="project">Investigation only</option><option value="catalog">Full Enterprise catalog</option></select>
    <select aria-label="Tactic" value={tactic} onChange={e=>setTactic(e.target.value)} className="field"><option value="">All tactics</option>{data.tactics.map(t=><option key={t.attackId} value={t.attackId}>{t.name}</option>)}</select>
    <select aria-label="Platform" value={platform} onChange={e=>setPlatform(e.target.value)} className="field"><option value="">All platforms</option>{platforms.map(v=><option key={v}>{v}</option>)}</select>
    <select aria-label="Assessment" value={assessment} onChange={e=>setAssessment(e.target.value)} className="field"><option value="">All assessment states</option><option value="NOT_ASSESSED">Not assessed</option>{["SUSPECTED","ASSESSED_OBSERVED","INCONCLUSIVE","ASSESSED_NOT_OBSERVED"].map(v=><option key={v} value={v}>{assessmentLabel(v)}</option>)}</select>

@@ -1,4 +1,5 @@
 "use client";
+import { AttackMatrixPicker } from "./attack-matrix-picker";
 import { useState,useTransition } from "react";
 import { createAnnotationOutput } from "@/app/projects/[id]/source-processing-actions";
 import { mappingContexts,type CatalogSearchResponse,type CatalogSearchItem } from "@/lib/attack/mapping-contract";
@@ -23,7 +24,7 @@ export function AttackMappingPanel({projectId,sourceId,annotation,aiCandidate,on
   const acceptedSuggestion=Boolean(suggested&&selected&&suggested.techniqueId.trim().toUpperCase()===selected.attackId);
   const annotationId=String(annotation.id);
   const wording=String(annotation.selected_text??annotation.comment??"").trim();
-  function search(nextOffset:number,filters={query,tactic,platform,status}){
+  function search(nextOffset:number,filters={query,tactic,platform,status},chooseId?:string){
     setSelected(null);setResult(null);setMessage({});setSearched(filters);
     startSearch(async()=>{
       try{
@@ -31,7 +32,7 @@ export function AttackMappingPanel({projectId,sourceId,annotation,aiCandidate,on
         const res=await fetch(`/api/projects/${projectId}/attack-catalog?${q}`,{cache:"no-store"});
         if(!res.ok){setMessage({error:res.status===503?"Catalog or Investigation lookup unavailable.":"Catalog search failed."});return;}
         const data=await res.json() as CatalogSearchResponse;
-        setResult(data);setAvailableTactics(data.tactics);setAvailablePlatforms(data.platforms);setOffset(nextOffset);
+        setResult(data);setAvailableTactics(data.tactics);setAvailablePlatforms(data.platforms);setOffset(nextOffset);if(chooseId)setSelected(data.items.find(t=>t.attackId===chooseId)??null);
       }catch{setMessage({error:"Catalog search unavailable."});}
     });
   }
@@ -39,6 +40,7 @@ export function AttackMappingPanel({projectId,sourceId,annotation,aiCandidate,on
     <h3 className="citem-label">ATT&CK catalog · Create or link</h3>
     <p className="text-xs text-stone-400">Choose a taxonomy reference explicitly. Mapping is not confirmation of use or maliciousness.</p>
     {suggested&&<p className="text-xs text-amber-300">AI SUGGESTION: {suggested.techniqueId} · Search and confirm a catalog result. Nothing has been saved.</p>}
+    <AttackMatrixPicker projectId={projectId} mode="select" label="Choose technique from full ATT&CK matrix" onSelect={row=>{setQuery(row.attackId);setTactic("");setPlatform("");setStatus("active");search(0,{query:row.attackId,tactic:"",platform:"",status:"active"},row.attackId);}}/>
     <form className="grid gap-2 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();search(0);}}>
       <label>Technique ID, name or parent<input className="field" value={query} maxLength={200} onChange={e=>setQuery(e.currentTarget.value)}/></label>
       <label>Status<select className="field" value={status} onChange={e=>setStatus(e.currentTarget.value)}><option value="active">Active</option><option value="historical">Historical</option><option value="all">All</option></select></label>

@@ -1,4 +1,5 @@
 "use client";
+import { AttackMatrixPicker } from "@/components/attack/attack-matrix-picker";
 import { AnnotationCredibilitySummary } from "@/components/analysis/annotation-credibility-panel";
 import type { AnnotationQuality } from "@/lib/analysis/annotation-credibility/schema";
 import { informationCredibilityGrades } from "@/lib/analysis/credibility/schema";
@@ -40,7 +41,7 @@ export function FusionInventory({projectId,items,count,labels,filters,assignment
    <div><p className="citem-label">Investigation / Fusion</p>
     <h1 className="mt-1 text-2xl font-semibold text-[#e8e1d6]">Evidence Inventory</h1>
     <p className="mt-1 text-xs text-stone-500">Canonical investigation records · Source reporting is not an analyst assessment</p></div>
-   <div className="text-right text-xs text-stone-400"><strong className="text-lg text-amber-300">{count.toLocaleString()}</strong><span className="block">unique matching records</span></div>
+   <div className="flex items-center gap-3"><AttackMatrixPicker projectId={projectId} label="Add TTPs from ATT&CK matrix"/><div className="text-right text-xs text-stone-400"><strong className="text-lg text-amber-300">{count.toLocaleString()}</strong><span className="block">unique matching records</span></div></div>
   </header>
   {!assignmentReady&&<p role="status" className="rounded border border-amber-900 bg-[#2b2119] p-3 text-sm text-amber-200">Existing Inventory remains readable. Inline assignments require Supabase migration 076 before editing.</p>}
   {credibilityFilterUnavailable && <p role="status" className="card text-amber-300">Annotation credibility filter unavailable. Showing records with the other active filters.</p>}
