@@ -9,6 +9,8 @@ import { useRouter } from "next/navigation";
 import countries from "@/lib/fusion/countries.json";
 import {FusionInventoryProcessing} from "./fusion-inventory-processing";
 import { inventoryDetailUrl,type FusionInventoryItem } from "@/lib/fusion/types";
+import type { FusionAttackProvenance } from "@/lib/fusion/types";
+import { FusionAttackProvenance as FusionAttackProvenancePanel } from "./fusion-attack-provenance";
 import {
  addFusionInventoryAssignment,updateFusionInventoryAssignment,removeFusionInventoryAssignment,
  linkCountryRecord,editCountryRelationship,unlinkCountryRecord,setSourceReviewStatus
@@ -17,7 +19,7 @@ import {
 type AssignmentKind="SOURCE"|"GAP"|"REQUIREMENT";
 type Manual={id:string;assignment_kind:AssignmentKind;assigned_id:string;rationale:string|null;created_at:string;updated_at:string};
 type CountryLink={id:string;country_iso2:string;relation_type:string;rationale:string|null};
-type Payload={item:FusionInventoryItem;manual:Manual[];countries:CountryLink[];labels:Record<string,string>;reviewStatus:string|null;relatedQuality?:Record<string,AnnotationQuality>|null;relatedTruncated?:boolean;usedInAnalysis?:{id:string;title:string;method:keyof typeof methods;status:string}[]};
+type Payload={item:FusionInventoryItem;manual:Manual[];countries:CountryLink[];labels:Record<string,string>;reviewStatus:string|null;relatedQuality?:Record<string,AnnotationQuality>|null;relatedTruncated?:boolean;attackProvenance?:FusionAttackProvenance;usedInAnalysis?:{id:string;title:string;method:keyof typeof methods;status:string}[]};
 type Candidate={id:string;label:string};
 const choices=["GENERAL_RELEVANCE","REPORTED_TARGET","REPORTED_LOCATION","REPORTED_ORIGIN",
  "REPORTED_VICTIM_LOCATION","REPORTED_OPERATIONAL_AREA","MENTIONED_IN_SOURCE","OTHER"];
@@ -242,6 +244,7 @@ export function FusionInventoryPopup({projectId,item,close,assignmentReady=true}
       projectId={projectId} item={selected}
       onChanged={()=>{void load().catch(e=>setError(String(e)));router.refresh();}}/>}
     {!loading&&payload&&tab==="evidence"&&<section className="space-y-4 text-sm">
+     {payload.attackProvenance&&<FusionAttackProvenancePanel projectId={projectId} recordType={selected.record_type} data={payload.attackProvenance}/>}
      <div className="rounded border border-stone-800 bg-[#14191d] p-4"><h3 className="mb-2 font-semibold text-[#e8e1d6]">Original content · read-only</h3>
       <p className="whitespace-pre-wrap break-words text-stone-300">{selected.preview_text||selected.summary||"No excerpt saved"}</p></div>
      {selected.record_type!=="ANNOTATION" && selected.annotation_ids.length>0 && <div className="rounded border border-stone-800 p-4">

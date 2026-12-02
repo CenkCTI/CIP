@@ -19,6 +19,7 @@ export function parseInventoryFilters(raw:Record<string,string|string[]|undefine
   country:/^[A-Z]{2}$/.test(take(raw.country,3))?take(raw.country,3):"",
   state:["UNPROCESSED","PROCESSED","IGNORED"].includes(take(raw.state,20))?take(raw.state,20):"",
   credibility:/^(unevaluated|stale|[1-6])$/.test(take(raw.credibility,16))?take(raw.credibility,16):"",
+  attack:/^T\d{4}(?:\.\d{3})?$/.test(take(raw.attack,20).trim().toUpperCase())?take(raw.attack,20).trim().toUpperCase():"",
   group:fusionGroupKinds.includes(group as FusionInventoryFilters["group"])?group as FusionInventoryFilters["group"]:"source",
   page:Math.max(1,Math.min(20000,Number.isFinite(Number(raw.page))?Math.floor(Number(raw.page)):1)),
   sort:["updated_at","created_at","title"].includes(take(raw.sort,20))?take(raw.sort,20):"updated_at",
@@ -28,11 +29,12 @@ export async function loadFusionInventory(projectId:string, filters:FusionInvent
  const context=await requireOwnedProject(projectId);
  const {supabase}=context;
  const columns="project_id,record_type,record_id,title,summary,preview_text,created_at,updated_at,origin_kind,source_id,source_annotation_id,processing_state,metadata,annotation_ids,source_ids,gap_ids,requirement_ids,country_codes";
- const makeQuery=(manual:boolean, credibility?:string)=>{
+ const makeQuery=(manual:boolean, credibility?:string, attack=false)=>{
   const assignmentColumns=manual?",assigned_source_ids,assigned_gap_ids,assigned_requirement_ids":"";
   const reviewColumns=credibility?",annotation_review_id,annotation_credibility,annotation_credibility_stale,annotation_reviewed_at,annotation_subject_status,annotation_source_reliability,annotation_source_reliability_stale":"";
-  let query=supabase.from(credibility?"fusion_inventory_annotation_quality_v1":"fusion_inventory_items")
-    .select(columns+assignmentColumns+reviewColumns,{count:"exact"}).eq("project_id",projectId);
+  const attackColumns=attack?",attack_ids":"";
+  let query=supabase.from(attack?"fusion_inventory_attack_v1":credibility?"fusion_inventory_annotation_quality_v1":"fusion_inventory_items")
+    .select(columns+assignmentColumns+reviewColumns+attackColumns,{count:"exact"}).eq("project_id",projectId);
   if(filters.q)query=query.or(`title.ilike.%${filters.q}%,summary.ilike.%${filters.q}%,preview_text.ilike.%${filters.q}%`);
   if(credibility) {
     query=query.eq("record_type","ANNOTATION");
@@ -48,20 +50,26 @@ export async function loadFusionInventory(projectId:string, filters:FusionInvent
     query.contains("requirement_ids",[filters.requirement]);
   if(filters.country)query=query.contains("country_codes",[filters.country]);
   if(filters.state)query=query.eq("processing_state",filters.state);
+  if(attack)query=query.contains("attack_ids",[filters.attack]);
   return query.order(filters.sort,{ascending:filters.sort==="title"}).order("record_type",{ascending:true})
    .order("record_id",{ascending:true}).range((filters.page-1)*50,filters.page*50-1);
  };
- let credibilityFilterUnavailable=false;
- let result=await makeQuery(true,filters.credibility);
+ let credibilityFilterUnavailable=false,attackFilterUnavailable=false;
+ let attackActive=Boolean(filters.attack);
+ let result=await makeQuery(true,filters.credibility,attackActive);
+ if(result.error&&attackActive){
+  attackFilterUnavailable=true;attackActive=false;
+  result=await makeQuery(true,filters.credibility,false);
+ }
  if(result.error && filters.credibility){
   credibilityFilterUnavailable=true;
-  result=await makeQuery(true);
+  result=await makeQuery(true,undefined,attackActive);
  }
  let assignmentReady=true;
  // Allow the existing read-only Inventory to keep working before SQL 076 is deployed.
  if(result.error && ["42703","PGRST204"].includes(result.error.code)){
   assignmentReady=false;
-  result=await makeQuery(false);
+  result=await makeQuery(false,credibilityFilterUnavailable?undefined:filters.credibility,attackActive);
  }
  if(result.error)throw Error("Unable to load Fusion Inventory records");
  const rows=(result.data??[]) as unknown as Record<string,unknown>[];
@@ -96,5 +104,5 @@ export async function loadFusionInventory(projectId:string, filters:FusionInvent
   requirement:toMap((requirements.data??[]) as Record<string,unknown>[],"requirement"),
   country:Object.fromEntries(countries.map(c=>[c.iso2,c.name])),
  };
- return {items,count:result.count??0,labels,assignmentReady,annotationQuality,credibilityFilterUnavailable};
+ return {items,count:result.count??0,labels,assignmentReady,annotationQuality,credibilityFilterUnavailable,attackFilterUnavailable};
 }

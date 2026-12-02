@@ -83,4 +83,5 @@ do $$ begin
  if (select count(*) from public.source_annotation_outputs where project_id='b2000000-0000-4000-8000-000000000001' and normalized_value='T1021')<>2 then raise exception 'concurrent mapping duplicate or missing';end if;
 end $$;
 SQL
-echo "PASS: PREVIEW-4B $MODE migrations, queue, mapping provenance, RLS and concurrency"
+"${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview4c-fusion-postgres-acceptance.sql"
+echo "PASS: PREVIEW-4B/4C $MODE migrations, mapping provenance, Fusion filtering, RLS and concurrency"

@@ -1,6 +1,6 @@
 # PREVIEW-4 implementation status
 
-## PREVIEW-4.0 — Remote repository preflight (partial)
+## PREVIEW-4.0 — Repository preflight
 
 - Baseline: main `ec10cf4d7b6f81e49cf2da5cdae1533266760af5`, verified through GitHub on 2026-12-02.
 - PR #100 is merged/closed. Branch directly from the verified main commit, not a stacked PR. PRs #85, #96, #97 remain open and are not imported.
@@ -9,15 +9,16 @@
 - Current source processing uses separate target creation and output insert, with compensation on failure. Atomic validated create-or-link remains required. Existing MITRE UI accepts free-text ID and AI normalization validates syntax, not catalog existence. Existing state is explicitly analyst-owned.
 - PREVIEW-3 documented authenticated browser acceptance was unavailable; inherited results are not newly executed here.
 - Official MITRE STIX repository release v20.1 (published 2026-11-05) verified via release API; annotated tag object fe094cfc533102f8eed3acefd89bb38a96fdf2c1. Upstream license requires reproduction of the copyright notice and license. Full Enterprise bundle retrieval failed because the connector response exceeded its limit; no verified dataset SHA-256 or installed catalog. Do not treat any fixture as official data.
-- Environment: no /workspace/CIP checkout, terminal DNS cannot resolve github.com, no Docker CLI. Remote source inspection is not equivalent to a full working-tree audit. No authorized disposable CITEM DB established. npm lint/typecheck/test/build and migration/browser acceptance NOT RUN. No Node or production services started.
-- Dependency decision: independent catalog tooling can be prepared without changing application behavior; database and application integration remain gated by full checkout, official dataset integrity and acceptance infrastructure.
+- Local checkout: `/workspace/CIP`, branch `feat/preview-4-processing-behavioral-enrichment`, synchronized to Draft PR #101 head `1476620a189188ea5e41be8ed031217a6e175bef` before 4C work. The superseded divergent local draft is preserved on local branch `backup/preview4-local-20261202` at `bfbd85b`; it was not pushed or mixed into the PR.
+- Latest GitHub review on 2026-12-02: PR #101 remains Draft against main. PREVIEW-4A/4B checks passed. The two inherited red checks fail during PostgreSQL service installation on Ubuntu 26 before repository SQL or application tests execute; relevant PREVIEW-4 workflows are green.
+- Dependency decision: 4C proceeded only after the checked-in official catalog, 4B mapping ledger, owner boundary and disposable PostgreSQL validation were available. No production service was started or modified.
 
 | Slice | Status |
 | --- | --- |
-| 4.0 | Partial remote audit; local baseline and full source audit pending |
+| 4.0 | Local and remote preflight complete |
 | 4A | Catalog implementation and application CI passed; see run 46860126677 |
 | 4B | Processing queue and catalog-backed atomic mapping implemented; isolated fresh/upgrade DB and targeted CI passed on c4d61d9; final regression/browser acceptance recorded separately |
-| 4C | Not implemented |
+| 4C | Implemented and locally validated; commit/CI pending |
 | 4D | Not implemented |
 | 4E | Not implemented |
 | 4F | Not implemented |
@@ -42,4 +43,10 @@ No production deployment, merge or migration execution. Draft PR only.
 - Shared Stage 3 dialog now uses one catalog-backed MITRE create-or-link panel, explicit selection, version, official metadata, context, rationale, project existence and quality. Accepted AI suggestions keep AI_SUGGESTED only when the exact suggested technique is selected. Server validates catalog membership; no client-supplied official metadata is trusted.
 - Additive migrations 093/094: security-invoker queue views; 867 immutable catalog reference rows generated from checked-in A artifact and CI-compared; new nullable metadata on existing source_annotation_outputs; restrictive direct insert guard and explicitly owner-validated atomic map_annotation_attack_v1 RPC. Canonical unique constraints and existing provenance ledger reused; existing notes/legacy records preserved; analyst-owned processing state unchanged. No production migration/deployment.
 - CI 46865161136 and 46865479629: targeted 35 tests, lint, typecheck, deterministic seed verification passed. Isolated PostgreSQL 16 fresh and upgrade complete migration chains passed owner/cross-user/anonymous checks, legacy preservation, create/link/replay, concurrent identical and competing mappings. Additional identity guard and picker tests are in the subsequent commit and must pass their own CI. Old Phase 2.1A installation workflow remains independently broken before SQL checks; 4B uses separate disposable PostgreSQL service.
-- Full application regression/build and authenticated browser acceptance on final 4B are not claimed until verified; no /workspace/CIP checkout or authorized hosted dev browser session here. 4C not started.
+- Full application regression/build and authenticated browser acceptance on final 4B are not claimed until verified.
+
+## PREVIEW-4C — Fusion integration (2026-12-02)
+- Added migration 095 with security-invoker, owner-filtered Fusion ATT&CK read models. Filter populations are limited to direct Investigation techniques, annotation mapping ledger rows and existing explicit actor/campaign/malware relationship rows. Source co-occurrence is intentionally excluded.
+- Fusion Inventory accepts one exact normalized ATT&CK ID and applies the database containment predicate before ordering and pagination. If migration 095 is absent, the page keeps existing records readable and explicitly says the requested ATT&CK filter was not applied.
+- Annotation and technique inspectors expose original source wording, exact annotation deep link, mapping origin/action, reporting context, analyst rationale, catalog version, official metadata and separate source reliability/information credibility. Technique inspection also lists explicit entity associations. Copy explicitly avoids claims of observation, corroboration, independence or attribution.
+- Local validation: nine targeted Vitest suites passed (52 tests); typecheck, targeted lint and diff checks passed. Disposable PostgreSQL 16 fresh and upgrade paths both passed the full migration chain, mapping concurrency/replay tests, exact filter population, cross-owner isolation and anonymous denial. Production migrations were not applied.
