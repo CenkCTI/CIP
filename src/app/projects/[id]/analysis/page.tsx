@@ -1,0 +1,88 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { requireOwnedProject } from "@/lib/projects/ownership";
+import { label, materialRoles, materialTypes, methodCodes, methods, statuses, type AnalysisSession } from "@/lib/analysis/structured/schema";
+import { pageOf, searchTerm, value, type Search } from "@/lib/analysis/structured/queries";
+import { MutationForm } from "@/components/analysis/structured/mutation-form";
+import { options, select, sessionFields } from "@/components/analysis/structured/fields";
+
+export default async function StructuredAnalysisPage({ params, searchParams }: {
+  params: Promise<{id:string}>; searchParams: Promise<Search>;
+}) {
+  const { id } = await params;
+  const { supabase, projectId } = await requireOwnedProject(id).catch(() => notFound());
+  const filters = await searchParams;
+  const root = `/projects/${projectId}/analysis`;
+  const endpoint = `/api/projects/${projectId}/analysis/sessions`;
+  const page = pageOf(filters.page);
+  const method = z.enum(methodCodes).safeParse(filters.method);
+  const status = z.enum(statuses).safeParse(filters.status);
+  const family = z.enum(materialTypes).safeParse(filters.materialType);
+  const recordId = z.uuid().safeParse(filters.materialId);
+  const incoming = family.success && recordId.success ? { type: family.data, recordId: recordId.data } : null;
+  let query = supabase.from("structured_analysis_directory_v1").select("*", { count: "exact" }).eq("project_id", projectId);
+  if (method.success) query = query.eq("method", method.data);
+  if (status.success) query = query.eq("status", status.data);
+  if (filters.review === "required") query = query.eq("review_required", true);
+  if (searchTerm(filters.q)) query = query.ilike("title", `%${searchTerm(filters.q)}%`);
+  const [sessionsResult, questionsResult, project] = await Promise.all([
+    query.order("updated_at", { ascending: false }).order("id").range((page - 1) * 30, page * 30 - 1),
+    supabase.from("investigation_questions").select("id,question").eq("project_id", projectId).order("sort_order").limit(100),
+    supabase.from("projects").select("name").eq("id", projectId).single(),
+  ]);
+  if (project.error || !project.data) notFound();
+  const questionOptions = (questionsResult.data ?? []).map(q => ({ value: q.id, label: q.question }));
+  const sessions = (sessionsResult.data ?? []) as AnalysisSession[];
+  const pagination = (n: number) => `${root}?${new URLSearchParams(Object.fromEntries(
+    Object.entries({ ...filters, page: String(n) }).map(([key, val]) => [key, value(val)]))).toString()}`;
+  return <section className="mx-auto max-w-6xl space-y-4 pb-10">
+    <header className="card">
+      <p className="citem-label">Analysis &amp; Reporting · {project.data.name}</p>
+      <h1 className="mt-1 text-2xl font-semibold text-stone-100">Structured Analysis</h1>
+      <p className="mt-2 text-sm text-stone-400">Open an analytical session whenever the question calls for it.</p>
+      <Link className="mt-2 inline-block text-sm text-amber-300 underline" href={root + "/hypotheses"}>Working hypotheses</Link>
+    </header>
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {methodCodes.map(code => <article className="rounded border border-stone-800 p-3" key={code}>
+        <h2 className="text-sm font-semibold text-stone-100">{methods[code].title}</h2>
+        <p className="mt-1 text-xs text-stone-400">{methods[code].purpose}</p>
+        <p className="mt-1 text-xs text-stone-400">{methods[code].output}</p>
+      </article>)}
+    </div>
+    {sessionsResult.error ? <p className="card text-amber-200" role="alert">Structured Analysis storage unavailable. Check the Analysis Core migration.</p> : <>
+      {incoming && <p className="card text-sm text-amber-200">Choose a session for this {label(incoming.type).toLowerCase()} or create one and confirm the material link inside it.</p>}
+      <details className="card" open={Boolean(incoming)}>
+        <summary className="cursor-pointer font-semibold">Create Analysis Session</summary>
+        <MutationForm className="mt-3" endpoint={endpoint} submit="Create session" fields={sessionFields(questionOptions)}
+          defaults={{ status: "DRAFT" }} envelope={{ sessionId: null, expected: null }} fixed={{ op: "CREATE" }}
+          after={`${root}/{id}${incoming ? `?pickType=${incoming.type}&pickId=${incoming.recordId}` : ""}`} />
+      </details>
+      <form className="card grid gap-2 sm:grid-cols-5" action={root}>
+        {incoming && <><input type="hidden" name="materialType" value={incoming.type}/><input type="hidden" name="materialId" value={incoming.recordId}/></>}
+        <label className="text-xs">Session search<input className="field mt-1" name="q" maxLength={100} defaultValue={value(filters.q)}/></label>
+        <label className="text-xs">Method<select name="method" className="field mt-1" defaultValue={value(filters.method)}><option value="">All methods</option>
+          {methodCodes.map(code => <option value={code} key={code}>{methods[code].title}</option>)}</select></label>
+        <label className="text-xs">Lifecycle<select name="status" className="field mt-1" defaultValue={value(filters.status)}><option value="">All statuses</option>
+          {statuses.map(code => <option value={code} key={code}>{label(code)}</option>)}</select></label>
+        <label className="text-xs">Review<select name="review" className="field mt-1" defaultValue={value(filters.review)}><option value="">All review states</option><option value="required">Review Required</option></select></label>
+        <button className="citem-button self-end" type="submit">Apply filters</button>
+      </form>
+      {sessions.length === 0 && <p className="card text-sm text-stone-400">No matching analytical sessions.</p>}
+      <ul className="space-y-2">{sessions.map(session => <li className="card flex flex-wrap items-start justify-between gap-2" key={session.id}>
+        <div><Link className="font-semibold text-amber-300 underline" href={`${root}/${session.id}`}>{session.title}</Link>
+          <p className="text-xs text-stone-400">{methods[session.method].title} · {label(session.status)} · Revision {session.revision}</p>
+          {session.review_required && <p className="text-xs font-semibold text-amber-200">Review Required</p>}</div>
+        {incoming && session.status !== "ARCHIVED" && <MutationForm endpoint={endpoint} submit="Add to session"
+          fields={[select("role", "Reference role", options(materialRoles))]} defaults={{role:"CONTEXT"}}
+          envelope={{sessionId:session.id,expected:session.revision}}
+          fixed={{ op:"ENTRY",kind:"MATERIAL",data:{...incoming,reason:""} }}
+          after={`${root}/${session.id}`}/>}
+      </li>)}</ul>
+      <div className="flex gap-4 text-sm">
+        {page > 1 && <Link className="text-amber-300 underline" href={pagination(page - 1)}>Previous</Link>}
+        {(sessionsResult.count ?? 0) > page * 30 && <Link className="text-amber-300 underline" href={pagination(page + 1)}>Next</Link>}
+      </div>
+    </>}
+  </section>;
+}

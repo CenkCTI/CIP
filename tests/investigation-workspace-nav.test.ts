@@ -29,6 +29,7 @@ const destinations = [
     ["source-claims", "/source-claims"],
   ]],
   ["02 — Analysis & Reporting", [
+    ["analysis", "/analysis"],
     ["canvas", "/canvas"],
     ["fusion", "/fusion"],
     ["mitre", "?tab=mitre"],

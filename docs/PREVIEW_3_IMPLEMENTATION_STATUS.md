@@ -1,0 +1,23 @@
+# PREVIEW-3 implementation status
+
+## Repository and dependency preflight
+
+- Integration baseline is main `80a8cfaad759f980495313ab5d4e1ff8f688e093`. PREVIEW-1 (#98) and PREVIEW-2 (#99) are in that baseline. The starting checkout was PREVIEW-2 `cc1e10d`, with generated `public/vendor/` left outside version control.
+- The open PRs at preflight were #85, #96 and #97. Reviewed #96 at `c2d393506ea3f4ec1392b6c15685bd4f13e70f2d`. The branch incorporates the original M2A persistence, owner-scoped routes, UI, documentation and tests. The older navigation diff and standalone PR workflow are excluded. #97 and #85 remain separate.
+- Keep the original `202611130084_stage4_2a_hypothesis_workbench.sql` as the sole creator of the M2A objects. Validate both normal filename order and an explicit `085 → 084` upgrade before ACH. Supabase CLI deployments with an already recorded 085 require reviewed inclusion of missing older migrations, rather than rewriting the ledger. Supabase CLI and an authorized live development ledger were unavailable in this task.
+- Reuse owned-project Supabase access, the Fusion canonical inventory, Stage 4.1 A–F/1–6/lineage, PREVIEW-2 annotation assessments and existing Collection/Direction records. Analysis Canvas, attribution hypotheses and Intelligence Products retain their separate persistence.
+- Workspace has Node 24, locked npm dependencies and a separate disposable CİTEM PostgreSQL 16 target. A Supabase runtime binding is present but is not confirmed as an authorized test project.
+- Repository commands are `npm run lint`, `npm run typecheck`, `npm test`, and `NEXT_TELEMETRY_DISABLED=1 npm run build`.
+
+## Slice checkpoints
+
+| Slice | State | Acceptance |
+| --- | --- | --- |
+| 3A Shared Analysis Core | Validated core | 37 targeted Vitest tests, TypeScript, targeted ESLint, PostgreSQL fresh and 085 → 084 upgrade passed |
+| 3B Brainstorming and KAC | Pending | Pending |
+| 3C QIC | Pending | Pending |
+| 3D ACH | Pending implementation | M2A isolated database acceptance and seven M2A Vitest tests passed |
+| 3E Indicators & Signposts | Pending | Pending |
+| 3F Analytical Judgments | Pending | Pending |
+
+3A provided distinct sessions, three-panel workspace, immutable change history, reusable references, original record links, Fusion handoff, findings, feedback and relationships. The picker confirms one record at a time. Full authenticated browser acceptance was unavailable.

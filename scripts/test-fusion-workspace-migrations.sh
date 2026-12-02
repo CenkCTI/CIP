@@ -42,6 +42,22 @@ create function storage.filename(name text) returns text language sql immutable 
 SQL
 # Each migration is applied once in its canonical dependency order, without feature-skipping
 # or fabricated success. ON_ERROR_STOP aborts immediately if any DDL fails.
+migration_files(){
+  local file deferred=""
+  while IFS= read -r file; do
+    if [[ "${CITEM_TEST_084_AFTER_085:-0}" == 1 && "$(basename "$file")" == 202611130084_* ]]; then
+      deferred="$file"
+      continue
+    fi
+    printf '%s\n' "$file"
+    if [[ -n "$deferred" && "$(basename "$file")" == 202611270085_* ]]; then
+      printf '%s\n' "$deferred"
+      deferred=""
+    fi
+  done < <(find "$ROOT/supabase/migrations" -maxdepth 1 -name '*.sql' | LC_ALL=C sort)
+  [[ -z "$deferred" ]]
+}
+migration_order="$(migration_files)"
 while IFS= read -r file; do
   if [[ "$(basename "$file")" == 202611130081_* ]]; then
     # Mirror Data API grants before the quality review migrations apply their
@@ -51,9 +67,12 @@ while IFS= read -r file; do
   fi
   echo "APPLY $(basename "$file")"
   "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$file" >/dev/null
-done < <(find "$ROOT/supabase/migrations" -maxdepth 1 -name '*.sql' | LC_ALL=C sort)
+done <<< "$migration_order"
 echo "PASS: Complete CİTEM migration chain"
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/fusion-postgres-acceptance.sql"
 echo "PASS: Fusion owner isolation, RLS, links, audit and integrity"
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/annotation-credibility-postgres.sql"
 echo "PASS: Annotation credibility and Collection/Fusion read models"
+if [[ -f "$ROOT/tests/structured-analysis-postgres.sql" ]]; then
+  "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/structured-analysis-postgres.sql"
+fi

@@ -1,0 +1,51 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { saveSchema, methodCodes, methods } from "@/lib/analysis/structured/schema";
+import { POST } from "@/app/api/projects/[id]/analysis/sessions/route";
+
+const { requireOwnedProject } = vi.hoisted(() => ({ requireOwnedProject: vi.fn() }));
+vi.mock("@/lib/projects/ownership", () => ({ requireOwnedProject }));
+const project = "20000000-0000-4000-8000-000000000001";
+const requestId = "20000000-0000-4000-8000-000000000002";
+const params = { params: Promise.resolve({ id: project }) };
+const creation = {
+  sessionId:null, expected:null, requestId,
+  change: { op:"CREATE", data:{method:"SB",title:"Investigate alternatives",question:"Which explanation is consistent?",
+    questionId:null,objective:"",scope:"",limitations:"",status:"DRAFT",reviewOn:null}},
+};
+function request(input: unknown, origin = "https://citem.test") {
+  return new Request("https://citem.test/sessions",{ method:"POST", body:JSON.stringify(input),
+    headers:{"Content-Type":"application/json","Origin":origin,"Host":"citem.test","X-Forwarded-Proto":"https"} });
+}
+
+describe("Structured Analysis Core", () => {
+  beforeEach(() => requireOwnedProject.mockReset());
+
+  it("defines five independently creatable methods and rejects unknown fields", () => {
+    expect(Object.keys(methods)).toEqual(methodCodes);
+    expect(saveSchema.safeParse(creation).success).toBe(true);
+    expect(saveSchema.safeParse({...creation, ownerId:requestId}).success).toBe(false);
+    expect(saveSchema.safeParse({...creation, expected:1}).success).toBe(false);
+  });
+
+  it("uses project ownership, returns a private receipt and bounds errors", async () => {
+    const rpc = vi.fn().mockReturnValue({single:async()=>({data:{session_id:requestId,revision:1},error:null})});
+    requireOwnedProject.mockResolvedValue({projectId:project,supabase:{rpc}});
+    const response = await POST(request(creation),params);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(rpc).toHaveBeenCalledWith("structured_save_v1",expect.objectContaining({p_project:project,p_request:requestId}));
+    expect((await POST(request(creation,"https://outside.test"),params)).status).toBe(403);
+    expect((await POST(request("x".repeat(24001)),params)).status).toBe(413);
+    requireOwnedProject.mockRejectedValueOnce(new Error("not owned"));
+    expect((await POST(request(creation),params)).status).toBe(404);
+  });
+
+  it.each([["40001",409],["PGRST202",503],["42501",404]])("maps %s without internal details",async (code,status)=>{
+    requireOwnedProject.mockResolvedValue({projectId:project,supabase:{rpc:()=>({single:async()=>({
+      data:null,error:{code,message:"internal table details"},
+    })})}});
+    const response=await POST(request(creation),params);
+    expect(response.status).toBe(status);
+    expect(await response.text()).not.toContain("internal table details");
+  });
+});

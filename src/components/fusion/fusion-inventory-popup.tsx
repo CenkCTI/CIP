@@ -1,4 +1,5 @@
 "use client";
+import { materialTypes } from "@/lib/analysis/structured/schema";
 import { AnnotationCredibilityPanel, AnnotationCredibilitySummary } from "@/components/analysis/annotation-credibility-panel";
 import type { AnnotationQuality } from "@/lib/analysis/annotation-credibility/schema";
 
@@ -260,7 +261,10 @@ export function FusionInventoryPopup({projectId,item,close,assignmentReady=true}
    </div>
    <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-stone-800 bg-[#14191d] px-4 py-3 text-xs">
     <span className="text-stone-500">Manual assignments ≠ verified source evidence</span>
-    <div className="flex gap-3"><Link className="text-amber-300 underline" href={inventoryDetailUrl(projectId,selected)}>Original record (optional)</Link>
+    <div className="flex flex-wrap gap-3">
+      {materialTypes.some(type=>type===selected.record_type) && <Link className="text-amber-300 underline"
+        href={`/projects/${projectId}/analysis?materialType=${selected.record_type}&materialId=${selected.record_id}`}>Add to Analysis</Link>}
+      <Link className="text-amber-300 underline" href={inventoryDetailUrl(projectId,selected)}>Original record (optional)</Link>
      <button type="button" disabled={busy} onClick={close} className={button}>Done</button></div>
    </footer>
   </div>
