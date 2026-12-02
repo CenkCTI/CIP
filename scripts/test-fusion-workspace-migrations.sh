@@ -76,3 +76,6 @@ echo "PASS: Annotation credibility and Collection/Fusion read models"
 if [[ -f "$ROOT/tests/structured-analysis-postgres.sql" ]]; then
   "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/structured-analysis-postgres.sql"
 fi
+if [[ -f "$ROOT/tests/structured-analysis-integration.sql" ]]; then
+  "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/structured-analysis-integration.sql"
+fi

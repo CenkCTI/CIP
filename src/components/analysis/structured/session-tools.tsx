@@ -27,7 +27,7 @@ export function MaterialContext({ material }: { material?: Material | null }) {
   return <dl className="grid gap-1 text-xs text-stone-300">
     <div><dt className="inline text-stone-400">Availability </dt><dd className="inline">{label(material.availability)}</dd></div>
     {([["Source reliability", material.source], ["Annotation credibility", material.annotation], ["Assertion credibility", material.assertion]] as const).map(([name, item]) =>
-      item && <div key={name}><dt className="inline text-stone-400">{name} </dt><dd className="inline">{item.grade ?? "Not evaluated"}{item.stale ? " · Stale" : ""}</dd></div>)}
+      item && <div key={name}><dt className="inline text-stone-400">{name} </dt><dd className="inline">{item.status && item.status !== "ACTIVE" ? "Unavailable" : item.grade ?? "Not evaluated"}{item.stale ? " · Stale" : ""}</dd></div>)}
     {material.source?.title && <div><dt className="inline text-stone-400">Source </dt><dd className="inline">{material.source.title}</dd></div>}
     {material.type === "SOURCE_CLAIM_ASSERTION" && <div><dt className="inline text-stone-400">Reporting lineage </dt>
       <dd className="inline">{material.lineage === null ? "Unavailable or beyond preview limit" : material.lineage.map(([, relation]) => label(relation)).join(", ") || "No recorded relation"}</dd></div>}

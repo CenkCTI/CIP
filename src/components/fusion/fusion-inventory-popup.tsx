@@ -1,5 +1,5 @@
 "use client";
-import { materialTypes } from "@/lib/analysis/structured/schema";
+import { label, materialTypes, methods } from "@/lib/analysis/structured/schema";
 import { AnnotationCredibilityPanel, AnnotationCredibilitySummary } from "@/components/analysis/annotation-credibility-panel";
 import type { AnnotationQuality } from "@/lib/analysis/annotation-credibility/schema";
 
@@ -17,7 +17,7 @@ import {
 type AssignmentKind="SOURCE"|"GAP"|"REQUIREMENT";
 type Manual={id:string;assignment_kind:AssignmentKind;assigned_id:string;rationale:string|null;created_at:string;updated_at:string};
 type CountryLink={id:string;country_iso2:string;relation_type:string;rationale:string|null};
-type Payload={item:FusionInventoryItem;manual:Manual[];countries:CountryLink[];labels:Record<string,string>;reviewStatus:string|null;relatedQuality?:Record<string,AnnotationQuality>|null;relatedTruncated?:boolean};
+type Payload={item:FusionInventoryItem;manual:Manual[];countries:CountryLink[];labels:Record<string,string>;reviewStatus:string|null;relatedQuality?:Record<string,AnnotationQuality>|null;relatedTruncated?:boolean;usedInAnalysis?:{id:string;title:string;method:keyof typeof methods;status:string}[]};
 type Candidate={id:string;label:string};
 const choices=["GENERAL_RELEVANCE","REPORTED_TARGET","REPORTED_LOCATION","REPORTED_ORIGIN",
  "REPORTED_VICTIM_LOCATION","REPORTED_OPERATIONAL_AREA","MENTIONED_IN_SOURCE","OTHER"];
@@ -250,6 +250,13 @@ export function FusionInventoryPopup({projectId,item,close,assignmentReady=true}
         <li key={assessment.annotation_id}><Link className="underline" href={`/projects/${projectId}/sources/${assessment.source_id}?annotation=${assessment.annotation_id}`}>Original passage</Link>
           <p><AnnotationCredibilitySummary assessment={assessment}/></p></li>)}</ul> : <p>Annotation credibility unavailable.</p>}
       {payload.relatedTruncated && <p>Showing the first 100 related annotations.</p>}
+     </div>}
+     {Boolean(payload.usedInAnalysis?.length) && <div className="rounded border border-stone-800 p-4">
+      <h3 className="font-semibold">Used in analysis</h3>
+      <ul className="mt-2 space-y-2">{payload.usedInAnalysis?.map(item=><li key={item.id}>
+        <Link className="text-amber-300 underline" href={`/projects/${projectId}/analysis/${item.id}`}>{item.title}</Link>
+        <p className="text-xs text-stone-400">{methods[item.method].title} · {label(item.status)}</p>
+      </li>)}</ul>
      </div>}
      <div className="rounded border border-stone-800 bg-[#14191d] p-4"><h3 className="mb-2 font-semibold text-[#e8e1d6]">Canonical context</h3>
       <p className="text-xs text-stone-400">Origin: {selected.origin_kind} · Updated: {fmt(selected.updated_at)}</p>

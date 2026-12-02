@@ -84,6 +84,8 @@ export function materialLink(projectId: string, value: Material) {
     MALWARE: "/malware/", CVE: "/cves/", MITRE: "/mitre/", INFRASTRUCTURE_CLUSTER: "/infrastructure/",
     RESEARCH_NOTE: "/notes?note=", INFORMATION_GAP: "/collection?gap=", COLLECTION_REQUIREMENT: "/collection?requirement=",
   };
+  if (value.type === "INFORMATION_GAP" || value.type === "COLLECTION_REQUIREMENT")
+    return root + paths[value.type] + value.id + `#${value.id}`;
   return paths[value.type] ? root + paths[value.type] + value.id : `${root}/fusion?view=inventory`;
 }
 

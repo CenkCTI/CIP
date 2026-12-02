@@ -264,6 +264,7 @@ declare
   j uuid; initial uuid; reviewing uuid; reviewed uuid; saved uuid; replay boolean;
   r uuid:=gen_random_uuid(); data jsonb; review_input jsonb; snapshot jsonb;
   linked uuid[]; basis_material uuid; gap uuid;
+  annotation public.annotation_credibility_current_v1%rowtype;
 begin
   select array_agg(id order by method) into linked from public.structured_analysis_sessions where project_id=p and method in ('ACH','KAC','QIC','ISC');
   select e.id into basis_material from public.structured_analysis_entries e
@@ -289,6 +290,13 @@ begin
   assert (select status from public.structured_judgment_current_v1 where judgment_id=j)='REVIEWED';
   assert not (select review_required from public.structured_judgment_current_v1 where judgment_id=j);
   select binding into snapshot from public.structured_judgment_basis where version_id=reviewed and role='SUPPORTING';
+  select * into annotation from public.annotation_credibility_current_v1
+    where project_id=p and annotation_id='b0000000-0000-4000-8000-000000000002';
+  perform public.save_annotation_credibility_review_v1(p,annotation.annotation_id,4,
+    'The analyst revised the passage credibility after evaluating its coverage.',
+    'ADMIRALTY_ANNOTATION_V1',annotation.review_id,annotation.provenance,gen_random_uuid());
+  assert (select review_required from public.structured_judgment_current_v1 where judgment_id=j),
+    'annotation credibility revision alone did not mark the judgment';
   update public.sources set publisher='Another corroboration context change' where id=source_id;
   assert (select review_required from public.structured_judgment_current_v1 where judgment_id=j);
   assert (select confidence from public.structured_judgment_current_v1 where judgment_id=j)='MODERATE';

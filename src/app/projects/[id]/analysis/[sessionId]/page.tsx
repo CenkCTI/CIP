@@ -69,11 +69,21 @@ export default async function SessionPage({ params, searchParams }: {
   const iscAssumptions=session.method==="ISC"?await supabase.from("structured_analysis_entries").select("id,data")
     .eq("project_id",projectId).eq("kind","ASSUMPTION").eq("archived",false).limit(150):{data:[],error:null};
   const materials=entries.filter(entry=>entry.kind==="MATERIAL");
+  const linkedTerm=value(filters.linkedQ).slice(0,100).toLocaleLowerCase();
+  const linkedType=z.enum(materialTypes).safeParse(filters.linkedType);
+  const visibleMaterials=materials.filter(e=>(!linkedType.success || e.data.type===linkedType.data)
+    && (!linkedTerm || (e.data.basis as Material).label.toLocaleLowerCase().includes(linkedTerm)));
   const selected=materials.find(entry=>entry.id===filters.inspect) ?? materials[0];
   const baseline=selected?.data.basis as Material | undefined;
   const current=new Map((dependencies.data??[]).map(row=>[row.id,row.current_basis as Material|null]));
   const live=selected ? current.get(selected.id) : null;
   const changed=Boolean(baseline && JSON.stringify(baseline)!==JSON.stringify(live));
+  const [judgmentLinks, provenance]=await Promise.all([
+    supabase.from("structured_judgment_sessions_v1").select("judgment_id,title,status").eq("project_id",projectId)
+      .eq("session_id",sessionId).limit(30),
+    baseline?supabase.from("fusion_inventory_items").select("gap_ids,requirement_ids,preview_text").eq("project_id",projectId)
+      .eq("record_type",baseline.type).eq("record_id",baseline.id).maybeSingle():{data:null,error:null},
+  ]);
   const tools={session,endpoint,entries};
   const questionOptions=(questions.data??[]).map(q=>({value:q.id,label:q.question}));
   const [hypothesisResult, assumptionResult] = (["KAC","ACH","ISC"].includes(session.method)) ? await Promise.all([
@@ -97,6 +107,10 @@ export default async function SessionPage({ params, searchParams }: {
       <Link className="mt-2 inline-block text-sm text-amber-300 underline" href={`/projects/${projectId}/judgments?session=${sessionId}`}>
         Create or link Analytical Judgment
       </Link>
+      {Boolean(judgmentLinks.data?.length) && <ul className="mt-2 space-y-1 text-xs">
+        {judgmentLinks.data?.map(item=><li key={item.judgment_id}><Link className="text-amber-300 underline"
+          href={`/projects/${projectId}/judgments/${item.judgment_id}`}>{item.title}</Link> · {label(item.status)}</li>)}
+      </ul>}
       {session.review_required && <p className="mt-2 font-semibold text-amber-300">Review Required</p>}
       {session.status==="ARCHIVED" && <p className="mt-2 text-sm text-stone-400">Archived session. Restore it to resume editing.</p>}
       {session.limitations && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-stone-400">Limitations · {session.limitations}</p>}
@@ -111,18 +125,25 @@ export default async function SessionPage({ params, searchParams }: {
         <section className="card">
           <h2 className="font-semibold">Session material</h2>
           {!materials.length && <p className="text-xs text-stone-400">No material linked.</p>}
-          <ul className="mt-2 space-y-1">{materials.map(entry=><li key={entry.id}>
+          {materials.length>0&&<form className="mt-2 space-y-1" action={root}>
+            <label className="block text-xs">Search linked material<input className="field mt-1" name="linkedQ" maxLength={100} defaultValue={value(filters.linkedQ)} /></label>
+            <label className="block text-xs">Linked type<select className="field mt-1" name="linkedType" defaultValue={value(filters.linkedType)}><option value="">All types</option>
+              {materialTypes.map(type=><option key={type} value={type}>{label(type)}</option>)}</select></label>
+            <button type="submit" className="citem-button-ghost">Filter references</button>
+          </form>}
+          <ul className="mt-2 max-h-80 space-y-1 overflow-auto">{visibleMaterials.map(entry=><li key={entry.id}>
             <Link aria-current={entry.id===selected?.id?"true":undefined} className="block rounded border border-stone-800 px-2 py-1 text-xs text-amber-300"
-              href={`${root}?inspect=${entry.id}`}>{(entry.data.basis as Material).label} · {label(String(entry.data.role))}</Link>
+              id={entry.id} href={`${root}?inspect=${entry.id}`}>{(entry.data.basis as Material).label} · {label(String(entry.data.role))}</Link>
           </li>)}</ul>
         </section>
         <Picker tools={tools} filters={filters} choices={choices} picked={chosen.data as Material|null} />
         {chosen.error && <p className="text-sm text-amber-300" role="alert">Selected material unavailable.</p>}
       </aside>
       <div className="min-w-0 space-y-3">
-        {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions} signposts judgments/>}
+        {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions}
+          selected={value(filters.idea)} page={pageOf(filters.ideaPage)} signposts judgments/>}
         {session.method==="KAC" && <AssumptionsWorkspace tools={tools} criticality={value(filters.criticality)} status={value(filters.assumptionStatus)}
-          sessions={linkedSessions} hypotheses={hypothesisOptions} requiresReview={assumptionWarnings}/>}
+          sessions={linkedSessions} hypotheses={hypothesisOptions} requiresReview={assumptionWarnings} selected={value(filters.assumption)}/>}
         {session.method==="QIC" && <QicWorkspace tools={tools} snapshot={qic.data as QicSnapshot|null} unavailable={Boolean(qic.error)}/>}
         {session.method==="ACH" && <AchWorkspace tools={tools} filters={filters}
           hypotheses={[...new Map(([...(hypothesisResult.data??[]),...(achMembers.data??[])] as HypothesisVersion[])
@@ -154,6 +175,11 @@ export default async function SessionPage({ params, searchParams }: {
         {baseline && selected ? <>
           <Link className="break-words text-sm text-amber-300 underline" href={materialLink(projectId,baseline)}>{baseline.label} · Original record</Link>
           {changed && <p className="text-sm font-semibold text-amber-300">Review Required</p>}
+          {provenance.data?.preview_text && <p className="break-words text-xs text-stone-400">{provenance.data.preview_text.slice(0,320)}</p>}
+          {(provenance.data?.gap_ids ?? []).slice(0,10).map((id:string)=><Link className="block text-xs text-amber-300 underline"
+            key={id} href={`/projects/${projectId}/collection?gap=${id}#${id}`}>Linked gap · {id.slice(0,8)}</Link>)}
+          {(provenance.data?.requirement_ids ?? []).slice(0,10).map((id:string)=><Link className="block text-xs text-amber-300 underline"
+            key={id} href={`/projects/${projectId}/collection?requirement=${id}#${id}`}>Linked requirement · {id.slice(0,8)}</Link>)}
           <h3 className="text-xs font-semibold">At assessment</h3>
           <MaterialContext material={baseline}/>
           <h3 className="text-xs font-semibold">Current quality</h3>

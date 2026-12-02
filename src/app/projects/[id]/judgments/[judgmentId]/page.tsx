@@ -18,12 +18,11 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
   const requested=z.uuid().safeParse(filters.version);
   const incoming=z.uuid().safeParse(filters.attach);
   const root=`/projects/${projectId}/judgments/${judgmentId}`;
-  const [latest,history,choices,links]=await Promise.all([
+  const [latest,history,choices]=await Promise.all([
     supabase.from("structured_judgment_current_v1").select("*").eq("project_id",projectId).eq("judgment_id",judgmentId).maybeSingle(),
     supabase.from("structured_judgment_revisions").select("id,revision,saved_at,saved_by,confidence,status",{count:"exact"})
       .eq("project_id",projectId).eq("judgment_id",judgmentId).order("revision",{ascending:false}).range((page-1)*15,page*15-1),
     judgmentChoices(context).catch(()=>null),
-    supabase.from("structured_judgment_basis").select("record_id,binding").eq("project_id",projectId).eq("judgment_id",judgmentId).limit(1),
   ]);
   if(latest.error||history.error)return <p className="card text-amber-200" role="alert">Judgment history unavailable.</p>;
   if(!latest.data)notFound();
@@ -72,7 +71,7 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
       <aside className="min-w-0 space-y-3">
         <section className="card space-y-2">
           <h2 className="font-semibold">Saved analytical basis</h2>
-          {basis.error||links.error?<p className="text-sm text-amber-200" role="alert">Analytical basis unavailable.</p>
+          {basis.error?<p className="text-sm text-amber-200" role="alert">Analytical basis unavailable.</p>
             :<JudgmentBasisList projectId={projectId} basis={basisRows} compare={!historic}/>}
         </section>
         <section className="card space-y-2">

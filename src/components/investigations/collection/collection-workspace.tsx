@@ -25,6 +25,9 @@ type Props = {
   projectId: string;
   project: Row;
   metrics?: CollectionMetrics;
+  focusedGapId?:string;
+  focusedRequirementId?:string;
+  originatingAnalyses?:{id:string;title:string}[];
   questions: Row[];
   gaps: Row[];
   requirements: Row[];
@@ -238,7 +241,7 @@ function RequirementActions({
 export function CollectionWorkspace({
   projectId,
   project,
-  metrics,
+  metrics, focusedGapId, focusedRequirementId, originatingAnalyses = [],
   questions,
   gaps,
   requirements,
@@ -247,8 +250,13 @@ export function CollectionWorkspace({
   sourceGapLinks,
   sourceRequirementLinks,
 }: Props) {
+  const originatingLinks = originatingAnalyses.length > 0 && <div className="mt-2 flex flex-wrap gap-2 text-xs">
+    <span className="text-stone-400">Originating analyses</span>
+    {originatingAnalyses.map(item=><Link className="text-amber-300 underline" href={`/projects/${projectId}/analysis/${item.id}`} key={item.id}>{item.title}</Link>)}
+  </div>;
   const [selectedGapId, setSelectedGapId] = useState<string | null>(
-    gaps.find((gap) => s(gap.status) !== "RESOLVED") ? s(gaps.find((gap) => s(gap.status) !== "RESOLVED")?.id) : null,
+    focusedRequirementId ? null : focusedGapId && gaps.some(gap=>s(gap.id)===focusedGapId)
+      ? focusedGapId : s(gaps.find(gap=>s(gap.status)!=="RESOLVED")?.id) || null,
   );
 
   const gapLinksByRequirement = useMemo(() => {
@@ -360,8 +368,8 @@ export function CollectionWorkspace({
               const id = s(gap.id);
               const selected = selectedGapId === id;
               return (
+                <div key={id} id={id} className="scroll-mt-24">
                 <button
-                  key={id}
                   type="button"
                   onClick={() => setSelectedGapId(id)}
                   className={`w-full rounded border p-3 text-left transition ${
@@ -381,6 +389,8 @@ export function CollectionWorkspace({
                     {s(gap.description)}
                   </p>
                 </button>
+                {focusedGapId === id && originatingLinks}
+                </div>
               );
             })}
             {!gaps.length ? (
@@ -413,7 +423,7 @@ export function CollectionWorkspace({
               const id = s(requirement.id);
               const linkedSourceIds = [...(sourceCountByRequirement.get(id) ?? new Set<string>())];
               return (
-                <article className="card" key={id}>
+                <article className="card scroll-mt-24" key={id} id={id}>
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="max-w-3xl">
                       <div className="flex flex-wrap gap-2">
@@ -441,6 +451,7 @@ export function CollectionWorkspace({
                     })}
                     <Link className="underline" href={`/projects/${projectId}/fusion?view=inventory&type=ANNOTATION&requirement=${id}`}>Linked source annotations</Link>
                   </div>
+                  {focusedRequirementId === id && originatingLinks}
                   {linkedSourceIds.length ? (
                     <div className="mt-4 rounded border border-stone-800 bg-black/10 p-3">
                       <p className="citem-label">Toplanan kaynaklar</p>
