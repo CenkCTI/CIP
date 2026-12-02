@@ -98,3 +98,16 @@ describe("Analysis of Competing Hypotheses", () => {
       diagnosticity:"HIGH",diagnosticRationale:"",material:[project],order:1}).success).toBe(false);
   });
 });
+
+describe("Indicators and Signposts", () => {
+  it("preserves Unknown and requires coverage and a range for Not observed",async()=>{
+    const {signpostSchemas}=await import("@/lib/analysis/structured/signposts");
+    const observed={signpostId:project,observedOn:"2026-12-02",from:null,through:null,observed:"The logs are unavailable",
+      coverage:"UNKNOWN",coverageNotes:"The provider did not cover this period.",state:"UNKNOWN",triggerState:"UNKNOWN",
+      rationale:"We cannot infer what happened during this window.",implications:"",material:[]};
+    expect(signpostSchemas.OBSERVATION.safeParse(observed).success).toBe(true);
+    expect(signpostSchemas.OBSERVATION.safeParse({...observed,state:"NOT_OBSERVED"}).success).toBe(false);
+    expect(signpostSchemas.OBSERVATION.safeParse({...observed,state:"NOT_OBSERVED",coverage:"ADEQUATE",from:"2026-12-01",through:"2026-12-02"}).success).toBe(true);
+    expect(signpostSchemas.OBSERVATION.safeParse({...observed,from:"2026-12-02",through:"2026-12-01"}).success).toBe(false);
+  });
+});

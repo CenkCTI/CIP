@@ -210,3 +210,47 @@ end
 $$;
 reset role;
 select 'PREVIEW_3D_POSTGRES_ACCEPTED' as result;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+do $$
+declare
+  p uuid:='20000000-0000-4000-8000-000000000001';
+  s uuid; e uuid; signpost uuid; first_observation uuid; request uuid:=gen_random_uuid(); data jsonb; change jsonb;
+begin
+  select session_id into s from public.structured_save_v1(p,null,null,gen_random_uuid(),
+    '{"op":"CREATE","data":{"method":"ISC","title":"Monitor incident signals","question":"Which developments would change the judgment?","questionId":null,"objective":"","scope":"","limitations":"","status":"DRAFT","reviewOn":null}}');
+  select entry_id into e from public.structured_save_v1(p,s,1,gen_random_uuid(),
+    '{"op":"ENTRY","kind":"MATERIAL","data":{"type":"SOURCE","recordId":"40000000-0000-4000-8000-000000000001","role":"CONTEXT","reason":""}}');
+  select entry_id into signpost from public.structured_save_v1(p,s,2,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','SIGNPOST','data',
+    '{"title":"New authentication event","description":"Watch for further unauthorized events","baseline":"No additional observations","expected":"An additional event","trigger":"Another independently corroborated event","window":"Review weekly","implications":"Revisit competing explanations","alternatives":"An authorized test","reviewOn":"2026-01-01","hypothesisId":null,"assumptionId":null}'::jsonb
+      ||jsonb_build_object('monitoring',jsonb_build_array(e))));
+  data:='{"observedOn":"2026-12-01","from":null,"through":null,"observed":"No usable telemetry was available.","coverage":"UNKNOWN",
+    "coverageNotes":"The only reporting source was incomplete.","state":"UNKNOWN","triggerState":"UNKNOWN",
+    "rationale":"Missing telemetry prevents observing the intended event.","implications":"","material":[]}'::jsonb
+    ||jsonb_build_object('signpostId',signpost);
+  begin
+    perform public.structured_save_v1(p,s,3,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','OBSERVATION','data',data||'{"state":"NOT_OBSERVED"}'));
+    raise exception 'insufficient coverage recorded as absence';
+  exception when invalid_parameter_value then null;end;
+  change:=jsonb_build_object('op','ENTRY','kind','OBSERVATION','data',data);
+  select entry_id into first_observation from public.structured_save_v1(p,s,3,request,change);
+  assert (select replayed from public.structured_save_v1(p,s,3,request,change));
+  perform public.structured_save_v1(p,s,4,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','OBSERVATION','data',
+    data||'{"from":"2026-11-25","through":"2026-12-01","coverage":"ADEQUATE","state":"NOT_OBSERVED","triggerState":"NOT_MET",
+      "coverageNotes":"Reviewed continuous logs for the complete window.","observed":"The covered logs show no matching event."}'));
+  assert (select count(*) from public.structured_analysis_entries where session_id=s and kind='OBSERVATION')=2;
+  assert (select e.data->>'state' from public.structured_analysis_entries e where e.id=first_observation)='UNKNOWN';
+  begin
+    perform public.structured_save_v1(p,s,5,gen_random_uuid(),change||jsonb_build_object('entryId',first_observation));
+    raise exception 'observation was rewritten';
+  exception when invalid_parameter_value then null;end;
+  assert (select overdue from public.structured_signpost_dependencies_v1 where id=signpost);
+  perform public.structured_save_v1(p,s,5,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','FEEDBACK','data',
+    jsonb_build_object('type','COLLECTION_REQUIREMENT','recordId',null,'description','Obtain another week of complete logs.',
+      'reason','The analyst needs a follow-up review window.','originId',signpost,'gapId',null)));
+  assert exists(select 1 from public.collection_requirements where project_id=p and requirement='Obtain another week of complete logs.');
+end
+$$;
+reset role;
+select 'PREVIEW_3E_POSTGRES_ACCEPTED' as result;

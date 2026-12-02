@@ -100,12 +100,12 @@ export function SessionFindings({ tools }: { tools: SessionTools }) {
   </section>;
 }
 
-export function SessionFeedback({ tools, targets, current }: {
-  tools: SessionTools; targets: FieldOption[]; current: Map<string, Material | null>;
+export function SessionFeedback({ tools, targets, current, initialOrigin }: {
+  tools: SessionTools; targets: FieldOption[]; current: Map<string, Material | null>; initialOrigin?:string;
 }) {
   const root = `/projects/${tools.session.project_id}`;
   const origins = entryOptions(tools.entries, ["FINDING","IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION"]);
-  return <section className="card space-y-3">
+  return <section id="collection-feedback" className="card space-y-3">
     <h2 className="font-semibold">Collection feedback</h2>
     <ul className="space-y-2">{tools.entries.filter(e => e.kind === "FEEDBACK" && !e.archived).map(entry => {
       const basis = entry.data.basis as Material;
@@ -118,9 +118,9 @@ export function SessionFeedback({ tools, targets, current }: {
     })}</ul>
     <Link href={root + "/collection"} className="text-sm text-amber-300 underline">Open Collection Planning</Link>
     {tools.session.status !== "ARCHIVED" && <div className="grid gap-3">
-      {(["INFORMATION_GAP","COLLECTION_REQUIREMENT"] as const).map(type => <details key={type}>
+      {(["INFORMATION_GAP","COLLECTION_REQUIREMENT"] as const).map(type => <details key={type} open={Boolean(initialOrigin && type==="COLLECTION_REQUIREMENT")}>
         <summary className="cursor-pointer text-amber-300">{type === "INFORMATION_GAP" ? "Create or link Information Gap" : "Create or link Collection Requirement"}</summary>
-        <EntryForm tools={tools} kind="FEEDBACK" data={{type,gapId:null}} fields={[
+        <EntryForm tools={tools} kind="FEEDBACK" data={{type,gapId:null}} defaults={{originId:initialOrigin}} fields={[
           select("recordId","Existing record (optional)",targets.filter(target=>target.label.startsWith(type)),true),
           prose("description","New record description",0,type === "INFORMATION_GAP" ? 1000 : 4000), prose("reason","Feedback rationale",10,2000),
           select("originId","Originating method record or finding",origins,true),

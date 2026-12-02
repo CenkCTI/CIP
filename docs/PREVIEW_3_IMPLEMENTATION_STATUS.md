@@ -17,10 +17,11 @@
 | 3B Brainstorming and KAC | Validated | 14 targeted Vitest tests, TypeScript, targeted ESLint, PostgreSQL conversion and revision acceptance passed |
 | 3C QIC | Validated | 8 targeted Vitest tests, TypeScript, targeted ESLint, PostgreSQL scope, deduplication and snapshot acceptance passed |
 | 3D ACH | Validated | 16 targeted Vitest tests, TypeScript, targeted ESLint, PostgreSQL membership, matrix revisions and dependency acceptance passed |
-| 3E Indicators & Signposts | Pending | Pending |
+| 3E Indicators & Signposts | Validated | 10 targeted Vitest tests, TypeScript, targeted ESLint, PostgreSQL coverage, immutable observations and feedback passed |
 | 3F Analytical Judgments | Pending | Pending |
 
 3A provided distinct sessions, three-panel workspace, immutable change history, reusable references, original record links, Fusion handoff, findings, feedback and relationships. The picker confirms one record at a time. Full authenticated browser acceptance was unavailable.
 3B added separate editable brainstorm modes, categorized conversion to M2A, KAC and Collection, and revisioned assumptions. Signpost and draft judgment conversion are enabled with their own slices.
 3C added Investigation and selected-material scopes, separate quality distributions, scoped corroboration validation, and historical snapshots. SQL acceptance counted 55 unreviewed passages across inventory-page boundaries and preserved the old fingerprint after a source provenance change.
 3D reuses canonical M2A hypotheses, adds independently assessed matrix cells and diagnosticity, and provides an analyst-controlled sensitivity view. Local SQL acceptance preserved historical cells and caught a changed hypothesis and source. Browser and near-limit matrix performance acceptance remain pending.
+3E added signpost definition and observation records, documented coverage and manual trigger assessment. SQL acceptance verifies Unknown versus Not observed, rejects unsupported absence, and creates a linked review requirement.

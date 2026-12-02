@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { SignpostsWorkspace } from "@/components/analysis/structured/signposts-workspace";
+
 import { AchWorkspace, type AchRole } from "@/components/analysis/structured/ach-workspace";
 import type { HypothesisVersion } from "@/lib/analysis/hypotheses/schema";
 
@@ -62,6 +64,10 @@ export default async function SessionPage({ params, searchParams }: {
       .eq("project_id",projectId).in("hypothesis_id",memberIds).order("reviewed_at",{ascending:false}).limit(40):{data:[],error:null},
     memberIds.length?supabase.from("analytic_hypothesis_current_v1").select("*").eq("project_id",projectId).in("hypothesis_id",memberIds):{data:[],error:null},
   ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null}];
+  const signpostWarnings=session.method==="ISC"?await supabase.from("structured_signpost_dependencies_v1")
+    .select("id,overdue,review_required").eq("project_id",projectId).eq("session_id",sessionId).limit(100):{data:[],error:null};
+  const iscAssumptions=session.method==="ISC"?await supabase.from("structured_analysis_entries").select("id,data")
+    .eq("project_id",projectId).eq("kind","ASSUMPTION").eq("archived",false).limit(150):{data:[],error:null};
   const materials=entries.filter(entry=>entry.kind==="MATERIAL");
   const selected=materials.find(entry=>entry.id===filters.inspect) ?? materials[0];
   const baseline=selected?.data.basis as Material | undefined;
@@ -70,7 +76,7 @@ export default async function SessionPage({ params, searchParams }: {
   const changed=Boolean(baseline && JSON.stringify(baseline)!==JSON.stringify(live));
   const tools={session,endpoint,entries};
   const questionOptions=(questions.data??[]).map(q=>({value:q.id,label:q.question}));
-  const [hypothesisResult, assumptionResult] = (session.method==="KAC" || session.method==="ACH") ? await Promise.all([
+  const [hypothesisResult, assumptionResult] = (["KAC","ACH","ISC"].includes(session.method)) ? await Promise.all([
     supabase.from("analytic_hypothesis_current_v1").select("*").eq("project_id",projectId).order("title").limit(100),
     supabase.from("structured_assumption_dependencies_v1").select("id,review_required").eq("project_id",projectId).eq("session_id",sessionId).limit(600),
   ]) : [{data:[]},{data:[]}];
@@ -111,7 +117,7 @@ export default async function SessionPage({ params, searchParams }: {
         {chosen.error && <p className="text-sm text-amber-300" role="alert">Selected material unavailable.</p>}
       </aside>
       <div className="min-w-0 space-y-3">
-        {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions}/>}
+        {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions} signposts/>}
         {session.method==="KAC" && <AssumptionsWorkspace tools={tools} criticality={value(filters.criticality)} status={value(filters.assumptionStatus)}
           sessions={linkedSessions} hypotheses={hypothesisOptions} requiresReview={assumptionWarnings}/>}
         {session.method==="QIC" && <QicWorkspace tools={tools} snapshot={qic.data as QicSnapshot|null} unavailable={Boolean(qic.error)}/>}
@@ -121,8 +127,12 @@ export default async function SessionPage({ params, searchParams }: {
           assumptions={(achAssumptions.data??[]).map(row=>({value:row.id,label:String(row.data.statement)}))}
           warningIds={new Set((achWarnings.data??[]).filter(row=>row.review_required).map(row=>row.id as string))}
           roles={(achRoles.data??[]) as AchRole[]} unavailable={Boolean(achWarnings.error||achAssumptions.error||achRoles.error||achMembers.error)}/>}
+        {session.method==="ISC" && <SignpostsWorkspace tools={tools} hypotheses={hypothesisOptions}
+          assumptions={(iscAssumptions.data??[]).map(row=>({value:row.id,label:String(row.data.statement)}))}
+          warnings={new Map((signpostWarnings.data??[]).map(row=>[row.id,{overdue:row.overdue,review_required:row.review_required}]))}
+          unavailable={Boolean(signpostWarnings.error||iscAssumptions.error)}/>}
         <SessionFindings tools={tools}/>
-        <SessionFeedback tools={tools} targets={feedbackTargets} current={current}/>
+        <SessionFeedback tools={tools} targets={feedbackTargets} current={current} initialOrigin={value(filters.feedback)}/>
         <SessionRelations tools={tools} candidates={candidates}/>
         <section className="card">
           <h2 className="font-semibold">Revision history</h2>
