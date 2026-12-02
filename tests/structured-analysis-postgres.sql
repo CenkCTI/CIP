@@ -77,3 +77,44 @@ end
 $$;
 reset role;
 select 'PREVIEW_3A_POSTGRES_ACCEPTED' as result;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+do $$
+declare
+  p uuid:='20000000-0000-4000-8000-000000000001';
+  s uuid; e uuid; a uuid; target uuid; conv uuid; req uuid:=gen_random_uuid(); b jsonb; command jsonb; c jsonb;
+begin
+  select id into s from public.structured_analysis_sessions where project_id=p and method='SB';
+  b:=jsonb_build_object('statement','The telemetry belongs to the account in question','category','ASSUMPTION','group','Identity',
+    'rationale','Account binding is uncertain','status','UNREVIEWED','evaluation','','order',0,'material','[]'::jsonb,'related','[]'::jsonb);
+  select entry_id into e from public.structured_save_v1(p,s,7,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','IDEA','data',b));
+  command:=jsonb_build_object('op','ENTRY','kind','CONVERSION','data',jsonb_build_object('originId',e,'targetType','KAC',
+    'statement',b->>'statement','title','Identity assumptions','test','Compare login records to the account ID.',
+    'rationale','Track the assumption explicitly.','targetSession',null,'targetExpected',null));
+  select entry_id into conv from public.structured_save_v1(p,s,8,req,command);
+  assert (select replayed from public.structured_save_v1(p,s,8,req,command));
+  select data into c from public.structured_analysis_entries where id=conv;
+  target:=(c->>'targetSession')::uuid; a:=(c->>'recordId')::uuid;
+  assert (select method from public.structured_analysis_sessions where id=target)='KAC';
+  assert (select kind from public.structured_analysis_entries where id=a and session_id=target)='ASSUMPTION';
+  assert (select data from public.structured_analysis_entries where id=e)=b;
+  begin
+    perform public.structured_save_v1(p,s,9,gen_random_uuid(),command);
+    raise exception 'duplicate conversion accepted';
+  exception when unique_violation then null;end;
+  assert (select count(*) from public.structured_analysis_sessions where project_id=p and method='KAC')=1,'rollback duplicate target';
+  select data-array['hypothesisVersion','sessionRevision'] into c from public.structured_analysis_entries where id=a;
+  perform public.structured_save_v1(p,target,2,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','ASSUMPTION','entryId',a,
+    'data',c||'{"status":"CHALLENGED","rationale":"A revised data source challenges the account binding."}'));
+  assert (select data->>'status' from public.structured_analysis_entries where id=a)='CHALLENGED';
+  assert (select change->'entry'->'data'->>'status' from public.structured_analysis_revisions where session_id=target and revision=2)='UNTESTED';
+  begin
+    perform public.structured_save_v1(p,target,3,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','ASSUMPTION','entryId',a,
+    'data',c||jsonb_build_object('supporting',jsonb_build_array(e))));
+    raise exception 'foreign session material accepted';
+  exception when invalid_parameter_value then null;end;
+end
+$$;
+reset role;
+select 'PREVIEW_3B_POSTGRES_ACCEPTED' as result;

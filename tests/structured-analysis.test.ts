@@ -49,3 +49,27 @@ describe("Structured Analysis Core", () => {
     expect(await response.text()).not.toContain("internal table details");
   });
 });
+
+describe("Brainstorming and assumptions", () => {
+  it("requires human rationale for evaluated ideas and keeps conversion input typed", async () => {
+    const { brainstormSchemas } = await import("@/lib/analysis/structured/brainstorm");
+    const idea = {statement:"Legitimate VPN activity",category:"ALTERNATIVE_EXPLANATION",group:"",
+      rationale:"",status:"RETAINED",evaluation:"",order:10,material:[],related:[]};
+    expect(brainstormSchemas.IDEA.safeParse(idea).success).toBe(false);
+    expect(brainstormSchemas.IDEA.safeParse({...idea,evaluation:"Matches the recorded VPN window."}).success).toBe(true);
+    expect(brainstormSchemas.CONVERSION.safeParse({originId:requestId,targetType:"HYPOTHESIS",statement:"Potential hypothesis",
+      title:"Hypothesis title",test:"Refutation condition",rationale:"Analyst reviewed the information.",
+      targetSession:null,targetExpected:null,hypothesisId:project}).success).toBe(false);
+  });
+
+  it("rejects duplicated or unbounded references and unrecognized assessment states", async () => {
+    const { brainstormSchemas } = await import("@/lib/analysis/structured/brainstorm");
+    const input={statement:"VPN coverage was available",rationale:"The selected records are incomplete.",
+      necessity:"ESSENTIAL",criticality:"CRITICAL",status:"CHALLENGED",supporting:[requestId],
+      contradicting:[],invalidating:"Incomplete logs",impact:"Coverage unknown",plan:"Check VPN logs",
+      reviewOn:null,hypothesisId:null,relatedSessionId:null};
+    expect(brainstormSchemas.ASSUMPTION.safeParse(input).success).toBe(true);
+    expect(brainstormSchemas.ASSUMPTION.safeParse({...input,status:"PROVEN"}).success).toBe(false);
+    expect(brainstormSchemas.ASSUMPTION.safeParse({...input,supporting:[requestId,requestId]}).success).toBe(false);
+  });
+});

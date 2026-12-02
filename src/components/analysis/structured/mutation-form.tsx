@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 export type FieldOption = { value: string; label: string };
 export type AnalysisField = {
   key: string; label: string; type?: "text" | "textarea" | "select" | "multi" | "date" | "number";
-  options?: FieldOption[]; required?: boolean; optional?: boolean; min?: number; max?: number;
+  options?: FieldOption[]; required?: boolean; optional?: boolean; min?: number; max?: number; revisionField?: string;
 };
 
 export function MutationForm({ endpoint, heading, submit, fields = [], defaults = {}, envelope = {}, fixed = {},
@@ -24,10 +24,14 @@ export function MutationForm({ endpoint, heading, submit, fields = [], defaults 
     if (pending) return;
     const form = event.currentTarget;
     const values = new FormData(form);
-    const data = Object.fromEntries(fields.map((field) => {
+    const data = Object.fromEntries(fields.flatMap((field): [string, unknown][] => {
       const value = String(values.get(field.key) ?? "").trim();
-      return [field.key, field.type === "multi" ? values.getAll(field.key)
-        : !value && field.optional ? null : field.type === "number" ? Number(value) : value];
+      if (field.revisionField) {
+        const [id, revision] = value.split(":");
+        return [[field.key, id || null], [field.revisionField, revision ? Number(revision) : null]];
+      }
+      return [[field.key, field.type === "multi" ? values.getAll(field.key)
+        : !value && field.optional ? null : field.type === "number" ? Number(value) : value]];
     }));
     const payload = { ...envelope, change: { ...fixed, ...(fields.length ? { data: { ...(fixed.data as Record<string, unknown> | undefined), ...data } } : {}) } };
     const key = JSON.stringify(payload);

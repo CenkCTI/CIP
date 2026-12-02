@@ -14,10 +14,11 @@
 | Slice | State | Acceptance |
 | --- | --- | --- |
 | 3A Shared Analysis Core | Validated core | 37 targeted Vitest tests, TypeScript, targeted ESLint, PostgreSQL fresh and 085 → 084 upgrade passed |
-| 3B Brainstorming and KAC | Pending | Pending |
+| 3B Brainstorming and KAC | Validated | 14 targeted Vitest tests, TypeScript, targeted ESLint, PostgreSQL conversion and revision acceptance passed |
 | 3C QIC | Pending | Pending |
 | 3D ACH | Pending implementation | M2A isolated database acceptance and seven M2A Vitest tests passed |
 | 3E Indicators & Signposts | Pending | Pending |
 | 3F Analytical Judgments | Pending | Pending |
 
 3A provided distinct sessions, three-panel workspace, immutable change history, reusable references, original record links, Fusion handoff, findings, feedback and relationships. The picker confirms one record at a time. Full authenticated browser acceptance was unavailable.
+3B added separate editable brainstorm modes, categorized conversion to M2A, KAC and Collection, and revisioned assumptions. Signpost and draft judgment conversion are enabled with their own slices.

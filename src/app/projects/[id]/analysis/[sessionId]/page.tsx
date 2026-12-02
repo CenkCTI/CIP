@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { BrainstormWorkspace, AssumptionsWorkspace, type SessionChoice } from "@/components/analysis/structured/brainstorm-workspace";
+
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireOwnedProject } from "@/lib/projects/ownership";
 import { label, materialLink, materialRoles, materialTypes, methods, type AnalysisEntry, type AnalysisSession, type Material } from "@/lib/analysis/structured/schema";
-import { materialChoices, pageOf, type Search } from "@/lib/analysis/structured/queries";
+import { materialChoices, pageOf, value, type Search } from "@/lib/analysis/structured/queries";
 import { MutationForm } from "@/components/analysis/structured/mutation-form";
 import { envelope, ArchiveEntry, EntryForm, MaterialContext, Picker, SessionFeedback, SessionFindings, SessionRelations } from "@/components/analysis/structured/session-tools";
 import { options, prose, select, sessionFields } from "@/components/analysis/structured/fields";
@@ -29,7 +31,7 @@ export default async function SessionPage({ params, searchParams }: {
     supabase.from("structured_analysis_revisions").select("id,revision,saved_at,actor,change",{count:"exact"}).eq("project_id",projectId)
       .eq("session_id",sessionId).order("revision",{ascending:false}).range((page-1)*15,page*15-1),
     supabase.from("investigation_questions").select("id,question").eq("project_id",projectId).order("sort_order").limit(100),
-    supabase.from("structured_analysis_sessions").select("id,title").eq("project_id",projectId).neq("id",sessionId).order("title").limit(100),
+    supabase.from("structured_analysis_sessions").select("id,title,method,revision,status").eq("project_id",projectId).neq("id",sessionId).order("title").limit(100),
     supabase.from("investigation_information_gaps").select("id,description").eq("project_id",projectId).order("sort_order").limit(100),
     supabase.from("collection_requirements").select("id,requirement").eq("project_id",projectId).order("sort_order").limit(100),
     materialChoices(context,filters),
@@ -49,12 +51,19 @@ export default async function SessionPage({ params, searchParams }: {
   const changed=Boolean(baseline && JSON.stringify(baseline)!==JSON.stringify(live));
   const tools={session,endpoint,entries};
   const questionOptions=(questions.data??[]).map(q=>({value:q.id,label:q.question}));
+  const [hypothesisResult, assumptionResult] = session.method==="KAC" ? await Promise.all([
+    supabase.from("analytic_hypothesis_current_v1").select("hypothesis_id,title").eq("project_id",projectId).order("title").limit(100),
+    supabase.from("structured_assumption_dependencies_v1").select("id,review_required").eq("project_id",projectId).eq("session_id",sessionId).limit(600),
+  ]) : [{data:[]},{data:[]}];
+  const hypothesisOptions=(hypothesisResult.data??[]).map(h=>({value:h.hypothesis_id,label:h.title}));
+  const assumptionWarnings=new Set((assumptionResult.data??[]).filter(row=>row.review_required).map(row=>row.id as string));
+  const linkedSessions=(related.data??[]) as SessionChoice[];
   const candidates=(related.data??[]).map(s=>({value:s.id,label:s.title}));
   const feedbackTargets=[
     ...(gapResult.data??[]).map(g=>({value:g.id,label:`INFORMATION_GAP · ${g.description}`})),
     ...(requirementResult.data??[]).map(r=>({value:r.id,label:`COLLECTION_REQUIREMENT · ${r.requirement}`})),
   ];
-  return <main className="mx-auto max-w-[1650px] space-y-4 pb-10">
+  return <section className="mx-auto max-w-[1650px] space-y-4 pb-10">
     <header className="card">
       <Link href={base} className="text-sm text-amber-300 underline">Structured Analysis</Link>
       <p className="citem-label mt-2">{methods[session.method].title} · {label(session.status)} · Revision {session.revision}</p>
@@ -83,6 +92,9 @@ export default async function SessionPage({ params, searchParams }: {
         {chosen.error && <p className="text-sm text-amber-300" role="alert">Selected material unavailable.</p>}
       </aside>
       <div className="min-w-0 space-y-3">
+        {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions}/>}
+        {session.method==="KAC" && <AssumptionsWorkspace tools={tools} criticality={value(filters.criticality)} status={value(filters.assumptionStatus)}
+          sessions={linkedSessions} hypotheses={hypothesisOptions} requiresReview={assumptionWarnings}/>}
         <SessionFindings tools={tools}/>
         <SessionFeedback tools={tools} targets={feedbackTargets} current={current}/>
         <SessionRelations tools={tools} candidates={candidates}/>
@@ -115,5 +127,5 @@ export default async function SessionPage({ params, searchParams }: {
         </> : <p className="text-sm text-stone-400">Choose a linked material record to inspect its provenance.</p>}
       </aside>
     </div>
-  </main>;
+  </section>;
 }

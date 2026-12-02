@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { text, referenceIds } from "./validation";
+import { brainstormSchemas } from "./brainstorm";
 
 export const methods = {
   SB: { title: "Structured Brainstorming", purpose: "Generate and organize competing explanations, unknowns and collection ideas.", output: "A reviewed set of alternatives and follow-up ideas." },
@@ -17,8 +19,6 @@ export const materialRoles = ["CONTEXT", "SUPPORTING", "CONTRADICTING", "LIMITAT
 export const findingTypes = ["OBSERVATION", "ASSUMPTION_LIMITATION", "INFORMATION_LIMITATION", "HYPOTHESIS_COMPARISON", "CONTRADICTION", "CHANGE_OBSERVATION", "COLLECTION_NEED"] as const;
 export const relationTypes = ["RELATED", "INFORMS", "CHALLENGES", "FOLLOWS_UP"] as const;
 
-export const text = (min: number, max: number) => z.string().trim().min(min).max(max);
-export const referenceIds = z.array(z.uuid()).max(100).refine(ids => new Set(ids).size === ids.length);
 export const metadataSchema = z.strictObject({
   method: z.enum(methodCodes), title: text(3, 160), question: text(5, 2000), questionId: z.uuid().nullable(),
   objective: text(0, 2000), scope: text(0, 3000), status: z.enum(statuses),
@@ -26,6 +26,7 @@ export const metadataSchema = z.strictObject({
 });
 
 export const entrySchemas = {
+  ...brainstormSchemas,
   MATERIAL: z.strictObject({ type: z.enum(materialTypes), recordId: z.uuid(), role: z.enum(materialRoles), reason: text(0, 2000) }),
   FINDING: z.strictObject({ type: z.enum(findingTypes), title: text(3, 160), statement: text(10, 3000), rationale: text(10, 2000), limitations: text(0, 2000),
     supporting: referenceIds, contradicting: referenceIds, objects: referenceIds }),
