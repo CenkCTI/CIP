@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { QicWorkspace } from "@/components/analysis/structured/qic-workspace";
+import type { QicSnapshot } from "@/lib/analysis/structured/qic";
+
 import { BrainstormWorkspace, AssumptionsWorkspace, type SessionChoice } from "@/components/analysis/structured/brainstorm-workspace";
 
 import { notFound } from "next/navigation";
@@ -43,6 +46,10 @@ export default async function SessionPage({ params, searchParams }: {
   if (!sessionResult.data) notFound();
   const session=sessionResult.data as AnalysisSession;
   const entries=(entriesResult.data ?? []) as AnalysisEntry[];
+  const qicScope=session.method==="QIC"?entries.find(entry=>entry.kind==="QIC_SCOPE"):undefined;
+  const qic=qicScope?await supabase.rpc("structured_qic_snapshot_v1",{
+    p:projectId,s:sessionId,scope:qicScope.data.scope,refs:qicScope.data.material,
+  }):{data:null,error:null};
   const materials=entries.filter(entry=>entry.kind==="MATERIAL");
   const selected=materials.find(entry=>entry.id===filters.inspect) ?? materials[0];
   const baseline=selected?.data.basis as Material | undefined;
@@ -95,6 +102,7 @@ export default async function SessionPage({ params, searchParams }: {
         {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions}/>}
         {session.method==="KAC" && <AssumptionsWorkspace tools={tools} criticality={value(filters.criticality)} status={value(filters.assumptionStatus)}
           sessions={linkedSessions} hypotheses={hypothesisOptions} requiresReview={assumptionWarnings}/>}
+        {session.method==="QIC" && <QicWorkspace tools={tools} snapshot={qic.data as QicSnapshot|null} unavailable={Boolean(qic.error)}/>}
         <SessionFindings tools={tools}/>
         <SessionFeedback tools={tools} targets={feedbackTargets} current={current}/>
         <SessionRelations tools={tools} candidates={candidates}/>

@@ -73,3 +73,15 @@ describe("Brainstorming and assumptions", () => {
     expect(brainstormSchemas.ASSUMPTION.safeParse({...input,supporting:[requestId,requestId]}).success).toBe(false);
   });
 });
+
+describe("Quality of Information Check", () => {
+  it("uses dimension-specific assessment states and requires corroboration material", async () => {
+    const { qicSchemas } = await import("@/lib/analysis/structured/qic");
+    const input={dimension:"TEMPORAL_RELEVANCE",state:"OUTDATED",rationale:"The selected records are from an earlier period.",
+      limitations:"",reviewOn:null,material:[]};
+    expect(qicSchemas.QIC_DIMENSION.safeParse(input).success).toBe(true);
+    expect(qicSchemas.QIC_DIMENSION.safeParse({...input,state:"SUFFICIENT"}).success).toBe(false);
+    expect(qicSchemas.QIC_DIMENSION.safeParse({...input,dimension:"INDEPENDENT_CORROBORATION",state:"ESTABLISHED"}).success).toBe(false);
+    expect(qicSchemas.QIC_SCOPE.safeParse({scope:"INVESTIGATION",definition:"Review the whole investigation.",material:[]}).success).toBe(true);
+  });
+});

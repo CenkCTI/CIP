@@ -118,3 +118,43 @@ end
 $$;
 reset role;
 select 'PREVIEW_3B_POSTGRES_ACCEPTED' as result;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+do $$
+declare
+  p uuid:='20000000-0000-4000-8000-000000000001';
+  source_id uuid:='40000000-0000-4000-8000-000000000001';
+  annotation_id uuid:='b0000000-0000-4000-8000-000000000002';
+  s uuid; e uuid; a uuid; d uuid; current_data jsonb; snap jsonb; input jsonb;
+begin
+  select session_id into s from public.structured_save_v1(p,null,null,gen_random_uuid(),
+    '{"op":"CREATE","data":{"method":"QIC","title":"Fixture Quality Review","question":"Are the records sufficient?","questionId":null,"objective":"","scope":"","limitations":"","status":"DRAFT","reviewOn":null}}');
+  select entry_id into e from public.structured_save_v1(p,s,1,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','MATERIAL','data',
+    jsonb_build_object('type','SOURCE','recordId',source_id,'role','CONTEXT','reason','')));
+  select entry_id into a from public.structured_save_v1(p,s,2,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','MATERIAL','data',
+    jsonb_build_object('type','ANNOTATION','recordId',annotation_id,'role','CONTEXT','reason','')));
+  snap:=public.structured_qic_snapshot_v1(p,s,'SELECTED',array[e,a]);
+  assert snap->'counts'->'source'->>'Not evaluated'='1','scope deduplicates common source';
+  assert snap->'counts'->'annotation'->>'Not evaluated'='55','scope counts all matches across inventory pages';
+  assert snap->'counts'->'annotation'->>'3'='1','annotation and source grade remain distinct';
+  assert public.structured_qic_snapshot_v1(p,s,'SELECTED',array[a])->'counts'->'annotation'->>'3'='1';
+  perform public.structured_save_v1(p,s,3,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','QIC_SCOPE','data',
+    jsonb_build_object('scope','SELECTED','material',jsonb_build_array(e,a),'definition','Review the fixture for sufficiency.')));
+  input:=jsonb_build_object('dimension','INFORMATION_SUFFICIENCY','state','PARTIAL','rationale','The source provides only a partial window.',
+    'limitations','Some coverage is missing','reviewOn',null,'material',jsonb_build_array(a));
+  select entry_id into d from public.structured_save_v1(p,s,4,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','QIC_DIMENSION','data',input));
+  select data into current_data from public.structured_analysis_entries where id=d;
+  assert current_data->'snapshot'->>'token'=snap->>'token' and current_data->>'state'='PARTIAL';
+  begin
+    perform public.structured_save_v1(p,s,5,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','QIC_DIMENSION','data',
+      input||'{"dimension":"INDEPENDENT_CORROBORATION","state":"ESTABLISHED"}'));
+    raise exception 'unsupported independence accepted';
+  exception when invalid_parameter_value then null;end;
+  update public.sources set publisher='Revised source provenance' where id=source_id;
+  assert public.structured_qic_snapshot_v1(p,s,'SELECTED',array[e,a])->>'token'<>snap->>'token';
+  assert (select data->'snapshot'->>'token' from public.structured_analysis_entries where id=d)=snap->>'token';
+end
+$$;
+reset role;
+select 'PREVIEW_3C_POSTGRES_ACCEPTED' as result;
