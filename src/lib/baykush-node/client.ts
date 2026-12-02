@@ -21,14 +21,19 @@ function networkFailureKind(error: unknown): "DNS" | "TLS" | "TIMEOUT" | "CONNEC
 }
 
 
-export async function nodeGet<T>(path: string, schema: z.ZodType<T>, options: { revalidate?: number; fetchImpl?: typeof fetch } = {}): Promise<T> {
+export async function nodeGet<T>(path: string, schema: z.ZodType<T>, options: { revalidate?: number; timeoutMs?: number; fetchImpl?: typeof fetch } = {}): Promise<T> {
   if (!path.startsWith("/") || path.startsWith("//")) throw new NodeClientError("INVALID_REQUEST", "Node request path is invalid.");
   let config;
   try { config = nodeConfig(); } catch { throw new NodeClientError("NOT_CONFIGURED", "BAYKUSH Intelligence Node is not configured."); }
+  if (options.timeoutMs !== undefined &&
+      (!Number.isInteger(options.timeoutMs) || options.timeoutMs < 1000 || options.timeoutMs > 30000)) {
+    throw new NodeClientError("INVALID_REQUEST", "Node request timeout must be between 1000 and 30000 ms.");
+  }
+  const timeoutMs = options.timeoutMs ?? config.timeoutMs;
   const fetchImpl = options.fetchImpl ?? fetch;
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), config.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetchImpl(`${config.baseUrl}${path}`, {
         method: "GET",
