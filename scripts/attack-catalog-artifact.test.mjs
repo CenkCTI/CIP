@@ -4,11 +4,12 @@ import { createHash } from "node:crypto";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { readInstalledCatalog, verifyCatalogArtifact, resolveLegacyTechnique } from "./attack-catalog-artifact.mjs";
 import { enterpriseRelease } from "./attack-catalog-release.mjs";
 
 // Deliberately non-production fixture pin and taxonomy.
-const pin = { ...enterpriseRelease, version: "fixture" };
+const pin = { ...enterpriseRelease, version: "fixture", datasetSha256: "a".repeat(64) };
 const fixture = {
   release: { ...pin, datasetSha256: "a".repeat(64), license: "Synthetic fixture only", retrievalDate: "2026-01-01" },
   domain: "enterprise-attack",
@@ -42,7 +43,10 @@ test("offline installed catalog, missing catalog and corrupt artifact", async ()
     await writeFile(path + ".sha256", digest(bytes) + "\n");
     expect((await readInstalledCatalog(dir, pin)).status).toBe("AVAILABLE");
     expect((await readInstalledCatalog(dir)).status).toBe("CATALOG_UNAVAILABLE");
-    await writeFile(path, Buffer.concat([bytes, Buffer.from(" ")]));
+    await writeFile(path + ".gz", gzipSync(bytes));
+    await rm(path);
+    expect((await readInstalledCatalog(dir, pin)).status).toBe("AVAILABLE");
+    await writeFile(path + ".gz", gzipSync(Buffer.concat([bytes, Buffer.from(" ")])));
     expect((await readInstalledCatalog(dir, pin)).status).toBe("CATALOG_UNAVAILABLE");
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

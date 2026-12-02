@@ -36,12 +36,19 @@ jobs:
           node scripts/import-attack-catalog.mjs "$RUNNER_TEMP/enterprise-attack-20.1.json" "$retrieval_date"
           node scripts/import-attack-catalog.mjs "$RUNNER_TEMP/enterprise-attack-20.1.json" "$retrieval_date"
           node --input-type=module -e 'import { readFileSync } from "node:fs"; import { lookupTechnique } from "./scripts/attack-catalog-core.mjs"; import assert from "node:assert/strict"; const c=JSON.parse(readFileSync("data/attack/enterprise-20.1.json","utf8")); assert.equal(lookupTechnique(c,"T1059.001").technique.parentAttackId,"T1059"); assert.equal(lookupTechnique(c,"T1078").status,"CATALOG_MATCHED"); assert(lookupTechnique(c,"T1078").technique.tacticIds.length>1); assert.equal(lookupTechnique(c,"T9999").status,"UNKNOWN_ID"); assert(c.techniques.some(t=>t.revoked)); assert(c.techniques.some(t=>t.deprecated));'
+      - name: Verify installed offline catalog
+        run: |
+          node --input-type=module -e 'import { readInstalledCatalog, lookupTechnique } from "./scripts/attack-catalog-artifact.mjs"; import assert from "node:assert/strict"; const c=await readInstalledCatalog("data/attack"); assert.equal(c.status,"AVAILABLE"); assert.equal(lookupTechnique(c.catalog,"T1059.001").technique.parentAttackId,"T1059");'
+      - name: Transfer generated public catalog to maintainer connector (one-time)
+        run: |
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; const s=readFileSync("data/attack/enterprise-20.1.json.gz").toString("base64"); console.log("PUBLIC_CATALOG_LENGTH="+s.length); for(let i=0;i<s.length;i+=8000) console.log("PUBLIC_CATALOG_CHUNK="+s.slice(i,i+8000));'
       - uses: actions/upload-artifact@v4
         with:
           name: enterprise-attack-20.1-verified
           path: |
             data/attack/enterprise-20.1.json
             data/attack/enterprise-20.1.json.sha256
+            data/attack/enterprise-20.1.json.gz
             data/attack/MITRE-LICENSE.txt
           if-no-files-found: error
           retention-days: 7

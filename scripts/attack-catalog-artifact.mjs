@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { enterpriseRelease } from "./attack-catalog-release.mjs";
 import { lookupTechnique, searchTechniques } from "./attack-catalog-core.mjs";
 
@@ -18,7 +19,7 @@ export function verifyCatalogArtifact(bytes, checksum, expected = enterpriseRele
   const catalog = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   const release = catalog?.release;
   if (!release || !["version", "upstreamCommit", "upstreamBlob", "sourceUrl", "importerSchemaVersion"].every(key => release[key] === expected[key]) ||
-      !digestPattern.test(release.datasetSha256 ?? "") || typeof release.license !== "string" || !release.license.trim() ||
+      release.datasetSha256 !== expected.datasetSha256 || !digestPattern.test(release.datasetSha256 ?? "") || typeof release.license !== "string" || !release.license.trim() ||
       typeof release.retrievalDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(release.retrievalDate) ||
       !Number.isFinite(Date.parse(release.retrievalDate)) || new Date(release.retrievalDate).toISOString().slice(0, 10) !== release.retrievalDate ||
       catalog.domain !== "enterprise-attack" || !Array.isArray(catalog.tactics) || !catalog.tactics.length ||
@@ -62,9 +63,15 @@ export async function readInstalledCatalog(directory, expected = enterpriseRelea
   try {
     const path = join(directory, name);
     const digestPath = path + ".sha256";
-    const [info, digestInfo] = await Promise.all([stat(path), stat(digestPath)]);
-    if (!info.isFile() || info.size > MAX_ARTIFACT_BYTES || !digestInfo.isFile() || digestInfo.size > 128) throw new Error("Invalid catalog file");
-    const [bytes, digest] = await Promise.all([readFile(path), readFile(digestPath, "utf8")]);
+    const digestInfo = await stat(digestPath);
+    if (!digestInfo.isFile() || digestInfo.size > 128) throw new Error("Invalid catalog checksum file");
+    const gzipPath = path + ".gz";
+    const compressedInfo = await stat(gzipPath).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+    const dataPath = compressedInfo ? gzipPath : path;
+    const info = compressedInfo ?? await stat(path);
+    if (!info.isFile() || info.size > MAX_ARTIFACT_BYTES) throw new Error("Invalid catalog file");
+    const [stored, digest] = await Promise.all([readFile(dataPath), readFile(digestPath, "utf8")]);
+    const bytes = compressedInfo ? gunzipSync(stored, { maxOutputLength: MAX_ARTIFACT_BYTES }) : stored;
     const catalog = verifyCatalogArtifact(bytes, digest.trim(), expected);
     return { status: "AVAILABLE", catalog };
   } catch {
