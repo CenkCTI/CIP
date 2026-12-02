@@ -65,7 +65,7 @@ export function getInvestigationNavGroups(projectId: string): InvestigationNavGr
         page("judgments", "Analytical Judgments"),
         page("canvas", "Analysis Canvas"),
         page("fusion", "Fusion Workspace"),
-        tab("mitre", "MITRE ATT&CK", true),
+        tab("mitre", "Adversary Behavior", true),
         tab("actors", "Threat Actors", true),
         tab("campaigns", "Campaigns", true),
         tab("malware", "Malware", true),

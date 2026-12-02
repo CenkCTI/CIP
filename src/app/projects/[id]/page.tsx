@@ -47,6 +47,8 @@ import { ActorDirectory } from "@/components/actors/actor-workspace";
 import { CampaignDirectory } from "@/components/campaigns/campaign-workspace";
 import { MalwareDirectory } from "@/components/malware/malware-workspace";
 import { timelinePhaseLabel, timelineTimeLabel } from "@/lib/timeline/presentation";
+import { loadAttackWorkspace } from "@/lib/attack/workspace";
+import { AdversaryBehaviorWorkspace } from "@/components/attack/adversary-behavior-workspace";
 
 type SP = CtiSearchParams & {
   tab?: string;
@@ -299,6 +301,7 @@ export default async function Page({
     campaignMitre,
     malwareMitre,
   } as Record<string, Row[] | null>;
+  const attackWorkspace = tab === "mitre" ? await loadAttackWorkspace(id) : null;
   return (
     <section
       className={
@@ -311,7 +314,7 @@ export default async function Page({
         <h1 className="text-3xl font-bold text-white">{project.name}</h1>
       ) : null}
       
-      {tab !== "overview" && tab !== "graph" && tab !== "timeline" && tab !== "actors" && tab !== "campaigns" && tab !== "malware" && (
+      {tab !== "overview" && tab !== "graph" && tab !== "timeline" && tab !== "actors" && tab !== "campaigns" && tab !== "malware" && tab !== "mitre" && (
         <SearchBar
           id={id}
           tab={tab}
@@ -451,13 +454,13 @@ export default async function Page({
         />
       )}{" "}
       {tab === "mitre" && (
-        <CtiList
-          tab="mitre"
-          id={id}
-          rows={filterMitre((mitre ?? []) as Row[], sp)}
-          options={ctiOptions}
-          rels={rels}
-        />
+        <div className="space-y-5">
+          <AdversaryBehaviorWorkspace projectId={id} data={attackWorkspace!}/>
+          <details className="rounded border border-stone-800 p-4">
+            <summary className="cursor-pointer text-sm text-amber-300">Manage analyst-authored technique details and relationships</summary>
+            <div className="mt-4"><CtiList tab="mitre" id={id} rows={filterMitre((mitre ?? []) as Row[], sp)} options={ctiOptions} rels={rels}/></div>
+          </details>
+        </div>
       )}{" "}
       {tab === "reports" && (
         <Reports

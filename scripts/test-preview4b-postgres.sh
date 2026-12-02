@@ -84,4 +84,5 @@ do $$ begin
 end $$;
 SQL
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview4c-fusion-postgres-acceptance.sql"
-echo "PASS: PREVIEW-4B/4C $MODE migrations, mapping provenance, Fusion filtering, RLS and concurrency"
+"${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview4d-behavior-postgres-acceptance.sql"
+echo "PASS: PREVIEW-4B/4C/4D $MODE migrations, provenance, Fusion, assessments, RLS and concurrency"

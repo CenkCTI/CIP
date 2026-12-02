@@ -18,8 +18,8 @@
 | 4.0 | Local and remote preflight complete |
 | 4A | Catalog implementation and application CI passed; see run 46860126677 |
 | 4B | Processing queue and catalog-backed atomic mapping implemented; isolated fresh/upgrade DB and targeted CI passed on c4d61d9; final regression/browser acceptance recorded separately |
-| 4C | Implemented and locally validated; commit/CI pending |
-| 4D | Not implemented |
+| 4C | Implemented, locally validated and committed as `bb2c364`; CI pending |
+| 4D | Implemented and locally validated; commit/CI pending |
 | 4E | Not implemented |
 | 4F | Not implemented |
 | 4G | Deferred until P0 acceptance |
@@ -50,3 +50,9 @@ No production deployment, merge or migration execution. Draft PR only.
 - Fusion Inventory accepts one exact normalized ATT&CK ID and applies the database containment predicate before ordering and pagination. If migration 095 is absent, the page keeps existing records readable and explicitly says the requested ATT&CK filter was not applied.
 - Annotation and technique inspectors expose original source wording, exact annotation deep link, mapping origin/action, reporting context, analyst rationale, catalog version, official metadata and separate source reliability/information credibility. Technique inspection also lists explicit entity associations. Copy explicitly avoids claims of observation, corroboration, independence or attribution.
 - Local validation: nine targeted Vitest suites passed (52 tests); typecheck, targeted lint and diff checks passed. Disposable PostgreSQL 16 fresh and upgrade paths both passed the full migration chain, mapping concurrency/replay tests, exact filter population, cross-owner isolation and anonymous denial. Production migrations were not applied.
+
+## PREVIEW-4D — Behavioral analysis (2026-12-02)
+- Preserved `/projects/[id]?tab=mitre` and replaced its primary surface with Adversary Behavior Analysis: dynamic catalog-derived Matrix, compact Techniques table, relationship profile context, official-detail inspector, project/catalog scope, tactic/platform/source/entity/mapping/assessment filters, collapsible sub-techniques and explicit reference-only creation. Existing analyst-authored technique CRUD and relationship editing remain available in the same destination.
+- Added migration 096 with an owner-scoped assessment identity, immutable revision stream, current read model and fixed-search-path mutation RPC. `NOT_ASSESSED` remains derived absence. Observed and not-observed states enforce explicit supporting material; not-observed also requires a bounded observation window, coverage and limitations. Request replay is idempotent and stale expected revisions conflict.
+- Freshness is limited to explicit dependencies: relevant technique/catalog definition, referenced annotation provenance/availability/credibility and mapping provenance. Changes preserve the historical assessment and expose Review Required. Assessment state remains separate from reporting context, source quality, confidence, corroboration and attribution.
+- Local validation: ten targeted suites passed (56 tests), typecheck, targeted lint and the optimized Next.js production build passed. Disposable PostgreSQL 16 fresh and upgrade paths passed full migration, revision, replay, stale-write, unsupported-absence, immutable-history, cross-owner and anonymous checks. No production migration or deployment was performed.
