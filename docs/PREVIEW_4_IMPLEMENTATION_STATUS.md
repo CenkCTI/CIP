@@ -15,8 +15,8 @@
 | Slice | Status |
 | --- | --- |
 | 4.0 | Partial remote audit; local baseline and full source audit pending |
-| 4A | Catalog implementation delivered; official import and targeted offline smoke passed; final repository-wide quality gates pending |
-| 4B | Not implemented |
+| 4A | Catalog implementation and application CI passed; see run 46860126677 |
+| 4B | Processing queue and catalog-backed atomic mapping implemented; isolated fresh/upgrade DB and targeted CI passed on c4d61d9; final regression/browser acceptance recorded separately |
 | 4C | Not implemented |
 | 4D | Not implemented |
 | 4E | Not implemented |
@@ -35,3 +35,11 @@ No production deployment, merge or migration execution. Draft PR only.
 - Official full-bundle import succeeded in GitHub Actions runs 46859177323, 46859367672 and 46859741973. Pinned SHA-256: 539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5. Artifact SHA-256: 76ae2da5dbc9da3a93fc410e909ccd7df7490abdbfcd48f7dcf96afd9579c214. Deterministic two-pass import, 15 tactics, 867 technique records, 497 sub-techniques, 149 revoked, 12 deprecated, 16 historical sub-techniques with no active parent. No fabricated records.
 - Added server-only offline loader, shared pinned release metadata, bounded gzip loading, artifact checksum verification, legacy resolution and targeted fixture tests. CI run 46859741973 passed targeted tests, official import and offline lookup. Generated gzip is attached to the branch with uncompressed checksum. No production changes, no DB migration, no 4B implementation.
 - Full repository CI on final code remains to be verified; existing Phase 2.1A workflow failed before migration tests because PostgreSQL socket was unavailable (run 46859367772). No /workspace/CIP checkout or authorized browser/DB environment here. Do not equate catalog tests with end-to-end application or database acceptance. Do not start 4B until user directs and applicable gates are resolved.
+
+## PREVIEW-4B — Processing & Enrichment (2026-12-02)
+- Continued on PR #101 only, after official 4A catalog validation and full application CI (46860126677) passed. Main unchanged; 093/094 unreserved in main/open PRs at audit.
+- Added Collection & Validation route /projects/[id]/processing, exact project-wide counts, bounded server filtering before pagination, separate eligibility, source/annotation quality, output types/counts and deep link opening existing Process / Extract. Source picker bounded to 200 (explicitly disclosed). Quality views unavailable => no fabricated grade/count, quality filter blocked, base queue remains readable.
+- Shared Stage 3 dialog now uses one catalog-backed MITRE create-or-link panel, explicit selection, version, official metadata, context, rationale, project existence and quality. Accepted AI suggestions keep AI_SUGGESTED only when the exact suggested technique is selected. Server validates catalog membership; no client-supplied official metadata is trusted.
+- Additive migrations 093/094: security-invoker queue views; 867 immutable catalog reference rows generated from checked-in A artifact and CI-compared; new nullable metadata on existing source_annotation_outputs; restrictive direct insert guard and explicitly owner-validated atomic map_annotation_attack_v1 RPC. Canonical unique constraints and existing provenance ledger reused; existing notes/legacy records preserved; analyst-owned processing state unchanged. No production migration/deployment.
+- CI 46865161136 and 46865479629: targeted 35 tests, lint, typecheck, deterministic seed verification passed. Isolated PostgreSQL 16 fresh and upgrade complete migration chains passed owner/cross-user/anonymous checks, legacy preservation, create/link/replay, concurrent identical and competing mappings. Additional identity guard and picker tests are in the subsequent commit and must pass their own CI. Old Phase 2.1A installation workflow remains independently broken before SQL checks; 4B uses separate disposable PostgreSQL service.
+- Full application regression/build and authenticated browser acceptance on final 4B are not claimed until verified; no /workspace/CIP checkout or authorized hosted dev browser session here. 4C not started.

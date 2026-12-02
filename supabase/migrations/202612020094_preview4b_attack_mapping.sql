@@ -974,3 +974,19 @@ end
 $$;
 revoke all on function public.map_annotation_attack_v1(uuid,uuid,uuid,text,text,public.source_annotation_mapping_origin,text,text,text) from public,anon,authenticated;
 grant execute on function public.map_annotation_attack_v1(uuid,uuid,uuid,text,text,public.source_annotation_mapping_origin,text,text,text) to authenticated;
+
+-- A new catalog-backed mapping pins the Investigation technique identity.
+-- Preserve legacy editing for unpinned records and all analyst content fields.
+create function public.guard_mapped_attack_identity_v1() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin
+  if new.technique_id is distinct from old.technique_id and exists (
+    select 1 from public.source_annotation_outputs o
+    where o.project_id=old.project_id and o.mitre_technique_id=old.id
+      and o.attack_catalog_release is not null
+  ) then raise exception 'CATALOG_MAPPED_IDENTITY_PINNED' using errcode='23514'; end if;
+  return new;
+end $$;
+revoke all on function public.guard_mapped_attack_identity_v1() from public,anon,authenticated;
+create trigger guard_mapped_attack_identity_v1 before update of technique_id on public.mitre_techniques
+  for each row execute function public.guard_mapped_attack_identity_v1();

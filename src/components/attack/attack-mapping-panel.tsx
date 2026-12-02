@@ -20,6 +20,7 @@ export function AttackMappingPanel({projectId,sourceId,annotation,aiCandidate,on
   const [searchPending,startSearch]=useTransition();
   const [savePending,startSave]=useTransition();
   const [message,setMessage]=useState<ProcessingActionState>({});
+  const acceptedSuggestion=Boolean(suggested&&selected&&suggested.techniqueId.trim().toUpperCase()===selected.attackId);
   const annotationId=String(annotation.id);
   const wording=String(annotation.selected_text??annotation.comment??"").trim();
   function search(nextOffset:number,filters={query,tactic,platform,status}){
@@ -58,7 +59,7 @@ export function AttackMappingPanel({projectId,sourceId,annotation,aiCandidate,on
     {selected&&result&&<form key={selected.attackId} className="space-y-2 border-t border-stone-800 pt-3" onSubmit={e=>{
       e.preventDefault();const fd=new FormData(e.currentTarget);
       fd.set("technique_id",selected.attackId);fd.set("expected_source_wording",wording);
-      if(suggested)fd.set("mapping_origin","AI_SUGGESTED");
+      if(acceptedSuggestion)fd.set("mapping_origin","AI_SUGGESTED");
       startSave(async()=>{try{const r=await createAnnotationOutput(projectId,sourceId,annotationId,"mitre",fd);setMessage(r);if(r.success){setSelected(null);onChanged();}}catch{setMessage({error:"Mapping unavailable."});}});
     }}>
       <p className="font-medium text-stone-100">{selected.attackId} · {selected.name}</p>
@@ -66,7 +67,7 @@ export function AttackMappingPanel({projectId,sourceId,annotation,aiCandidate,on
       <a href={selected.officialUrl} target="_blank" rel="noreferrer" className="text-xs text-amber-300 underline">Official MITRE definition</a>
       <p className="text-xs text-stone-400">Platforms: {selected.platforms.join(", ")||"Not specified"} · Catalog v{result.version}</p>
       {(selected.revoked||selected.deprecated)&&<p className="text-xs text-amber-300">Historical taxonomy: this mapping does not establish current technique validity.</p>}
-      <label>Mapping origin<select name="mapping_origin" className="field" defaultValue={suggested?"AI_SUGGESTED":"ANALYST_MAPPED"} disabled={Boolean(suggested)}>{mappingOrigins.map(o=><option key={o}>{o}</option>)}</select></label>
+      <label>Mapping origin<select name="mapping_origin" className="field" defaultValue={acceptedSuggestion?"AI_SUGGESTED":"ANALYST_MAPPED"} disabled={acceptedSuggestion}>{mappingOrigins.filter(o=>o!=="AI_SUGGESTED"||acceptedSuggestion).map(o=><option key={o}>{o}</option>)}</select></label>
       <label>Reporting context<select name="mapping_context" className="field" required defaultValue=""><option value="" disabled>Choose context</option>{mappingContexts.map(c=><option key={c}>{c}</option>)}</select></label>
       <label>Mapping rationale<textarea name="mapping_rationale" required minLength={10} maxLength={4000} className="field min-h-20" placeholder="Explain why this source wording maps to the official technique."/></label>
       <button className="citem-button" disabled={savePending||searchPending}>{savePending?"Saving…":selected.existing?"Link existing technique":"Create or link technique"}</button>

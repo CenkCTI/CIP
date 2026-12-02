@@ -24,6 +24,14 @@ begin
  x:=public.map_annotation_attack_v1(p,s,b,'T1078','20.1','ANALYST_MAPPED','HYPOTHETICAL',rationale,'Synthetic passage 2');
  if (x->>'created')::boolean or x->>'target_id'<>'b6000000-0000-4000-8000-000000000002' then raise exception 'canonical existing technique not linked'; end if;
  if not exists(select 1 from public.mitre_techniques where id=(x->>'target_id')::uuid and description='Preserve existing notes' and technique_name='Analyst-authored name') then raise exception 'private legacy text overwritten'; end if;
+ begin
+  update public.mitre_techniques set technique_id='T9998' where id=(x->>'target_id')::uuid;
+  raise exception 'pinned technique identity changed';
+ exception when check_violation then null;end;
+ update public.mitre_techniques set description='Updated analyst note' where id=(x->>'target_id')::uuid;
+ if not exists(select 1 from public.mitre_techniques where id=(x->>'target_id')::uuid and description='Updated analyst note') then raise exception 'analyst content not editable'; end if;
+ if (select count(*) from (select annotation_id from public.processing_queue_v1 where project_id=p and eligible and has_mitre order by created_at desc, annotation_id limit 1 offset 1) q)<>1 then raise exception 'filter-before-page'; end if;
+ if (select count(*) from public.processing_queue_v1 where project_id=p and processing_state='IGNORED')<>0 then raise exception 'valid zero incorrect';end if;
  if (select count(*) from public.processing_queue_v1 where project_id=p and has_mitre)<>3 then raise exception 'mapping count incorrect'; end if;
  if (select count(*) from public.processing_queue_v1 where project_id=p and eligible and processing_state='UNPROCESSED')<>29 then raise exception 'mapping changed state'; end if;
  if (select count(*) from public.processing_mapped_techniques_v1 where project_id=p)<>3 then raise exception 'unique mapping count incorrect'; end if;
