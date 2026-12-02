@@ -21,7 +21,7 @@
 | 4C | Implemented, locally validated and committed as `bb2c364`; CI pending |
 | 4D | Implemented, locally validated and committed as `99d73ce`; CI pending |
 | 4E | Implemented and locally validated; commit/CI pending |
-| 4F | Not implemented |
+| 4F | Threat Behavior Profiles implemented; verify final 4F CI and browser acceptance separately |
 | 4G | Deferred until P0 acceptance |
 
 No production deployment, merge or migration execution. Draft PR only.
@@ -62,3 +62,11 @@ No production deployment, merge or migration execution. Draft PR only.
 - A MITRE material remains a canonical Investigation Technique with bounded explicit annotation-mapping context; it is not an observation. An analyst must explicitly select a behavioral assessment material to pin its current immutable review revision. A later assessment revision marks only sessions that selected that dependency as Review Required, preserves the old session basis, and propagates through the existing exact-version judgment dependency hash.
 - Structured Analysis and Fusion now link to the explicit assessment dependency picker. Session material context labels taxonomy, mapping and analytical interpretation separately. ACH, KAC, QIC, brainstorming, signposts, judgments and collection feedback keep their existing semantics and do not receive automatic consistency, confidence or support changes.
 - Local validation: Structured Analysis, Fusion and PREVIEW-4D targeted suites passed (23 tests), typecheck and targeted lint passed. Disposable PostgreSQL 16 fresh and upgrade paths passed exact revision pinning, dependent-session freshness, historical basis preservation and cross-owner denial. No production migration or deployment was performed.
+
+## PREVIEW-4F — Threat Behavior Profiles (2026-12-02)
+- Continued on the verified remote 4E head 90a1efa, on the same Draft PR #101. Uncommitted work in the previous local session was not available here. No reset, force push, new PR, production migration, deployment or Node change.
+- Migration 098 adds security-invoker profile read models and a read-only comparison RPC. Existing actor/campaign/malware-to-technique relationships remain the only association authority. Counts are exact and distinct, official tactic memberships are separate, historical/unverified taxonomy remains explicit. No new relationship graph or attribution inference.
+- Existing entity detail pages expose paginated profiles, explicit relationship origin, official catalog and parent metadata, annotation links only when the exact entity and canonical technique are both linked to the same annotation, separate source reliability and credibility, existing campaign dates/timeline and malware capability context. Co-linked annotation context is not relationship proof. Current assessments are Investigation-scoped context only, never silently inherited as actor/campaign/malware-level observations.
+- Descriptive comparisons validate two existing profiles within the same owned Investigation; exact shared/only-A/only-B counts, up to 50 displayed techniques per category, explicitly bounded entity picker (100 per type), no similarity score or probability. Profile source context is kept separate.
+- Initial 4F CI 46879537828 completed both isolated PostgreSQL 16 fresh/upgrade migration chains (including B/C/D/E and F SQL tests), targeted tests and typecheck. Final refinements add verified parent links, navigation, and rendered UI tests; verify final CI separately.
+- The existing Ubuntu-latest PostgreSQL installation jobs remain infrastructure failures; the dedicated disposable PostgreSQL service runs the actual migrations. Real authenticated browser acceptance remains unverified. P1/4G not started.

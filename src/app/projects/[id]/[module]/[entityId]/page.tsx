@@ -664,7 +664,7 @@ export default async function Detail({
       )}
 
       {(tab === "actors" || tab === "campaigns" || tab === "malware") && (
-        <ThreatBehaviorProfile projectId={id} module={tab} profileId={entityId} page={profilePage} compare={typeof query.compare === "string" ? query.compare : undefined} entity={row as Row} />
+        <ThreatBehaviorProfile projectId={id} module={tab} profileId={entityId} page={profilePage} compare={typeof query.compare === "string" ? query.compare : undefined} entity={row as Row} historical={showHistorical} />
       )}
       <SourceAnnotationSupport projectId={id} items={sourceSupport as Row[]} />
       {tab === "actors" ? (

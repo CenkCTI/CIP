@@ -1,13 +1,13 @@
 import Link from "next/link";
 import {loadThreatBehaviorProfile,profilePageSize,type ProfileModule} from "@/lib/attack/threat-profiles";
 
-export async function ThreatBehaviorProfile({projectId,module,profileId,page,compare,entity}:{projectId:string;module:ProfileModule;profileId:string;page:number;compare?:string;entity:Record<string,unknown>}){
+export async function ThreatBehaviorProfile({projectId,module,profileId,page,compare,entity,historical=false}:{projectId:string;module:ProfileModule;profileId:string;page:number;compare?:string;entity:Record<string,unknown>;historical?:boolean}){
   const data=await loadThreatBehaviorProfile(projectId,module,profileId,page,compare);
   const root=`/projects/${projectId}/${module}/${profileId}`;
   if(!data)return <section className="card"><h2 className="text-lg font-semibold">Threat Behavior Profile</h2><p role="status" className="text-amber-300">Profile read model unavailable. Verify migration 098. Existing entity relationships remain available below.</p></section>;
   const name=String(entity.name??"Profile");
   const {summary}=data;
-  const href=(p:number)=>root+"?"+new URLSearchParams({profilePage:String(p),...(compare?{compare}:{})}).toString()+"#behavior-profile";
+  const href=(p:number)=>root+"?"+new URLSearchParams({profilePage:String(p),...(compare?{compare}:{}),...(historical?{historical:"1"}:{})}).toString()+"#behavior-profile";
   return <section id="behavior-profile" className="card space-y-4">
     <header><p className="citem-label">Adversary Behavior Analysis / {module}</p><h2 className="text-xl font-semibold text-stone-100">Threat Behavior Profile · {name}</h2>
       <p className="mt-1 text-sm text-stone-400">Explicit Investigation relationships only. Associated techniques do not establish use, observation, attribution, attack frequency or confidence.</p></header>
@@ -25,9 +25,9 @@ export async function ThreatBehaviorProfile({projectId,module,profileId,page,com
       const mappings=data.mappings?.filter(m=>m.mitre_technique_id===t.mitre_technique_id);
       return <article key={t.mitre_technique_id} className="space-y-2 rounded border border-stone-800 p-3">
         <div className="flex flex-wrap justify-between gap-2"><Link className="font-medium text-amber-300 underline" href={`/projects/${projectId}/mitre/${t.mitre_technique_id}`}>{t.attack_id} · {t.official_name??t.analyst_name}</Link><span className="citem-badge">{t.catalog_status}</span></div>
-        <p className="text-xs text-stone-400">Official tactics: {t.official_tactics.join(", ")||"Unavailable"} · {t.technique_kind} · {t.release_version?"ATT&CK "+t.release_version:"Unverified legacy"}{t.technique_kind==="SUBTECHNIQUE"?" · Parent ID "+t.attack_id.split(".")[0]:""}</p>
+        <p className="text-xs text-stone-400">Official tactics: {t.official_tactics.join(", ")||"Unavailable"} · {t.technique_kind} · {t.release_version?"ATT&CK "+t.release_version:"Unverified legacy"}{t.technique_kind==="SUBTECHNIQUE"?(t.parentAttackId?" · Parent "+t.parentAttackId:t.officialMetadataAvailable?" · Parent not recorded in this release":" · Parent reference unavailable"):""}</p>
         <p className="text-xs text-stone-400">Relationship origin: explicit Investigation link ({t.relationship_table}); created {t.linked_at}. Relationship-specific observation/rationale not recorded in the existing link.</p>
-        {t.official_name&&<a href={`https://attack.mitre.org/techniques/${t.attack_id.replace(".","/")}/`} target="_blank" rel="noreferrer" className="text-xs text-amber-300 underline">Official MITRE definition</a>}
+        {t.officialUrl&&<a href={t.officialUrl} target="_blank" rel="noreferrer" className="text-xs text-amber-300 underline">Official MITRE definition</a>}
         {t.official_name&&t.official_name!==t.analyst_name&&<p className="text-xs text-stone-400">Preserved analyst name: {t.analyst_name}</p>}
         <div className="rounded bg-black/10 p-2 text-xs text-stone-400">
           <strong className="text-stone-200">Investigation assessment context — not an entity-level assessment</strong>
@@ -42,7 +42,7 @@ export async function ThreatBehaviorProfile({projectId,module,profileId,page,com
             <p>{m.mapping_context??"Legacy context not recorded"} · {m.mapping_origin} · entity link {m.entity_mapping_origin} · {m.attack_catalog_release??"Legacy release unknown"}</p>
             <p>{m.mapping_rationale??"Rationale not recorded"}</p>
             <p>Source reliability: {m.source_reliability??"Not evaluated"}{m.source_reliability_stale?" (stale)":""} · Information credibility: {m.credibility??"Not evaluated"}{m.credibility_stale?" (stale)":""} · {m.subject_status??"Quality status unavailable"}</p>
-            {m.evidence_id&&<Link className="text-amber-300 underline" href={`/projects/${projectId}?tab=evidence&view=evidence`}>Related evidence in Evidence Library · {m.evidence_id}</Link>}
+            {m.evidence_id&&<Link className="text-amber-300 underline" href={`/projects/${projectId}?tab=evidence&view=evidence`}>Evidence Library (linked evidence ID: {m.evidence_id})</Link>}
           </div>):<p className="text-xs text-stone-400">{data.mappings===null?"Source context unavailable.":(data.mappingCount??0)>100?"No context in the bounded result; additional mappings may exist.":"No explicitly co-linked annotation recorded."}</p>}
         </div>
       </article>;
@@ -50,8 +50,9 @@ export async function ThreatBehaviorProfile({projectId,module,profileId,page,com
     {data.mappingCount!==null&&data.mappingCount>100&&<p className="text-xs text-amber-300">Showing at most 100 of {data.mappingCount} source contexts for this technique page; results are partial.</p>}
     <nav aria-label="Profile pagination" className="flex gap-3 text-sm">{page>1&&<Link href={href(page-1)} className="text-amber-300">Previous</Link>}<span>Page {page}</span>{page*profilePageSize<summary.unique_techniques&&<Link href={href(page+1)} className="text-amber-300">Next</Link>}</nav>
     <div className="border-t border-stone-800 pt-3 space-y-2"><h3 className="font-medium text-stone-200">Descriptive profile comparison</h3><p className="text-xs text-stone-400">Compare explicitly associated techniques only. No attribution probability or similarity score. Missing associations may reflect incomplete data. Picker limited to first 100 entities per type.</p>
-      {data.optionsAvailable?<form action={root+"#behavior-profile"} method="get" className="flex flex-wrap gap-2"><label className="flex-1">Compare with<select className="field" name="compare" defaultValue={compare??""}><option value="">Select another profile</option>{data.options.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label><button className="citem-button" type="submit">Compare</button><Link className="citem-button-ghost" href={root+"#behavior-profile"}>Clear</Link></form>:<p className="text-xs text-amber-300">Comparison options unavailable.</p>}
+      {data.optionsAvailable?<form action={root+"#behavior-profile"} method="get" className="flex flex-wrap gap-2">{historical&&<input type="hidden" name="historical" value="1"/>}<label className="flex-1">Compare with<select className="field" name="compare" defaultValue={compare??""}><option value="">Select another profile</option>{data.options.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label><button className="citem-button" type="submit">Compare</button><Link className="citem-button-ghost" href={root+(historical?"?historical=1":"")+"#behavior-profile"}>Clear</Link></form>:<p className="text-xs text-amber-300">Comparison options unavailable.</p>}
       {data.compareError&&<p role="alert" className="text-amber-300">Selected comparison unavailable.</p>}
+      {data.comparison&&compare&&<p className="text-xs text-stone-400">For the selected profile’s separately scoped provenance, open <Link className="text-amber-300 underline" href={`/projects/${projectId}/${compare.startsWith("ACTOR:")?"actors":compare.startsWith("CAMPAIGN:")?"campaigns":"malware"}/${compare.split(":")[1]}#behavior-profile`}>{data.options.find(x=>x.value===compare)?.label??"selected profile"}</Link>. Shared taxonomy does not merge source contexts.</p>}
       {data.comparison&&<div className="grid gap-2 sm:grid-cols-3">{(["shared","only_a","only_b"] as const).map(kind=><div key={kind} className="rounded border border-stone-800 p-2"><strong>{kind==="shared"?"Shared":kind==="only_a"?"Only this profile":"Only selected profile"} · {data.comparison?.[kind]}</strong>{data.comparison?.items.filter(x=>x.kind===kind).map(x=><Link className="block text-xs text-amber-300" key={x.technique_id} href={`/projects/${projectId}/mitre/${x.technique_id}`}>{x.attack_id} · {x.name}</Link>)}{(data.comparison?.[kind]??0)>50&&<p className="text-xs">First 50 shown; count is exact.</p>}</div>)}</div>}
     </div>
   </section>;

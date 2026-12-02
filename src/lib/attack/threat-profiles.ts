@@ -1,6 +1,7 @@
 import "server-only";
 import { requireOwnedProject } from "@/lib/projects/ownership";
 import { z } from "zod";
+import { getEnterpriseCatalog,lookupTechnique } from "@/lib/attack/catalog/server";
 
 export const profileKinds = { actors:"ACTOR",campaigns:"CAMPAIGN",malware:"MALWARE" } as const;
 export type ProfileModule=keyof typeof profileKinds;
@@ -8,6 +9,7 @@ export type ProfileTechnique={
   mitre_technique_id:string;attack_id:string;analyst_name:string;analyst_tactic:string;official_name:string|null;
   release_version:string|null;official_tactics:string[];catalog_status:string;technique_kind:string;
   relationship_table:string;linked_at:string;relationship_id:string;
+  officialUrl:string|null;parentAttackId:string|null;officialMetadataAvailable:boolean;
 };
 export type ProfileMapping={
   mapping_id:string;entity_output_id:string;mitre_technique_id:string;attack_id:string;annotation_id:string;
@@ -42,7 +44,12 @@ export async function loadThreatBehaviorProfile(projectId:string,module:ProfileM
     supabase.from("malware").select("id,name").eq("project_id",projectId).order("name").order("id").limit(100),
   ]);
   if(summary.error||techniques.error||tactics.error)return null;
-  const rows=(techniques.data??[]) as unknown as ProfileTechnique[];
+  const installed=await getEnterpriseCatalog();
+  const catalog=installed.status==="AVAILABLE"?installed.catalog:null;
+  const rows=((techniques.data??[]) as unknown as Omit<ProfileTechnique,"officialUrl"|"parentAttackId"|"officialMetadataAvailable">[]).map(row=>{
+    const ref=catalog&&row.release_version===catalog.release.version?lookupTechnique(catalog,row.attack_id).technique:null;
+    return {...row,officialUrl:ref?.officialUrl??null,parentAttackId:ref?.parentAttackId??null,officialMetadataAvailable:Boolean(ref)};
+  });
   const ids=rows.map(t=>t.mitre_technique_id);
   const [mappings,assessments]=await Promise.all([
     ids.length?scoped("attack_profile_mapping_context_v1","*").in("mitre_technique_id",ids).order("created_at",{ascending:false}).order("mapping_id").limit(100):Promise.resolve({data:[],count:0,error:null}),
