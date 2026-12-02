@@ -1,5 +1,6 @@
 // Synthetic fixture only; never used as production taxonomy.
-import { test } from "node:test";
+// @vitest-environment node
+import { test } from "vitest";
 import { buildEnterpriseCatalog, lookupTechnique, searchTechniques } from "./attack-catalog-core.mjs";
 
 function runCatalogChecks(buildEnterpriseCatalog, lookupTechnique, searchTechniques) {
