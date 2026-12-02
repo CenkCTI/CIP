@@ -14,6 +14,8 @@ export function AttackMappingPanel({projectId,sourceId,annotation,aiCandidate,on
   const [result,setResult]=useState<CatalogSearchResponse|null>(null);
   const [selected,setSelected]=useState<CatalogSearchItem|null>(null);
   const [offset,setOffset]=useState(0);
+  const [availableTactics,setAvailableTactics]=useState<CatalogSearchResponse["tactics"]>([]);
+  const [availablePlatforms,setAvailablePlatforms]=useState<string[]>([]);
   const [searched,setSearched]=useState<{query:string;tactic:string;platform:string;status:string}|null>(null);
   const [searchPending,startSearch]=useTransition();
   const [savePending,startSave]=useTransition();
@@ -27,7 +29,8 @@ export function AttackMappingPanel({projectId,sourceId,annotation,aiCandidate,on
         const q=new URLSearchParams({source:sourceId,annotation:annotationId,q:filters.query,tactic:filters.tactic,platform:filters.platform,status:filters.status,offset:String(nextOffset)});
         const res=await fetch(`/api/projects/${projectId}/attack-catalog?${q}`,{cache:"no-store"});
         if(!res.ok){setMessage({error:res.status===503?"Catalog or Investigation lookup unavailable.":"Catalog search failed."});return;}
-        setResult(await res.json() as CatalogSearchResponse);setOffset(nextOffset);
+        const data=await res.json() as CatalogSearchResponse;
+        setResult(data);setAvailableTactics(data.tactics);setAvailablePlatforms(data.platforms);setOffset(nextOffset);
       }catch{setMessage({error:"Catalog search unavailable."});}
     });
   }
@@ -38,8 +41,8 @@ export function AttackMappingPanel({projectId,sourceId,annotation,aiCandidate,on
     <form className="grid gap-2 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();search(0);}}>
       <label>Technique ID, name or parent<input className="field" value={query} maxLength={200} onChange={e=>setQuery(e.currentTarget.value)}/></label>
       <label>Status<select className="field" value={status} onChange={e=>setStatus(e.currentTarget.value)}><option value="active">Active</option><option value="historical">Historical</option><option value="all">All</option></select></label>
-      <label>Tactic<select className="field" value={tactic} onChange={e=>setTactic(e.currentTarget.value)}><option value="">All</option>{result?.tactics.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-      <label>Platform<select className="field" value={platform} onChange={e=>setPlatform(e.currentTarget.value)}><option value="">All</option>{result?.platforms.map(p=><option key={p}>{p}</option>)}</select></label>
+      <label>Tactic<select className="field" value={tactic} onChange={e=>setTactic(e.currentTarget.value)}><option value="">All</option>{availableTactics.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+      <label>Platform<select className="field" value={platform} onChange={e=>setPlatform(e.currentTarget.value)}><option value="">All</option>{availablePlatforms.map(p=><option key={p}>{p}</option>)}</select></label>
       <button type="submit" className="citem-button" disabled={searchPending||savePending}>{searchPending?"Searching…":"Search catalog"}</button>
     </form>
     {result&&<div className="space-y-2">

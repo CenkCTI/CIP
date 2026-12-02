@@ -381,6 +381,7 @@ export function AnnotationProcessingActions({
   sourceClaimAssertions,
   options,
   compact = false,
+  initiallyOpen = false,
   aiCandidate,
   onChanged,
 }: {
@@ -393,6 +394,7 @@ export function AnnotationProcessingActions({
   sourceClaimAssertions: Row[];
   options: ProcessingOptions;
   compact?: boolean;
+  initiallyOpen?: boolean;
   aiCandidate?: Stage3Candidate | null;
   onChanged?: () => void;
 }) {
@@ -409,7 +411,7 @@ export function AnnotationProcessingActions({
     };
     return kinds[candidate.kind];
   };
-  const [open, setOpen] = useState(Boolean(aiCandidate));
+  const [open, setOpen] = useState(Boolean(aiCandidate) || initiallyOpen);
   const processingDialogRef=useRef<HTMLElement>(null);
   const processingCloseRef=useRef<HTMLButtonElement>(null);
   useEffect(()=>{

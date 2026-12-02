@@ -33,3 +33,33 @@ jobs:
       - run: npm test -- tests/preview4b-processing-queue.test.ts tests/preview4b-mapping.test.ts tests/investigation-workspace-nav.test.ts tests/stage3-source-reader-processing.test.ts
       - run: npm run typecheck
       - run: npm run lint
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-preview4b-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: local-preview4b-test-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+      - run: bash scripts/test-preview4b-postgres.sh fresh
+      - run: bash scripts/test-preview4b-postgres.sh upgrade

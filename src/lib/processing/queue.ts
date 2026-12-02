@@ -5,7 +5,7 @@ import { queuePageSize,type QueueFilters } from "./queue-filters";
 type Context=Awaited<ReturnType<typeof requireOwnedProject>>;
 export type QueueRow={
   annotation_id:string;source_id:string;source_title:string;annotation_type:string;anchor_kind:string;
-  page_number:number;processing_state:string;processed_at:string|null;preview:string;eligible:boolean;
+  page_number:number|null;processing_state:string;processed_at:string|null;preview:string;eligible:boolean;
   output_types:string[];output_count:number;has_mitre:boolean;subject_status?:string|null;review_id?:string|null;
   credibility?:number|null;stale?:boolean|null;source_reliability?:string|null;source_reliability_stale?:boolean|null;
 };

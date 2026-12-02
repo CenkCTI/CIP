@@ -13,7 +13,7 @@ export default async function SourceDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string; sourceId: string }>;
-  searchParams?: Promise<{ annotation?: string }>;
+  searchParams?: Promise<{ annotation?: string; process?: string }>;
 }) {
   const { id, sourceId } = await params;
   const query = (await searchParams) ?? {};
@@ -323,6 +323,7 @@ export default async function SourceDetailPage({
         source_claim: processingSourceClaimsResult.data ?? [],
       }}
       initialFocusedAnnotationId={initialFocusedAnnotationId}
+      initialProcessingAnnotationId={query.process === "1" ? initialFocusedAnnotationId : null}
     />
     </>
   );

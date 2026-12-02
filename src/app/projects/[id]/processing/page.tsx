@@ -35,11 +35,11 @@ export default async function ProcessingPage({params,searchParams}:{params:Promi
         result.rows.length===0?<p className="text-stone-400">No matching annotations.</p>:
         result.rows.map(row=><article key={row.annotation_id} className="rounded border border-stone-800 p-3 space-y-2">
           <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold text-stone-100">{row.source_title}</h2><span className="text-xs text-amber-300">{row.eligible?row.processing_state:"Ineligible · "+row.processing_state}</span></div>
-          <p className="text-xs text-stone-400">{row.annotation_type} · Page {row.page_number} · {row.anchor_kind}</p>
+          <p className="text-xs text-stone-400">{row.annotation_type} · Page {row.page_number??"—"} · {row.anchor_kind}</p>
           <p className="whitespace-pre-wrap break-words text-sm text-stone-300">{row.preview||"No selected wording or comment."}</p>
           <p className="text-xs text-stone-400">Reliability: {result.qualityAvailable?(row.source_reliability??"Not evaluated"):"Unavailable"}{row.source_reliability_stale?" · stale":""} · Credibility: {result.qualityAvailable?(row.credibility??"Not evaluated"):"Unavailable"}{row.stale?" · stale":""}{row.subject_status&&row.subject_status!=="ACTIVE"?" · "+row.subject_status:""}</p>
           <p className="text-xs text-stone-400">Outputs ({row.output_count}): {row.output_types.join(", ")||"None"} · Last processed: {row.processed_at??"—"}</p>
-          <Link className="text-sm text-amber-300 underline" href={`/projects/${id}/sources/${row.source_id}?annotation=${row.annotation_id}`}>{row.eligible?"Open annotation · Process / Extract":"Open historical annotation"}</Link>
+          <Link className="text-sm text-amber-300 underline" href={`/projects/${id}/sources/${row.source_id}?annotation=${row.annotation_id}${row.eligible?"&process=1":""}`}>{row.eligible?"Open annotation · Process / Extract":"Open historical annotation"}</Link>
         </article>)}
       <nav className="flex items-center gap-3" aria-label="Queue pagination">
         {f.page>1&&<Link className="citem-button-ghost" href={queueHref(id,f,f.page-1)}>Previous</Link>}
