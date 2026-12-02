@@ -111,3 +111,19 @@ describe("Indicators and Signposts", () => {
     expect(signpostSchemas.OBSERVATION.safeParse({...observed,from:"2026-12-02",through:"2026-12-01"}).success).toBe(false);
   });
 });
+
+describe("Analytical Judgments", () => {
+  it("supports an unassessed draft and requires analyst confidence for reviewed conclusions",async()=>{
+    const { judgmentSchema }=await import("@/lib/analysis/structured/judgments");
+    const draft={title:"Authorization remains an open question",statement:"",question:"Was this activity authorized?",
+      questionId:null,status:"DRAFT",confidence:null,confidenceRationale:"",limitations:"",alternatives:"",implications:"",
+      changeConditions:"",changeRationale:"Create a draft from the analysis.",replacementId:null,sessions:[requestId],
+      hypotheses:[],gaps:[],supporting:[],contradicting:[],limiting:[]};
+    expect(judgmentSchema.safeParse(draft).success).toBe(true);
+    expect(judgmentSchema.safeParse({...draft,status:"REVIEWED"}).success).toBe(false);
+    expect(judgmentSchema.safeParse({...draft,status:"SUPERSEDED"}).success).toBe(false);
+    expect(judgmentSchema.safeParse({...draft,status:"REVIEWED",confidence:"LOW",confidenceRationale:"Few independent sources are available.",
+      statement:"The evidence is insufficient to identify the cause.",limitations:"Endpoint logs are missing.",alternatives:"A benign test remains plausible.",
+      changeConditions:"Verified authorization could resolve the gap.",gaps:[project]}).success).toBe(true);
+  });
+});

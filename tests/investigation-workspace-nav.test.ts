@@ -30,6 +30,7 @@ const destinations = [
   ]],
   ["02 — Analysis & Reporting", [
     ["analysis", "/analysis"],
+    ["judgments", "/judgments"],
     ["canvas", "/canvas"],
     ["fusion", "/fusion"],
     ["mitre", "?tab=mitre"],

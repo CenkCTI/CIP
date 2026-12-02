@@ -94,6 +94,9 @@ export default async function SessionPage({ params, searchParams }: {
       <p className="citem-label mt-2">{methods[session.method].title} · {label(session.status)} · Revision {session.revision}</p>
       <h1 className="mt-1 break-words text-2xl font-semibold">{session.title}</h1>
       <p className="mt-2 whitespace-pre-wrap break-words text-sm text-stone-300">{session.question}</p>
+      <Link className="mt-2 inline-block text-sm text-amber-300 underline" href={`/projects/${projectId}/judgments?session=${sessionId}`}>
+        Create or link Analytical Judgment
+      </Link>
       {session.review_required && <p className="mt-2 font-semibold text-amber-300">Review Required</p>}
       {session.status==="ARCHIVED" && <p className="mt-2 text-sm text-stone-400">Archived session. Restore it to resume editing.</p>}
       {session.limitations && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-stone-400">Limitations · {session.limitations}</p>}
@@ -117,7 +120,7 @@ export default async function SessionPage({ params, searchParams }: {
         {chosen.error && <p className="text-sm text-amber-300" role="alert">Selected material unavailable.</p>}
       </aside>
       <div className="min-w-0 space-y-3">
-        {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions} signposts/>}
+        {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions} signposts judgments/>}
         {session.method==="KAC" && <AssumptionsWorkspace tools={tools} criticality={value(filters.criticality)} status={value(filters.assumptionStatus)}
           sessions={linkedSessions} hypotheses={hypothesisOptions} requiresReview={assumptionWarnings}/>}
         {session.method==="QIC" && <QicWorkspace tools={tools} snapshot={qic.data as QicSnapshot|null} unavailable={Boolean(qic.error)}/>}

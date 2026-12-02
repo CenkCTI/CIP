@@ -87,12 +87,14 @@ export function SessionFindings({ tools }: { tools: SessionTools }) {
   ];
   return <section className="card space-y-3">
     <h2 className="font-semibold">Analytical findings</h2>
-    {tools.entries.filter(e => e.kind === "FINDING" && !e.archived).map(entry => <details className="rounded border border-stone-800 p-3" key={entry.id}>
+    {tools.entries.filter(e => e.kind === "FINDING" && !e.archived).map(entry => <details className="rounded border border-stone-800 p-3" id={entry.id} key={entry.id}>
       <summary className="cursor-pointer">{String(entry.data.title)} · Revision {entry.revision}</summary>
       <p className="my-2 whitespace-pre-wrap text-sm text-stone-300">{String(entry.data.statement)}</p>
       <p className="my-2 whitespace-pre-wrap text-xs text-stone-400">{String(entry.data.rationale)}</p>
       <EntryForm tools={tools} kind="FINDING" entry={entry} fields={fields} submit="Save finding revision" />
       <ArchiveEntry tools={tools} entry={entry} submit="Archive finding" />
+      <Link className="inline-block text-sm text-amber-300 underline"
+        href={`/projects/${tools.session.project_id}/judgments?session=${tools.session.id}&finding=${entry.id}`}>Use finding in judgment</Link>
     </details>)}
     {tools.session.status !== "ARCHIVED" && <details><summary className="cursor-pointer text-amber-300">New finding</summary>
       <EntryForm tools={tools} kind="FINDING" fields={fields} defaults={{type:"OBSERVATION"}} submit="Create finding" />

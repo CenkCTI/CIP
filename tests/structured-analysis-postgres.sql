@@ -254,3 +254,69 @@ end
 $$;
 reset role;
 select 'PREVIEW_3E_POSTGRES_ACCEPTED' as result;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+do $$
+declare
+  p uuid:='20000000-0000-4000-8000-000000000001';
+  source_id uuid:='40000000-0000-4000-8000-000000000001';
+  j uuid; initial uuid; reviewing uuid; reviewed uuid; saved uuid; replay boolean;
+  r uuid:=gen_random_uuid(); data jsonb; review_input jsonb; snapshot jsonb;
+  linked uuid[]; basis_material uuid; gap uuid;
+begin
+  select array_agg(id order by method) into linked from public.structured_analysis_sessions where project_id=p and method in ('ACH','KAC','QIC','ISC');
+  select e.id into basis_material from public.structured_analysis_entries e
+    join public.structured_analysis_sessions s on s.id=e.session_id and s.project_id=e.project_id
+    where e.project_id=p and e.kind='MATERIAL' and not e.archived and s.method='ACH';
+  select id into gap from public.investigation_information_gaps where project_id=p and description='Is the log window complete?';
+  data:='{"title":"Authorization remains unresolved","statement":"The available evidence does not establish whether the access was authorized.",
+      "question":"Was the authentication activity authorized?","questionId":null,"status":"DRAFT","confidence":null,"confidenceRationale":"",
+      "limitations":"The audit record lacks the full log coverage.","alternatives":"An approved test is a viable alternative.",
+      "implications":"Retain both explanations pending collection.","changeConditions":"Reviewed authorization records could change the judgment.",
+      "changeRationale":"This draft combines several analytical techniques.","replacementId":null,
+      "hypotheses":[],"contradicting":[],"limiting":[]}'::jsonb
+    ||jsonb_build_object('sessions',to_jsonb(linked),'supporting',jsonb_build_array(basis_material),'gaps',jsonb_build_array(gap));
+  select judgment_id,version_id into j,initial from public.structured_judgment_receipt_v1(p,null,null,r,data);
+  select replayed into replay from public.structured_judgment_receipt_v1(p,null,null,r,data);
+  assert replay and (select count(*) from public.structured_judgments where project_id=p)=1;
+  select version_id into reviewing from public.structured_judgment_receipt_v1(p,j,initial,gen_random_uuid(),
+    data||'{"status":"IN_REVIEW","confidence":"MODERATE","confidenceRationale":"Multiple reviewed analyses support the current limitations."}');
+  review_input:=data||'{"status":"REVIEWED","confidence":"MODERATE","confidenceRationale":"Multiple reviewed analyses support the current limitations.",
+    "changeRationale":"I reviewed the explicit analytical basis and its limitations."}';
+  select version_id into reviewed from public.structured_judgment_receipt_v1(p,j,reviewing,gen_random_uuid(),review_input);
+  assert (select count(*) from public.structured_judgment_basis where version_id=reviewed and role='SESSION')=4;
+  assert (select status from public.structured_judgment_current_v1 where judgment_id=j)='REVIEWED';
+  assert not (select review_required from public.structured_judgment_current_v1 where judgment_id=j);
+  select binding into snapshot from public.structured_judgment_basis where version_id=reviewed and role='SUPPORTING';
+  update public.sources set publisher='Another corroboration context change' where id=source_id;
+  assert (select review_required from public.structured_judgment_current_v1 where judgment_id=j);
+  assert (select confidence from public.structured_judgment_current_v1 where judgment_id=j)='MODERATE';
+  assert (select binding from public.structured_judgment_basis where version_id=reviewed and role='SUPPORTING')=snapshot;
+  begin
+    perform public.structured_judgment_receipt_v1(p,j,reviewed,gen_random_uuid(),review_input);
+    raise exception 'review was rebound silently';
+  exception when serialization_failure then null;end;
+  select version_id into saved from public.structured_judgment_receipt_v1(p,j,reviewed,gen_random_uuid(),
+    review_input||'{"status":"IN_REVIEW","changeRationale":"Reassessing the changed report provenance."}');
+  perform public.structured_judgment_receipt_v1(p,j,saved,gen_random_uuid(),review_input);
+  assert (select revision from public.structured_judgment_current_v1 where judgment_id=j)=5;
+  assert not (select review_required from public.structured_judgment_current_v1 where judgment_id=j);
+  assert (select status from public.structured_judgment_revisions where id=reviewed)='REVIEWED';
+  assert not has_table_privilege('authenticated','public.structured_judgment_basis','INSERT');
+  assert not has_function_privilege('anon','public.structured_judgment_receipt_v1(uuid,uuid,uuid,uuid,jsonb)','EXECUTE');
+end
+$$;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
+do $$
+begin
+  assert not exists(select 1 from public.structured_judgment_current_v1);
+  assert not exists(select 1 from public.structured_judgment_basis);
+  begin
+    perform public.structured_judgment_receipt_v1('20000000-0000-4000-8000-000000000001',null,null,gen_random_uuid(),'{}');
+    raise exception 'foreign owner wrote judgment';
+  exception when insufficient_privilege then null;end;
+end
+$$;
+reset role;
+select 'PREVIEW_3F_POSTGRES_ACCEPTED' as result;
