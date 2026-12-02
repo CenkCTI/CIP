@@ -52,6 +52,7 @@ export function getInvestigationNavGroups(projectId: string): InvestigationNavGr
       items: [
         page("collection", "Collection Planning"),
         page("sources", "Source Library"),
+        page("processing", "Processing & Enrichment"),
         page("source-claims", "Source Claims & Validation"),
       ],
     },
