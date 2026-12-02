@@ -48,8 +48,8 @@ jobs:
           name: enterprise-attack-20.1-verified
           path: |
             ${{ runner.temp }}/catalog-reimport/data/attack/enterprise-20.1.json
-            data/attack/enterprise-20.1.json.sha256
-            data/attack/enterprise-20.1.json.gz
-            data/attack/MITRE-LICENSE.txt
+            ${{ runner.temp }}/catalog-reimport/data/attack/enterprise-20.1.json.sha256
+            ${{ runner.temp }}/catalog-reimport/data/attack/enterprise-20.1.json.gz
+            ${{ runner.temp }}/catalog-reimport/data/attack/MITRE-LICENSE.txt
           if-no-files-found: error
           retention-days: 7
