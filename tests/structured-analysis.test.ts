@@ -85,3 +85,16 @@ describe("Quality of Information Check", () => {
     expect(qicSchemas.QIC_SCOPE.safeParse({scope:"INVESTIGATION",definition:"Review the whole investigation.",material:[]}).success).toBe(true);
   });
 });
+
+describe("Analysis of Competing Hypotheses", () => {
+  it("keeps diagnosticity, neutral consistency and not assessed distinct",async()=>{
+    const { achSchemas }=await import("@/lib/analysis/structured/ach");
+    const cell={evidenceId:project,memberId:requestId,state:"NEUTRAL",rationale:"This observation does not favor either explanation."};
+    expect(achSchemas.ACH_CELL.safeParse(cell).success).toBe(true);
+    expect(achSchemas.ACH_CELL.safeParse({...cell,state:"NOT_ASSESSED"}).success).toBe(true);
+    expect(achSchemas.ACH_CELL.safeParse({...cell,rationale:"",state:"CONSISTENT"}).success).toBe(false);
+    expect(achSchemas.ACH_CELL.safeParse({...cell,state:"HIGH"}).success).toBe(false);
+    expect(achSchemas.ACH_EVIDENCE.safeParse({statement:"A recorded observation",rationale:"This observation supports a comparison.",
+      diagnosticity:"HIGH",diagnosticRationale:"",material:[project],order:1}).success).toBe(false);
+  });
+});

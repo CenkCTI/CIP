@@ -2,6 +2,7 @@ import { z } from "zod";
 import { text, referenceIds } from "./validation";
 import { brainstormSchemas } from "./brainstorm";
 import { qicSchemas } from "./qic";
+import { achSchemas } from "./ach";
 
 export const methods = {
   SB: { title: "Structured Brainstorming", purpose: "Generate and organize competing explanations, unknowns and collection ideas.", output: "A reviewed set of alternatives and follow-up ideas." },
@@ -29,6 +30,7 @@ export const metadataSchema = z.strictObject({
 export const entrySchemas = {
   ...brainstormSchemas,
   ...qicSchemas,
+  ...achSchemas,
   MATERIAL: z.strictObject({ type: z.enum(materialTypes), recordId: z.uuid(), role: z.enum(materialRoles), reason: text(0, 2000) }),
   FINDING: z.strictObject({ type: z.enum(findingTypes), title: text(3, 160), statement: text(10, 3000), rationale: text(10, 2000), limitations: text(0, 2000),
     supporting: referenceIds, contradicting: referenceIds, objects: referenceIds }),

@@ -158,3 +158,55 @@ end
 $$;
 reset role;
 select 'PREVIEW_3C_POSTGRES_ACCEPTED' as result;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+do $$
+declare
+  p uuid:='20000000-0000-4000-8000-000000000001';
+  source_id uuid:='40000000-0000-4000-8000-000000000001';
+  s uuid; e uuid; h uuid; h2 uuid; member uuid; row_id uuid; cell uuid; original_version uuid; event jsonb;
+begin
+  select hypothesis_id,version_id into h,original_version from public.save_analytic_hypothesis_v1(p,null,'Legitimate VPN activity',
+    'The login was caused by approved VPN testing.','Independent user confirmation or device logs could disconfirm it.',
+    'OPEN','This is a plausible competing explanation.',null,gen_random_uuid());
+  select hypothesis_id into h2 from public.save_analytic_hypothesis_v1(p,null,'Automated unauthorized access',
+    'An external actor caused the authentication activity.','Verified ownership of the exact session would refute this explanation.',
+    'OPEN','This is another initial working explanation.',null,gen_random_uuid());
+  select session_id into s from public.structured_save_v1(p,null,null,gen_random_uuid(),
+    '{"op":"CREATE","data":{"method":"ACH","title":"Compare competing hypotheses","question":"Which explanation accounts for the record?","questionId":null,"objective":"","scope":"","limitations":"","status":"DRAFT","reviewOn":null}}');
+  select entry_id into member from public.structured_save_v1(p,s,1,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','ACH_HYPOTHESIS','data',jsonb_build_object('hypothesisId',h,'order',1)));
+  perform public.structured_save_v1(p,s,2,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','ACH_HYPOTHESIS','data',jsonb_build_object('hypothesisId',h2,'order',2)));
+  select entry_id into e from public.structured_save_v1(p,s,3,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','MATERIAL','data',
+    jsonb_build_object('type','SOURCE','recordId',source_id,'role','CONTEXT','reason','')));
+  select entry_id into row_id from public.structured_save_v1(p,s,4,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','ACH_EVIDENCE','data',
+    jsonb_build_object('statement','The report records login failures.','rationale','The source provides one time-bounded observation.',
+     'diagnosticity','LOW','diagnosticRationale','Both hypotheses could explain the observation.','material',jsonb_build_array(e),'order',1)));
+  event:=jsonb_build_object('op','ENTRY','kind','ACH_CELL','data',jsonb_build_object('evidenceId',row_id,'memberId',member,'state','NEUTRAL',
+    'rationale','A login failure alone does not distinguish the alternative.'));
+  select entry_id into cell from public.structured_save_v1(p,s,5,gen_random_uuid(),event);
+  assert (select data->>'hypothesisVersion' from public.structured_analysis_entries where id=cell)=original_version::text;
+  assert (select data->>'state' from public.structured_analysis_entries where id=cell)='NEUTRAL';
+  begin
+    perform public.structured_save_v1(p,s,6,gen_random_uuid(),jsonb_set(event,'{data,memberId}',to_jsonb(h2)));
+    raise exception 'canonical nonmembership bypassed matrix guard';
+  exception when insufficient_privilege then null;end;
+  perform public.structured_save_v1(p,s,6,gen_random_uuid(),(event||jsonb_build_object('entryId',cell))#-'{data,state}'
+    ||jsonb_build_object('data',event->'data'||'{"state":"NOT_ASSESSED","rationale":"Cleared for reevaluation after the comparison."}'));
+  assert (select data->>'state' from public.structured_analysis_entries where id=cell)='NOT_ASSESSED';
+  assert (select change->'entry'->'data'->>'state' from public.structured_analysis_revisions where session_id=s and revision=6)='NEUTRAL';
+  perform public.save_analytic_hypothesis_v1(p,h,'Legitimate VPN activity','The login was connected with approved VPN testing in the revised time frame.',
+    'Independent user confirmation or device logs could disconfirm it.','TESTING','A revised scoped hypothesis for the same record.',original_version,gen_random_uuid());
+  assert (select review_required from public.structured_ach_dependencies_v1 where id=member);
+  begin
+    perform public.structured_save_v1(p,s,7,gen_random_uuid(),event||jsonb_build_object('entryId',cell));
+    raise exception 'stale hypothesis accepted';
+  exception when serialization_failure then null;end;
+  update public.sources set publisher='Another provenance change' where id=source_id;
+  assert (select review_required from public.structured_ach_dependencies_v1 where id=row_id);
+  perform public.structured_save_v1(p,s,7,gen_random_uuid(),jsonb_build_object('op','ARCHIVE','entryId',member,'kind','ACH_HYPOTHESIS'));
+  assert exists(select 1 from public.analytic_hypotheses where id=h);
+end
+$$;
+reset role;
+select 'PREVIEW_3D_POSTGRES_ACCEPTED' as result;

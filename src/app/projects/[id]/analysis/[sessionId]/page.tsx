@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { AchWorkspace, type AchRole } from "@/components/analysis/structured/ach-workspace";
+import type { HypothesisVersion } from "@/lib/analysis/hypotheses/schema";
+
 import { QicWorkspace } from "@/components/analysis/structured/qic-workspace";
 import type { QicSnapshot } from "@/lib/analysis/structured/qic";
 
@@ -50,6 +53,15 @@ export default async function SessionPage({ params, searchParams }: {
   const qic=qicScope?await supabase.rpc("structured_qic_snapshot_v1",{
     p:projectId,s:sessionId,scope:qicScope.data.scope,refs:qicScope.data.material,
   }):{data:null,error:null};
+  const memberIds=entries.filter(e=>e.kind==="ACH_HYPOTHESIS").map(e=>String(e.data.hypothesisId));
+  const [achWarnings, achAssumptions, achRoles, achMembers]=session.method==="ACH"?await Promise.all([
+    supabase.from("structured_ach_dependencies_v1").select("id,review_required").eq("project_id",projectId).eq("session_id",sessionId).limit(600),
+    supabase.from("structured_analysis_entries").select("id,data").eq("project_id",projectId).eq("kind","ASSUMPTION").eq("archived",false)
+      .order("updated_at",{ascending:false}).limit(150),
+    memberIds.length?supabase.from("analytic_hypothesis_evidence_current_v1").select("hypothesis_id,role,source_label_snapshot,claim_summary_snapshot")
+      .eq("project_id",projectId).in("hypothesis_id",memberIds).order("reviewed_at",{ascending:false}).limit(40):{data:[],error:null},
+    memberIds.length?supabase.from("analytic_hypothesis_current_v1").select("*").eq("project_id",projectId).in("hypothesis_id",memberIds):{data:[],error:null},
+  ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null}];
   const materials=entries.filter(entry=>entry.kind==="MATERIAL");
   const selected=materials.find(entry=>entry.id===filters.inspect) ?? materials[0];
   const baseline=selected?.data.basis as Material | undefined;
@@ -58,8 +70,8 @@ export default async function SessionPage({ params, searchParams }: {
   const changed=Boolean(baseline && JSON.stringify(baseline)!==JSON.stringify(live));
   const tools={session,endpoint,entries};
   const questionOptions=(questions.data??[]).map(q=>({value:q.id,label:q.question}));
-  const [hypothesisResult, assumptionResult] = session.method==="KAC" ? await Promise.all([
-    supabase.from("analytic_hypothesis_current_v1").select("hypothesis_id,title").eq("project_id",projectId).order("title").limit(100),
+  const [hypothesisResult, assumptionResult] = (session.method==="KAC" || session.method==="ACH") ? await Promise.all([
+    supabase.from("analytic_hypothesis_current_v1").select("*").eq("project_id",projectId).order("title").limit(100),
     supabase.from("structured_assumption_dependencies_v1").select("id,review_required").eq("project_id",projectId).eq("session_id",sessionId).limit(600),
   ]) : [{data:[]},{data:[]}];
   const hypothesisOptions=(hypothesisResult.data??[]).map(h=>({value:h.hypothesis_id,label:h.title}));
@@ -103,6 +115,12 @@ export default async function SessionPage({ params, searchParams }: {
         {session.method==="KAC" && <AssumptionsWorkspace tools={tools} criticality={value(filters.criticality)} status={value(filters.assumptionStatus)}
           sessions={linkedSessions} hypotheses={hypothesisOptions} requiresReview={assumptionWarnings}/>}
         {session.method==="QIC" && <QicWorkspace tools={tools} snapshot={qic.data as QicSnapshot|null} unavailable={Boolean(qic.error)}/>}
+        {session.method==="ACH" && <AchWorkspace tools={tools} filters={filters}
+          hypotheses={[...new Map(([...(hypothesisResult.data??[]),...(achMembers.data??[])] as HypothesisVersion[])
+            .map(h=>[h.hypothesis_id,h])).values()]}
+          assumptions={(achAssumptions.data??[]).map(row=>({value:row.id,label:String(row.data.statement)}))}
+          warningIds={new Set((achWarnings.data??[]).filter(row=>row.review_required).map(row=>row.id as string))}
+          roles={(achRoles.data??[]) as AchRole[]} unavailable={Boolean(achWarnings.error||achAssumptions.error||achRoles.error||achMembers.error)}/>}
         <SessionFindings tools={tools}/>
         <SessionFeedback tools={tools} targets={feedbackTargets} current={current}/>
         <SessionRelations tools={tools} candidates={candidates}/>
