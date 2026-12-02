@@ -1,5 +1,6 @@
 "use client";
 import { useCallback,useEffect,useState } from "react";
+import Link from "next/link";
 import type { BehaviorAssessmentReview } from "@/lib/attack/assessments/schema";
 
 type Reference={id:string;sourceId:string;sourceTitle:string;page:number|null;wording:string};
@@ -38,6 +39,7 @@ export function BehavioralAssessmentPanel({projectId,techniqueId}:{projectId:str
     {current&&<span className="text-stone-500">Revision {current.revision} · Investigation scope</span>}
     {current?.review_required&&<span className="rounded border border-amber-800 px-2 py-0.5 text-amber-300">Review required</span>}</div>
    <p className="mt-2 text-stone-500">Assessment status is an analyst interpretation in the stated scope. It is not confidence, source reporting, independent confirmation or attribution.</p>
+   {current&&<Link className="mt-2 inline-block text-amber-300 underline" href={`/projects/${projectId}/analysis?materialType=BEHAVIOR_ASSESSMENT&materialId=${current.assessment_id}`}>Use this exact assessment dependency in Structured Analysis</Link>}
   </div>
   <form action={save} className="space-y-3 rounded border border-stone-800 p-3">
    <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs text-stone-400">Assessment status<select name="status" defaultValue={current?.assessment_status??"SUSPECTED"} className="field mt-1">{Object.entries(labels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>

@@ -25,6 +25,11 @@ export function FusionAttackProvenance({projectId,recordType,data}:{projectId:st
   {!data.catalogAvailable&&<p className="rounded border border-amber-900/60 p-2 text-xs text-amber-200">Installed catalog is unavailable. Historical Investigation records and provenance are preserved without claiming current validation.</p>}
   <div className="flex flex-wrap gap-2 text-xs text-stone-400"><span>{data.mappingCount} annotation mappings</span><span>·</span><span>{data.distinctSourceCount} distinct source identities</span></div>
   <p className="text-[11px] text-stone-600">Counts are descriptive only. Multiple passages or source identities do not establish independence or corroboration.</p>
+  {data.assessmentReady===false&&<p className="rounded border border-amber-900/60 p-2 text-xs text-amber-200">Behavioral assessment context requires migration 096. Taxonomy mappings remain readable.</p>}
+  {Boolean(data.behaviorAssessments?.length)&&<div><h4 className="text-xs font-semibold uppercase tracking-wide text-stone-400">Current behavioral assessments</h4>
+   <div className="mt-2 space-y-2">{data.behaviorAssessments?.map(assessment=><div key={assessment.assessmentId} className="rounded border border-stone-700/70 p-2 text-xs"><strong className="text-amber-200">{assessment.status.replaceAll("_"," ")}</strong> · Revision {assessment.revision} · {assessment.context}
+    {assessment.reviewRequired&&<span className="ml-2 text-amber-300">Review required</span>}<br/><Link className="text-amber-300 underline" href={`/projects/${projectId}/analysis?materialType=BEHAVIOR_ASSESSMENT&materialId=${assessment.assessmentId}`}>Use this exact assessment dependency in analysis</Link></div>)}</div>
+   <p className="mt-2 text-[11px] text-stone-600">Assessment state is analytical interpretation. It is separate from the source mapping and ATT&amp;CK taxonomy.</p></div>}
   {data.mappings.length?<div className="space-y-3">{data.mappings.map(mapping=>{
    const quality=mapping.quality??{};
    return <article key={mapping.outputId} className="rounded border border-stone-700/70 p-3 text-xs">

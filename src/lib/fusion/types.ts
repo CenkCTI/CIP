@@ -46,6 +46,7 @@ export type FusionAttackProvenance = {
   ready:boolean;catalogAvailable:boolean;mappings:FusionAttackMapping[];mappingCount:number;
   distinctSourceCount:number;truncated:boolean;techniqueAttackId:string|null;techniqueOfficial:FusionAttackOfficialReference|null;
   associatedEntities:{type:"ACTOR"|"CAMPAIGN"|"MALWARE";id:string;label:string}[];
+  assessmentReady?:boolean;behaviorAssessments?:{assessmentId:string;reviewId:string;techniqueId:string;status:string;context:string;revision:number;reviewRequired:boolean}[];
 };
 export function inventoryDetailUrl(projectId:string, item:Pick<FusionInventoryItem, "record_type" | "record_id" | "source_ids" | "metadata">):string {
   const root=`/projects/${projectId}`;

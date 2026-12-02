@@ -74,6 +74,12 @@ export async function loadFusionAttackProvenance(context:Context,recordType:stri
  if(sources.error)throw new Error("Unable to resolve ATT&CK provenance sources.");
  const sourceIndex=new Map(((sources.data??[]) as Row[]).map(row=>[text(row.id),text(row.title)]));
  const techniqueIndex=new Map(((techniques.data??[]) as Row[]).map(row=>[text(row.id),row]));
+ const assessmentTechniqueIds=recordType==="MITRE"?[recordId]:techniqueIds;
+ const assessmentResult=assessmentTechniqueIds.length?await supabase.from("technique_behavior_assessment_current_v1")
+  .select("id,assessment_id,mitre_technique_id,assessment_status,assessment_context,revision,review_required")
+  .eq("project_id",projectId).in("mitre_technique_id",assessmentTechniqueIds):{data:[],error:null};
+ const assessmentReady=!assessmentResult.error;
+ if(assessmentResult.error&&!['42P01','42703','PGRST204','PGRST205'].includes(assessmentResult.error.code))throw new Error("Unable to resolve behavioral assessments.");
  const catalog=installed.status==="AVAILABLE"?installed.catalog as Record<string,unknown>:null;
  const mappings=rows.map(row=>{
   const annotation=annotationIndex.get(text(row.source_annotation_id))??{};
@@ -90,5 +96,7 @@ export async function loadFusionAttackProvenance(context:Context,recordType:stri
  const techniqueAttackId=recordType==="MITRE"?text(directTechnique.data?.technique_id):null;
  return {ready:true,catalogAvailable:Boolean(catalog),mappings,mappingCount:outputs.count??mappings.length,
   distinctSourceCount:new Set(mappings.map(mapping=>mapping.sourceId).filter(Boolean)).size,truncated:(outputs.count??0)>100,
-  techniqueAttackId,techniqueOfficial:techniqueAttackId?officialReference(catalog,techniqueAttackId):null,associatedEntities:entities};
+  techniqueAttackId,techniqueOfficial:techniqueAttackId?officialReference(catalog,techniqueAttackId):null,associatedEntities:entities,
+  assessmentReady,behaviorAssessments:((assessmentResult.data??[]) as Row[]).map(row=>({assessmentId:text(row.assessment_id),reviewId:text(row.id),
+   techniqueId:text(row.mitre_technique_id),status:text(row.assessment_status),context:text(row.assessment_context),revision:Number(row.revision),reviewRequired:row.review_required===true}))};
 }

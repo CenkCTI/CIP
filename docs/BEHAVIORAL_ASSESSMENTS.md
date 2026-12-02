@@ -19,3 +19,7 @@ Each revision pins the relevant technique definition and explicit supporting/con
 `/projects/[id]?tab=mitre` remains valid and now opens Adversary Behavior Analysis with Matrix, Techniques and Profiles views. The matrix is derived from the installed Enterprise catalog, repeats multi-tactic memberships without duplicating Investigation records, collapses sub-techniques, distinguishes reference-only and assessed states, and keeps horizontal overflow local. Selecting a reference-only technique is read-only until the analyst explicitly adds it.
 
 Run `npm test -- tests/preview4d-behavior.test.ts` plus the PREVIEW-4B/4C regression suites. The PostgreSQL harness executes `tests/preview4d-behavior-postgres-acceptance.sql` in both fresh and upgrade modes. Production migrations are not part of this draft workflow.
+
+## Structured Analysis dependency
+
+Migration 097 adds behavioral assessment revisions to the existing PREVIEW-3 canonical material contract. `MITRE` is taxonomy plus bounded explicit mapping context. `BEHAVIOR_ASSESSMENT` is a separate, analyst-selected material identity whose stored basis pins the exact immutable assessment review. Revising that assessment changes the live dependency, marks the selecting session Review Required and leaves the historical session and judgment basis unchanged. Sessions that reference only the technique are not made stale by assessment revisions.

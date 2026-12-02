@@ -19,8 +19,8 @@
 | 4A | Catalog implementation and application CI passed; see run 46860126677 |
 | 4B | Processing queue and catalog-backed atomic mapping implemented; isolated fresh/upgrade DB and targeted CI passed on c4d61d9; final regression/browser acceptance recorded separately |
 | 4C | Implemented, locally validated and committed as `bb2c364`; CI pending |
-| 4D | Implemented and locally validated; commit/CI pending |
-| 4E | Not implemented |
+| 4D | Implemented, locally validated and committed as `99d73ce`; CI pending |
+| 4E | Implemented and locally validated; commit/CI pending |
 | 4F | Not implemented |
 | 4G | Deferred until P0 acceptance |
 
@@ -56,3 +56,9 @@ No production deployment, merge or migration execution. Draft PR only.
 - Added migration 096 with an owner-scoped assessment identity, immutable revision stream, current read model and fixed-search-path mutation RPC. `NOT_ASSESSED` remains derived absence. Observed and not-observed states enforce explicit supporting material; not-observed also requires a bounded observation window, coverage and limitations. Request replay is idempotent and stale expected revisions conflict.
 - Freshness is limited to explicit dependencies: relevant technique/catalog definition, referenced annotation provenance/availability/credibility and mapping provenance. Changes preserve the historical assessment and expose Review Required. Assessment state remains separate from reporting context, source quality, confidence, corroboration and attribution.
 - Local validation: ten targeted suites passed (56 tests), typecheck, targeted lint and the optimized Next.js production build passed. Disposable PostgreSQL 16 fresh and upgrade paths passed full migration, revision, replay, stale-write, unsupported-absence, immutable-history, cross-owner and anonymous checks. No production migration or deployment was performed.
+
+## PREVIEW-4E — Structured Analysis integration (2026-12-02)
+- Reused PREVIEW-3's canonical material resolver, session revisions, dependency freshness, method workspaces, findings, Analytical Judgments and Collection Feedback. Migration 097 preserves the existing resolver function identity and extends it with distinct `MITRE` taxonomy/mapping context and explicit `BEHAVIOR_ASSESSMENT` material.
+- A MITRE material remains a canonical Investigation Technique with bounded explicit annotation-mapping context; it is not an observation. An analyst must explicitly select a behavioral assessment material to pin its current immutable review revision. A later assessment revision marks only sessions that selected that dependency as Review Required, preserves the old session basis, and propagates through the existing exact-version judgment dependency hash.
+- Structured Analysis and Fusion now link to the explicit assessment dependency picker. Session material context labels taxonomy, mapping and analytical interpretation separately. ACH, KAC, QIC, brainstorming, signposts, judgments and collection feedback keep their existing semantics and do not receive automatic consistency, confidence or support changes.
+- Local validation: Structured Analysis, Fusion and PREVIEW-4D targeted suites passed (23 tests), typecheck and targeted lint passed. Disposable PostgreSQL 16 fresh and upgrade paths passed exact revision pinning, dependent-session freshness, historical basis preservation and cross-owner denial. No production migration or deployment was performed.

@@ -15,6 +15,18 @@ export async function materialChoices({ supabase, projectId }: Context, options:
   const type = family.success ? family.data : "ANNOTATION";
   const terms = searchTerm(options.materialQ);
   const offset = (page - 1) * 20;
+  if (type === "BEHAVIOR_ASSESSMENT") {
+    let query = supabase.from("technique_behavior_assessment_current_v1")
+      .select("assessment_id,assessment_status,assessment_context,revision,mitre_technique_id",{count:"exact"}).eq("project_id",projectId);
+    if(terms)query=query.ilike("assessment_context",`%${terms}%`);
+    const result=await query.order("reviewed_at",{ascending:false}).order("assessment_id").range(offset,offset+19);
+    const techniqueIds=[...new Set((result.data??[]).map(row=>row.mitre_technique_id))];
+    const techniques=techniqueIds.length?await supabase.from("mitre_techniques").select("id,technique_id,technique_name").eq("project_id",projectId).in("id",techniqueIds):{data:[],error:null};
+    const names=new Map((techniques.data??[]).map(row=>[row.id,`${row.technique_id} · ${row.technique_name}`]));
+    return {type,page,count:result.count,error:result.error??techniques.error,items:(result.data??[]).map(row=>({id:row.assessment_id,
+      title:`${names.get(row.mitre_technique_id)??"Technique"} · ${row.assessment_status.replaceAll("_"," ")}`,
+      preview:`Revision ${row.revision} · ${row.assessment_context}`.slice(0,280),source:"",grade:null as number|null}))};
+  }
   if (type === "SOURCE_CLAIM_ASSERTION" || type === "INFRASTRUCTURE_CLUSTER") {
     const table = type === "SOURCE_CLAIM_ASSERTION" ? "source_claim_assertions" : "infrastructure_clusters";
     const field = type === "SOURCE_CLAIM_ASSERTION" ? "stance" : "name";

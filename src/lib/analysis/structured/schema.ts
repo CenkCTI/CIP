@@ -17,6 +17,7 @@ export const statuses = ["DRAFT", "IN_PROGRESS", "COMPLETED", "ARCHIVED"] as con
 export const materialTypes = [
   "SOURCE", "ANNOTATION", "SOURCE_CLAIM", "SOURCE_CLAIM_ASSERTION", "EVIDENCE", "TIMELINE_EVENT", "INDICATOR",
   "ACTOR", "CAMPAIGN", "MALWARE", "CVE", "MITRE", "INFRASTRUCTURE_CLUSTER", "RESEARCH_NOTE", "INFORMATION_GAP", "COLLECTION_REQUIREMENT",
+  "BEHAVIOR_ASSESSMENT",
 ] as const;
 export const materialRoles = ["CONTEXT", "SUPPORTING", "CONTRADICTING", "LIMITATION", "COLLECTION_TARGET"] as const;
 export const findingTypes = ["OBSERVATION", "ASSUMPTION_LIMITATION", "INFORMATION_LIMITATION", "HYPOTHESIS_COMPARISON", "CONTRADICTION", "CHANGE_OBSERVATION", "COLLECTION_NEED"] as const;
@@ -72,6 +73,9 @@ type Quality = { id: string; title?: string; reviewId: string | null; grade: num
 export type Material = {
   type: typeof materialTypes[number]; id: string; label: string; version: string | null; status: string | null; availability: string;
   source: Quality | null; annotation: Quality | null; assertion: Quality | null; lineage: [string, string][] | null;
+  attack?: { techniqueId?:string;attackId?:string;mappingCount?:number;mappings?:{annotationId:string;context:string;origin:string;catalogRelease:string}[];
+    mappingsTruncated?:boolean;assessmentId?:string;assessmentReviewId?:string;assessmentRevision?:number;scope?:string;context?:string;
+    rationale?:string;reviewRequired?:boolean;supporting?:string[];contradicting?:string[];limitations?:string;coverage?:string;catalogRelease?:string };
 };
 
 export function materialLink(projectId: string, value: Material) {
@@ -84,6 +88,8 @@ export function materialLink(projectId: string, value: Material) {
     MALWARE: "/malware/", CVE: "/cves/", MITRE: "/mitre/", INFRASTRUCTURE_CLUSTER: "/infrastructure/",
     RESEARCH_NOTE: "/notes?note=", INFORMATION_GAP: "/collection?gap=", COLLECTION_REQUIREMENT: "/collection?requirement=",
   };
+  if (value.type === "BEHAVIOR_ASSESSMENT" && value.attack?.techniqueId)
+    return `${root}?tab=mitre#${value.attack.techniqueId}`;
   if (value.type === "INFORMATION_GAP" || value.type === "COLLECTION_REQUIREMENT")
     return root + paths[value.type] + value.id + `#${value.id}`;
   return paths[value.type] ? root + paths[value.type] + value.id : `${root}/fusion?view=inventory`;
