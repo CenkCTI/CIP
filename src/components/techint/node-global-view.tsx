@@ -35,7 +35,7 @@ function freshness(value: string | null) {
   return value ? new Date(value).toLocaleString() : "No successful collection reported";
 }
 
-function SeriesCard({ series, comparison }: { series: NodeMeasurementSeries; comparison?: NodeComparison }) {
+function SeriesCard({ series, comparison, comparisonDeferred }: { series: NodeMeasurementSeries; comparison?: NodeComparison; comparisonDeferred?: boolean }) {
   return (
     <article className="card panel-corners space-y-3">
       <div>
@@ -44,7 +44,7 @@ function SeriesCard({ series, comparison }: { series: NodeMeasurementSeries; com
         <p className="mt-1 text-xs text-stone-500">Unit: {series.measurement.unit}</p>
       </div>
       <NodeSeriesChart series={series} />
-      {comparison?.comparisonStatus === "AVAILABLE" ? <div className="rounded border border-stone-800 px-3 py-2 text-xs text-stone-400"><p>Current period: {comparison.current.value ?? "Unavailable"} · Previous period: {comparison.previous.value ?? "Unavailable"}</p><p className="mt-1">Node-computed change: {comparison.absoluteDelta === null ? "Unavailable" : comparison.absoluteDelta} {comparison.percentChange === null ? "" : `(${comparison.percentChange.toFixed(1)}%)`}</p></div>:<div className="rounded border border-stone-800 px-3 py-2 text-xs text-stone-500"><p>Comparison unavailable</p><p>Incomplete or non-comparable coverage</p></div>}
+      {comparison?.comparisonStatus === "AVAILABLE" ? <div className="rounded border border-stone-800 px-3 py-2 text-xs text-stone-400"><p>Current period: {comparison.current.value ?? "Unavailable"} · Previous period: {comparison.previous.value ?? "Unavailable"}</p><p className="mt-1">Node-computed change: {comparison.absoluteDelta === null ? "Unavailable" : comparison.absoluteDelta} {comparison.percentChange === null ? "" : `(${comparison.percentChange.toFixed(1)}%)`}</p></div>:<div className="rounded border border-stone-800 px-3 py-2 text-xs text-stone-500"><p>{comparisonDeferred ? "30D comparison deferred" : "Comparison unavailable"}</p><p>{comparisonDeferred ? "Comparison was not requested; this is not zero change." : "Incomplete or non-comparable coverage"}</p></div>}
       <details className="rounded border border-stone-800 px-3 py-2 text-xs text-stone-400">
         <summary className="cursor-pointer text-stone-300">Measurement semantics</summary>
         <p className="mt-2"><strong className="text-stone-300">Represents:</strong> {series.measurement.represents}</p>
@@ -68,6 +68,8 @@ export function NodeGlobalView(input: {
   sourcesUnavailable?: boolean;
   coreMeasurementsUnavailable?: boolean;
   comparisonsUnavailable?: boolean;
+  sourceStatusRange?: GlobalRange;
+  comparisonsDeferred?: boolean;
   comparisons: readonly NodeComparison[];
 }) {
   return (
@@ -77,13 +79,13 @@ export function NodeGlobalView(input: {
           <p className="citem-eyebrow">CİTEM / TechINT / BAYKUSH Intelligence Node</p>
           <h1 className="citem-title">Global View v2</h1>
           <p className="citem-subtitle">Coverage-aware public technical measurements from the central BAYKUSH Intelligence Node. Vulnerability reporting, malware/IOC reporting, and Internet infrastructure observations remain separate semantic lanes.</p>
-          <p className="mt-2 text-xs text-stone-500">Generated {new Date(input.generatedAt).toLocaleString()} · range {input.range.toUpperCase()} · source status {input.sources.length}</p>
+          <p className="mt-2 text-xs text-stone-500">Generated {new Date(input.generatedAt).toLocaleString()} · measurement range {input.range.toUpperCase()} · source health / coverage: {input.sourceStatusRange?.toUpperCase() ?? input.range.toUpperCase()} · sources {input.sources.length}</p>
         </div>
       </header>
 
       {input.sourcesUnavailable ? <NodeDegradedState context="SOURCE STATUS" detail="Current Node source health is unavailable. This is not healthy collection, no coverage, or no activity." /> : null}
       {input.coreMeasurementsUnavailable ? <NodeDegradedState context="CORE MEASUREMENTS" /> : null}
-      {input.comparisonsUnavailable ? <NodeDegradedState context="COMPARISONS" detail="One or more Node comparisons are unavailable. Available comparisons remain visible; missing comparisons are not zero change." /> : null}
+      {input.comparisonsDeferred ? <p className="text-xs text-stone-500">30D comparisons deferred to protect Node capacity. Comparison values have not been evaluated; this is not zero change.</p> : input.comparisonsUnavailable ? <NodeDegradedState context="COMPARISONS" detail="One or more Node comparisons are unavailable. Available comparisons remain visible; missing comparisons are not zero change." /> : null}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {input.sources.map((source) => (
@@ -92,20 +94,20 @@ export function NodeGlobalView(input: {
             <p className="mt-2 text-sm font-semibold text-stone-200">{source.operationalHealth}</p>
             <p className="mt-1 text-xs text-stone-500">Last success: {freshness(source.lastSuccessfulCollectionAt)}</p>
             <p className="mt-1 text-xs text-stone-500">Freshness: {source.freshness ?? "UNKNOWN"}</p>
-            <p className="mt-1 text-xs text-stone-500">Coverage: {source.coverage ?? "NO_COVERAGE"}</p>
-            <p className="mt-1 text-xs text-stone-500">Availability: {source.dataAvailability ?? "UNKNOWN"}</p>
+            <p className="mt-1 text-xs text-stone-500">Coverage ({input.sourceStatusRange?.toUpperCase() ?? input.range.toUpperCase()}): {source.coverage ?? "UNKNOWN"}</p>
+            <p className="mt-1 text-xs text-stone-500">Availability ({input.sourceStatusRange?.toUpperCase() ?? input.range.toUpperCase()}): {source.dataAvailability ?? "UNKNOWN"}</p>
           </article>
         ))}
       </div>
 
       <section className="space-y-3">
         <div><p className="citem-eyebrow">Lane 01</p><h2 className="citem-section-title">Vulnerability & Exploitation</h2></div>
-        <div className="grid gap-4 xl:grid-cols-2">{input.vulnerability.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
+        <div className="grid gap-4 xl:grid-cols-2">{input.vulnerability.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} comparisonDeferred={input.comparisonsDeferred} />)}</div>
       </section>
 
       <section className="space-y-3">
         <div><p className="citem-eyebrow">Lane 02</p><h2 className="citem-section-title">Malware & IOC</h2></div>
-        <div className="grid gap-4 xl:grid-cols-2">{input.malwareIoc.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
+        <div className="grid gap-4 xl:grid-cols-2">{input.malwareIoc.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} comparisonDeferred={input.comparisonsDeferred} />)}</div>
       </section>
 
       <InternetInfrastructureLane series={input.routing} status={input.routingStatus} statusUnavailable={input.routingStatusUnavailable} measurementsUnavailable={input.routingMeasurementsUnavailable}/>
