@@ -18,6 +18,12 @@ describe("BAYKUSH Node trusted transport", () => {
     expect(fetchImpl).toHaveBeenCalledWith("http://node.test/v1/test",expect.objectContaining({method:"GET",headers:expect.objectContaining({authorization:`Bearer ${token}`})}));
     expect(JSON.stringify(fetchImpl.mock.calls[0]?.[1])).not.toContain("NEXT_PUBLIC");
   });
+  it("rejects out-of-contract historical timeout values",async()=>{
+    for(const timeoutMs of [999,30001,NaN]){
+      await expect(nodeGet("/v1/test",z.unknown(),{timeoutMs,fetchImpl:vi.fn()}))
+        .rejects.toMatchObject({code:"INVALID_REQUEST"});
+    }
+  });
   it("fails closed on invalid schemas",async()=>{const fetchImpl=vi.fn().mockResolvedValue(new Response("{}",{status:200}));await expect(nodeGet("/v1/test",z.object({ok:z.literal(true)}),{fetchImpl})).rejects.toMatchObject({code:"INVALID_RESPONSE"});});
   it.each([
     [401,"UNAUTHORIZED"],[403,"FORBIDDEN"],[429,"RATE_LIMITED"],[400,"INVALID_REQUEST"],[404,"NOT_FOUND"],[500,"REMOTE_ERROR"],
