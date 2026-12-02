@@ -26,7 +26,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm test -- scripts/attack-catalog-core.test.mjs
+      - run: npm test -- scripts/attack-catalog-core.test.mjs scripts/attack-catalog-artifact.test.mjs
       - name: Acquire pinned official bundle (maintenance validation only)
         run: |
           curl --fail --location --proto '=https' --proto-redir '=https' --max-time 180 --max-filesize 55277605 --output "$RUNNER_TEMP/enterprise-attack-20.1.json" https://raw.githubusercontent.com/mitre-attack/attack-stix-data/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/enterprise-attack/enterprise-attack-20.1.json
@@ -41,6 +41,7 @@ jobs:
           name: enterprise-attack-20.1-verified
           path: |
             data/attack/enterprise-20.1.json
+            data/attack/enterprise-20.1.json.sha256
             data/attack/MITRE-LICENSE.txt
           if-no-files-found: error
           retention-days: 7
