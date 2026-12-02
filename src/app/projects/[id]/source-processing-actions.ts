@@ -10,9 +10,10 @@ import {
   indicatorSchema,
   indicatorTypes,
   malwareSchema,
-  mitreSchema,
   normalizeIndicatorValue,
 } from "@/lib/cti-schema";
+import { getEnterpriseCatalog, lookupTechnique } from "@/lib/attack/catalog/server";
+import { mappingInput } from "@/lib/attack/mapping-contract";
 import { requireOwnedProject } from "@/lib/projects/ownership";
 import {
   sourceClaimKinds,
@@ -146,6 +147,7 @@ function revalidateProcessing(
 ) {
   revalidatePath(`/projects/${projectId}/sources/${sourceId}`);
   revalidatePath(`/projects/${projectId}/sources`);
+  revalidatePath(`/projects/${projectId}/processing`);
   revalidatePath(`/projects/${projectId}`);
   if (!destination || !targetId) return;
   const route =
@@ -838,61 +840,35 @@ export async function createAnnotationOutput(
   }
 
   if (destination.data === "mitre") {
-    const parsed = mitreSchema.safeParse({
+    const parsed = mappingInput.safeParse({
       technique_id: formData.get("technique_id"),
-      technique_name: formData.get("technique_name"),
-      tactic: formData.get("tactic"),
-      description: formData.get("description") ?? "",
+      mapping_origin: formData.get("mapping_origin"),
+      mapping_context: formData.get("mapping_context"),
+      mapping_rationale: formData.get("mapping_rationale"),
+      expected_source_wording: formData.get("expected_source_wording"),
     });
-    const origin = mappingOriginSchema.safeParse(
-      formData.get("mapping_origin") ?? "ANALYST_MAPPED",
-    );
-    if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid MITRE Technique." };
-    if (!origin.success) return { error: "Invalid mapping origin." };
-
-    const { data: existing } = await context.supabase
-      .from("mitre_techniques")
-      .select("id,technique_id,technique_name")
-      .eq("project_id", context.projectId)
-      .eq("technique_id", parsed.data.technique_id)
-      .maybeSingle();
-    if (existing) {
-      const ledgerError = await recordOutput({
-        context,
-        annotation,
-        destination: "mitre",
-        targetId: existing.id,
-        targetLabel: `${existing.technique_id} · ${existing.technique_name}`,
-        action: "LINKED",
-        normalizedValue: existing.technique_id,
-        mappingOrigin: origin.data,
-      });
-      if (ledgerError) return { error: "Unable to record ATT&CK mapping provenance." };
-      revalidateProcessing(context.projectId, sourceId, "mitre", existing.id);
-      return {
-        success: "Existing ATT&CK Technique linked to this annotation.",
-        targetId: existing.id,
-        targetType: "mitre",
-        linkedExisting: true,
-      };
+    if (!parsed.success) return { error: "Select a catalog technique and record context and rationale." };
+    if ((sourceRaw(annotation) ?? "") !== parsed.data.expected_source_wording) return { error: "Source wording changed. Reopen the annotation before mapping." };
+    const installed = await getEnterpriseCatalog();
+    if (installed.status !== "AVAILABLE" || !installed.catalog) return { error: "ATT&CK catalog unavailable. No mapping saved." };
+    const selected = lookupTechnique(installed.catalog, parsed.data.technique_id);
+    if (!selected.technique) return { error: "Unknown or invalid ATT&CK technique ID." };
+    const { data, error } = await context.supabase.rpc("map_annotation_attack_v1", {
+      p_project_id: context.projectId,
+      p_source_id: resolved.sourceId,
+      p_annotation_id: annotation.id,
+      p_attack_id: selected.technique.attackId,
+      p_release_version: installed.catalog.release.version,
+      p_origin: parsed.data.mapping_origin,
+      p_context: parsed.data.mapping_context,
+      p_rationale: parsed.data.mapping_rationale,
+      p_expected_wording: parsed.data.expected_source_wording,
+    });
+    if (error || !data?.target_id || !data?.output_id) {
+      return { error: "ATT&CK mapping not saved. Check migration 094, source eligibility, or changed mapping context." };
     }
-
-    const { data, error } = await context.supabase
-      .from("mitre_techniques")
-      .insert({ ...parsed.data, project_id: context.projectId })
-      .select("id,technique_id,technique_name")
-      .single();
-    if (error || !data) return { error: "Unable to create MITRE Technique." };
-    return finishCreatedOutput({
-      context,
-      annotation,
-      sourceId,
-      destination: "mitre",
-      targetId: data.id,
-      targetLabel: `${data.technique_id} · ${data.technique_name}`,
-      normalizedValue: data.technique_id,
-      mappingOrigin: origin.data,
-    });
+    revalidateProcessing(context.projectId, resolved.sourceId, "mitre", data.target_id);
+    return { success: data.replayed ? "Existing mapping retained; original provenance unchanged." : "ATT&CK mapping saved with original provenance.", targetId: data.target_id, targetType: "mitre", linkedExisting: !data.created };
   }
 
   if (destination.data === "campaign") {
@@ -1089,6 +1065,7 @@ export async function linkAnnotationOutput(
     return { error: "Invalid existing-record selection." };
   }
   if (!origin.success) return { error: "Invalid mapping origin." };
+  if (destination.data === "mitre") return { error: "Use the catalog-backed ATT&CK create-or-link workflow." };
 
   const resolved = await annotationContext(projectId, sourceId, annotationId);
   if (!resolved) return { error: "Source annotation not found." };

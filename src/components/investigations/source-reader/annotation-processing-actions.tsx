@@ -12,6 +12,7 @@ import {
   setAnnotationProcessingState,
   unlinkAnnotationOutput,
 } from "@/app/projects/[id]/source-processing-actions";
+import { AttackMappingPanel } from "@/components/attack/attack-mapping-panel";
 import { AnnotationTimelineActions } from "@/components/investigations/source-reader/annotation-timeline-actions";
 import { SourceClaimProcessingPanel } from "@/components/investigations/source-reader/source-claim-processing-panel";
 import { extractIndicatorCandidatesFromText } from "@/lib/processing/indicator-extraction";
@@ -123,8 +124,6 @@ function CreateFields({
 }) {
   const excerpt = text(annotation.selected_text) || text(annotation.comment);
   const cve = excerpt.match(/CVE-\d{4}-\d{4,}/i)?.[0]?.toUpperCase() ?? "";
-  const technique =
-    excerpt.match(/\bT\d{4}(?:\.\d{3})?\b/i)?.[0]?.toUpperCase() ?? "";
 
   if (destination === "indicator") {
     return (
@@ -271,57 +270,6 @@ function CreateFields({
           supported by the source/reference context, link an existing CVE or leave
           creation for later normalization.
         </p>
-      </>
-    );
-  }
-
-  if (destination === "mitre") {
-    return (
-      <>
-        <div className="grid gap-2 md:grid-cols-2">
-          <label className="grid gap-1">
-            <span className="citem-label">Technique ID</span>
-            <input
-              className="field font-mono"
-              name="technique_id"
-              required
-              defaultValue={aiCandidate?.kind === "MITRE" ? aiCandidate.techniqueId : technique}
-            />
-          </label>
-          <label className="grid gap-1">
-            <span className="citem-label">Technique name</span>
-            <input className="field" name="technique_name" required />
-          </label>
-        </div>
-        <label className="grid gap-1">
-          <span className="citem-label">Tactic</span>
-          <input
-            className="field"
-            name="tactic"
-            required
-            placeholder="e.g. Defense Evasion"
-          />
-        </label>
-        <label className="grid gap-1">
-          <span className="citem-label">Description</span>
-          <textarea
-            className="field min-h-20"
-            name="description"
-            defaultValue={excerpt}
-          />
-        </label>
-        <label className="grid gap-1">
-          <span className="citem-label">Mapping origin</span>
-          <select
-            className="field"
-            name="mapping_origin"
-            defaultValue={aiCandidate ? "AI_SUGGESTED" : "ANALYST_MAPPED"}
-          >
-            {mappingOrigins.map((origin) => (
-              <option key={origin}>{origin}</option>
-            ))}
-          </select>
-        </label>
       </>
     );
   }
@@ -905,6 +853,9 @@ export function AnnotationProcessingActions({
                     aiCandidate={aiCandidate?.kind === "SOURCE_CLAIM" ? aiCandidate : null}
                     key={aiCandidate?.candidateId ?? "manual-claim"}
                   />
+                ) : destination === "mitre" ? (
+                  <AttackMappingPanel projectId={projectId} sourceId={sourceId} annotation={annotation}
+                    aiCandidate={aiCandidate?.kind === "MITRE" ? aiCandidate : null} onChanged={refresh} />
                 ) : (
                   <div className="space-y-5">
                     {destination === "indicator" && candidates.length ? (

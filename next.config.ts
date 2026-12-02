@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   // outside the Next.js server bundler. Browser PDF viewing is unaffected.
   serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas"],
   outputFileTracingIncludes: {
+    "/api/projects/*/attack-catalog": ["./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],
+    "/projects/*/sources/*": ["./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],
+    "/projects/*/fusion": ["./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],
     // Embed the same Turkish-capable Liberation Sans fonts in server-rendered reports.
     "/api/projects/*/reports/*/export/*": [
       "./src/lib/reports/assets/*.ttf",
