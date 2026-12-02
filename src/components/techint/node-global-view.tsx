@@ -68,6 +68,7 @@ export function NodeGlobalView(input: {
   sourcesUnavailable?: boolean;
   coreMeasurementsUnavailable?: boolean;
   comparisonsUnavailable?: boolean;
+  comparisonsDeferred?: boolean;
   comparisons: readonly NodeComparison[];
 }) {
   return (
@@ -83,7 +84,7 @@ export function NodeGlobalView(input: {
 
       {input.sourcesUnavailable ? <NodeDegradedState context="SOURCE STATUS" detail="Current Node source health is unavailable. This is not healthy collection, no coverage, or no activity." /> : null}
       {input.coreMeasurementsUnavailable ? <NodeDegradedState context="CORE MEASUREMENTS" /> : null}
-      {input.comparisonsUnavailable ? <NodeDegradedState context="COMPARISONS" detail="One or more Node comparisons are unavailable. Available comparisons remain visible; missing comparisons are not zero change." /> : null}
+      {input.comparisonsUnavailable ? <NodeDegradedState context="COMPARISONS" detail={input.comparisonsDeferred ? "30D comparisons are deferred to protect shared Node capacity. Historical measurements remain separate; this is not zero change." : "One or more Node comparisons are unavailable. Available comparisons remain visible; missing comparisons are not zero change."} /> : null}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {input.sources.map((source) => (
