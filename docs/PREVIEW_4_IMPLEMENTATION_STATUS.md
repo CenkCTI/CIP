@@ -15,7 +15,7 @@
 | Slice | Status |
 | --- | --- |
 | 4.0 | Partial remote audit; local baseline and full source audit pending |
-| 4A | Official release identified; importer and verified data not yet installed |
+| 4A | Partial: pinned local-file importer, pure lookup/search and synthetic fixture checks; official data and integration pending |
 | 4B | Not implemented |
 | 4C | Not implemented |
 | 4D | Not implemented |
@@ -24,3 +24,8 @@
 | 4G | Deferred until P0 acceptance |
 
 No production deployment, merge or migration execution. Draft PR only.
+
+## PREVIEW-4A — Independent importer foundation
+- Pinned upstream commit f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7 and blob 4acfc94abd56693ca590ccab493c087deaa7cfb5, 55,277,605 bytes. Full raw fetch also exceeded connector limit. No official SHA-256 claimed.
+- Added standalone STIX parser, offline import CLI, license, bounded search/lookup and synthetic fixture checks. Executed 13 pure JavaScript fixture checks in the available execution isolate; all passed. Node CLI, committed Node test runner, npm checks and full dataset import not executed. No application mutation or DB behavior changed.
+- Official full-bundle validation and repository lint/typecheck/test/build remain mandatory gates before 4B. Historical tactic/sub-technique edge cases must be checked against the real pinned release.
