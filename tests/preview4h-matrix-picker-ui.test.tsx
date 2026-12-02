@@ -1,5 +1,7 @@
 import {afterEach,beforeEach,describe,it,expect,vi} from "vitest";
 import {cleanup,fireEvent,render,screen,waitFor} from "@testing-library/react";
+import {AdversaryBehaviorWorkspace} from "@/components/attack/adversary-behavior-workspace";
+import type {AttackWorkspaceData} from "@/lib/attack/workspace";
 import {AttackMatrixPicker} from "@/components/attack/attack-matrix-picker";
 import type {MatrixCatalog} from "@/lib/attack/matrix-picker";
 const {refresh}=vi.hoisted(()=>({refresh:vi.fn()}));
@@ -38,5 +40,20 @@ describe("interactive matrix selection",()=>{
   await waitFor(()=>expect(refresh).toHaveBeenCalledOnce());
   expect(fetcher).toHaveBeenLastCalledWith("/api/projects/p/attack-matrix",expect.objectContaining({method:"POST",body:JSON.stringify({ids:["T1059","T1059.001"]})}));
   expect(await screen.findByText("1 added · 1 already in Investigation")).toBeInTheDocument();
+ });
+});
+
+describe("simplified Investigation workspace",()=>{
+ it("shows only Investigation techniques by default and hides advanced filters",()=>{
+ const data:AttackWorkspaceData={ready:true,catalogVersion:"20.1",tactics:catalog.tactics,techniques:catalog.techniques,records:[{id:"record",attackId:"T1059.001",name:"PowerShell",analystTactic:"Execution",description:"",mappingContexts:[],sourceCount:0,annotationCount:0,actorCount:0,campaignCount:0,malwareCount:0,assessment:null}],assessmentReady:true,mappingTruncated:false,relationshipTruncated:false};
+ render(<AdversaryBehaviorWorkspace projectId="p" data={data}/>);
+ expect(screen.getByRole("button",{name:"Investigation TTPs"})).toHaveAttribute("aria-pressed","true");
+ expect(screen.getByText("PowerShell")).toBeInTheDocument();
+ expect(screen.queryByText("Command and Scripting Interpreter")).not.toBeInTheDocument();
+ expect(screen.queryByLabelText("Platform")).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"More filters"}));
+ expect(screen.getByLabelText("Platform")).toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button",{name:"Tactic overview"}));
+ expect(screen.getByRole("region",{name:"Investigation tactic overview"})).toBeInTheDocument();
  });
 });
