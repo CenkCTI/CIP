@@ -9,6 +9,29 @@ import { ROUTING_MEASUREMENTS } from "./routing";
 describe("BAYKUSH Node global query ownership boundary", () => {
   beforeEach(() => nodeGet.mockReset().mockResolvedValue({apiVersion:"v1",generatedAt:"2026-08-13T00:00:00.000Z",data:[]}));
 
+  it("requests daily points rather than hourly for 30D and preserves all core metrics", async () => {
+    const now=new Date("2026-12-02T15:00:00.000Z");
+    await getNodeMeasurements("30d",now);
+    expect(nodeGet).toHaveBeenCalledTimes(2);
+    const paths=(nodeGet.mock.calls as [string,...unknown[]][]).map(([path])=>path);
+    const keys=paths.flatMap(path=>new URL(path,"https://node.invalid").searchParams.getAll("measurementKey"));
+    expect(new Set(keys)).toEqual(new Set(CORE_GLOBAL_MEASUREMENTS));
+    for(const [index,path] of paths.entries()){
+      const parsed=new URL(path,"https://node.invalid");
+      expect(parsed.searchParams.get("resolution")).toBe("DAY");
+      expect(nodeGet.mock.calls[index]?.[2]).toMatchObject({timeoutMs:18000,revalidate:60});
+    }
+    await getNodeSourceStatus("30d",now);
+    expect(nodeGet.mock.calls[2]?.[2]).toMatchObject({timeoutMs:18000,revalidate:20});
+  });
+
+  it("defers 30D comparisons without spending shared Node request budget", async () => {
+    const result=await getNodeComparisons("30d",new Date("2026-12-02T15:00:00.000Z"));
+    expect(result.data).toEqual([]);
+    expect(result.unavailableMeasurementKeys).toHaveLength(CORE_GLOBAL_MEASUREMENTS.length);
+    expect(nodeGet).not.toHaveBeenCalled();
+  });
+
   it("uses stable minute-aligned Node ranges for repeated default-time reads", async () => {
     const clock = vi.spyOn(Date, "now");
     try {
