@@ -6,7 +6,7 @@ import {stableJson,projectJudgment} from "./judgment-projection";
 import {snapshotSchema,families,qualityFamilies,total} from "./qic-projection";
 import {criticalities,assumptionStatuses} from "../brainstorm";
 import {symbols,type Consistency} from "./ach-projection";
-import {buildOutput,appearances,type Candidate,type OutputSource,type OutputRow,type OutputField,type OutputSettings} from "./output-model";
+import {buildOutput,selectOutputRows,appearances,type Candidate,type OutputSource,type OutputRow,type OutputField,type OutputSettings} from "./output-model";
 const uuid=z.uuid(),revision=z.number().int().min(1).max(10000),token=z.string().regex(/^[0-9a-f]{64}$/),stamp=z.string().min(1).max(100);
 const session=z.object({id:uuid,project_id:uuid,method:z.enum(methodCodes),title:z.string().min(1).max(160),question:z.string().max(2000),question_id:uuid.nullable(),objective:z.string().max(2000),scope:z.string().max(3000),limitations:z.string().max(3000),status:z.enum(statuses),review_on:z.string().nullable(),revision,updated_at:stamp});
 const entry=z.object({id:uuid,project_id:uuid,session_id:uuid,kind:z.string(),archived:z.boolean(),revision,data:z.record(z.string(),z.unknown()),updated_at:stamp});
@@ -31,7 +31,8 @@ const pin=(v:unknown):OutputField[]=>{
 const row=(key:string,title:string,group:string,fs:OutputField[],deps:OutputField[]=[],extra:Partial<OutputRow>={}):OutputRow=>({key,title,group,review:"UNKNOWN",fields:fs,dependencies:deps,...extra});
 const candidate=(id:string,title:string,layout:Candidate["layout"],rows:OutputRow[],legend:string[],limitations:string[]=[]):Candidate=>({id,title,layout,rows,legend,limitations,filters:[]});
 const historicLegend=["Exact saved revision records; archived records explicitly labeled. Current dependency and review status were not reconstructed."];
-export function historicalSource(input:HistoryBundle):OutputSource|null{
+export function historicalSource(input:HistoryBundle):OutputSource|null{try{return historicalSourceUnsafe(input);}catch{return null;}}
+function historicalSourceUnsafe(input:HistoryBundle):OutputSource|null{
  const parsed=historyBundleSchema.safeParse(input);if(!parsed.success)return null;const b=parsed.data;
  if(b.kind==="JUDGMENT"){
   const j={...b.judgment,saved_by:""} as Judgment;
@@ -83,9 +84,15 @@ export function historyDiff(before:HistoryBundle,after:HistoryBundle){
 export const freezeConfigSchema=z.strictObject({candidate:z.string().min(1).max(80),title:z.string().max(160),appearance:z.enum(appearances),caption:z.string().max(1500),query:z.string().max(100),group:z.string().max(300),excluded:z.array(z.string().max(180)).max(600),exclusionRationale:z.string().max(1000),section:z.number().int().min(1).max(2000),sectionSize:z.union([z.literal(1),z.literal(2),z.literal(4)])});
 export type FreezeConfig=z.infer<typeof freezeConfigSchema>;
 export const defaultFreezeConfig=(source:OutputSource):FreezeConfig=>({candidate:source.candidates[0]?.id??"records",title:"",appearance:"LIGHT",caption:"",query:"",group:"",excluded:[],exclusionRationale:"",section:1,sectionSize:1});
-export function freezePacket(bundle:HistoryBundle,config:FreezeConfig,createdAt:string,id:string){
+export function resolveFrozenSelection(bundle:HistoryBundle,config:FreezeConfig){
  const source=historicalSource(bundle);if(!source)throw Error("Historical source unavailable");
  const c=source.candidates.find(c=>c.id===config.candidate);if(!c||config.excluded.some(k=>!c.rows.some(r=>r.key===k)))throw Error("Invalid output selection");
  const settings:OutputSettings={...config,reviewOnly:false,excluded:new Set(config.excluded)};
+ const selected=selectOutputRows(c,settings);
+ const byRef=new Map(c.rows.map((r,i)=>["R"+String(i+1).padStart(4,"0"),r.key]));
+ return {source,c,settings,selection:{candidate:c.id,included:selected.included.map(x=>({ref:x.ref,key:x.row.key})),excluded:selected.excluded.map(x=>({...x,key:byRef.get(x.ref)!})),section:{number:selected.page,total:selected.sections},sourceToken:bundle.token}};
+}
+export function freezePacket(bundle:HistoryBundle,config:FreezeConfig,createdAt:string,id:string){
+ const {source,c,settings}=resolveFrozenSelection(bundle,config);
  return buildOutput(source,c,settings,createdAt,id,"FROZEN");
 }

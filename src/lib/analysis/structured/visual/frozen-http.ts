@@ -4,7 +4,7 @@ import {z} from "zod";
 import {requireOwnedProject} from "@/lib/projects/ownership";
 import {createAdminClient} from "@/lib/supabase/admin";
 import {analysisDbError,analysisError,privateHeaders,readAnalysisBody} from "../http";
-import {freezeConfigSchema,historyBundleSchema,freezePacket} from "./history-model";
+import {freezeConfigSchema,historyBundleSchema,freezePacket,resolveFrozenSelection} from "./history-model";
 import {stableJson} from "./judgment-projection";
 import {renderSvg} from "./output-render";
 const token=z.string().regex(/^[a-f0-9]{64}$/);
@@ -32,7 +32,7 @@ export async function frozenPost(request:Request,id:string){
   if(hash!==d.receipt.fingerprint)return analysisError("Preview differs from the resolved canonical output. Regenerate and inspect.",409);
   // Browser cannot submit an authoritative payload. Only this authenticated server route
   // has access to the service-only writer; DB rechecks owner and exact source token.
-  const saved=await createAdminClient().rpc("structured_frozen_commit_v1",{p:context.projectId,a:context.user.id,k:d.kind,s:d.sourceId,r:d.revision,token:b.data.token,packet:output});
+  const saved=await createAdminClient().rpc("structured_frozen_commit_v1",{p:context.projectId,a:context.user.id,k:d.kind,s:d.sourceId,r:d.revision,token:b.data.token,packet:output,selection:resolveFrozenSelection(b.data,d.config).selection});
   if(saved.error||saved.data!==output.outputId)return analysisDbError(saved.error?.code);
   return Response.json({id:output.outputId},{headers:privateHeaders});
  }catch(e){if(e instanceof Error&&e.message==="service_role_not_configured")return analysisError("Frozen storage is not configured on this server.",503);return analysisError("Cannot generate this bounded historical output. Select a smaller section or another visualization.",422);}

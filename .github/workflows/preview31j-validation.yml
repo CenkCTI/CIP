@@ -30,7 +30,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm test -- tests/preview31a-projection.test.ts tests/preview31a-workspace.test.tsx tests/preview31b-projection.test.ts tests/preview31b-ui.test.tsx tests/preview31-demo.test.tsx tests/preview31c-projection.test.ts tests/preview31c-ui.test.tsx tests/preview31d-projection.test.ts tests/preview31d-ui.test.tsx tests/preview31e-projection.test.ts tests/preview31e-ui.test.tsx tests/preview31f-projection.test.ts tests/preview31f-ui.test.tsx tests/preview31g-projection.test.ts tests/preview31g-ui.test.tsx tests/preview31h-projection.test.ts tests/preview31h-ui.test.tsx tests/preview31i-output.test.ts tests/preview31i-ui.test.tsx tests/preview31j-history.test.ts tests/preview31j-ui.test.tsx
+      - run: npm test -- tests/preview31a-projection.test.ts tests/preview31a-workspace.test.tsx tests/preview31b-projection.test.ts tests/preview31b-ui.test.tsx tests/preview31-demo.test.tsx tests/preview31c-projection.test.ts tests/preview31c-ui.test.tsx tests/preview31d-projection.test.ts tests/preview31d-ui.test.tsx tests/preview31e-projection.test.ts tests/preview31e-ui.test.tsx tests/preview31f-projection.test.ts tests/preview31f-ui.test.tsx tests/preview31g-projection.test.ts tests/preview31g-ui.test.tsx tests/preview31h-projection.test.ts tests/preview31h-ui.test.tsx tests/preview31i-output.test.ts tests/preview31i-ui.test.tsx tests/preview31j-history.test.ts tests/preview31j-ui.test.tsx tests/preview31j-http.test.ts
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build

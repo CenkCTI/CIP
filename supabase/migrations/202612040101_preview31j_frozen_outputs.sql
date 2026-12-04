@@ -69,6 +69,7 @@ create table public.structured_frozen_outputs (
  output_type text not null check(char_length(output_type) between 1 and 160),
  schema_version smallint not null check(schema_version=1),
  renderer_version smallint not null check(renderer_version=1),
+ selection jsonb not null check(jsonb_typeof(selection)='object' and octet_length(selection::text)<=524288),
  payload jsonb not null check(jsonb_typeof(payload)='object' and octet_length(payload::text)<=524288),
  content_fingerprint text not null check(content_fingerprint~'^[0-9a-f]{64}$'),
  created_at timestamptz not null,
@@ -89,7 +90,7 @@ create trigger structured_frozen_immutable before update or delete on public.str
 
 -- Only trusted server code can call this writer. Browser sends configuration, never payload.
 -- Re-resolve the exact immutable source inside this transaction and compare its token.
-create function public.structured_frozen_commit_v1(p uuid,a uuid,k text,s uuid,r integer,token text,packet jsonb) returns uuid
+create function public.structured_frozen_commit_v1(p uuid,a uuid,k text,s uuid,r integer,token text,packet jsonb,selection jsonb) returns uuid
 language plpgsql security definer set search_path='' as $$
 declare b jsonb; oid uuid; stamp timestamptz; method text; fingerprint text; existing public.structured_frozen_outputs%rowtype;
 begin
@@ -105,20 +106,25 @@ begin
  then raise exception 'INVALID_OUTPUT' using errcode='22023';end if;
  oid:=(packet->>'outputId')::uuid;stamp:=(packet->>'createdAt')::timestamptz;
  if oid is null or stamp is null or stamp>clock_timestamp()+interval '5 minutes' then raise exception 'INVALID_OUTPUT' using errcode='22023';end if;
+ if jsonb_typeof(selection) is distinct from 'object' or octet_length(selection::text)>524288
+  or not coalesce(jsonb_typeof(selection->'included')='array' and jsonb_typeof(selection->'excluded')='array'
+   and jsonb_array_length(selection->'included')=jsonb_array_length(packet->'rows')
+   and jsonb_array_length(selection->'included')+jsonb_array_length(selection->'excluded')=(packet->>'population')::integer,false)
+  then raise exception 'INVALID_SELECTION' using errcode='22023';end if;
  fingerprint:=encode(sha256(convert_to(packet::text,'UTF8')),'hex');
  perform pg_advisory_xact_lock(hashtextextended(p::text||':frozen:'||oid::text,0));
  select * into existing from public.structured_frozen_outputs where id=oid;
  if found then
-  if existing.project_id=p and existing.source_token=token and existing.content_fingerprint=fingerprint and existing.created_by=a then return oid;end if;
+  if existing.project_id=p and existing.source_token=token and existing.content_fingerprint=fingerprint and existing.selection=selection and existing.created_by=a then return oid;end if;
   raise exception 'OUTPUT_ID_CONFLICT' using errcode='40001';
  end if;
- insert into public.structured_frozen_outputs(id,project_id,source_kind,session_id,judgment_id,source_revision,source_token,output_type,schema_version,renderer_version,payload,content_fingerprint,created_at,created_by)
- values(oid,p,k,case when k='SESSION' then s end,case when k='JUDGMENT' then s end,r,token,packet->>'type',1,1,packet,fingerprint,stamp,a);
+ insert into public.structured_frozen_outputs(id,project_id,source_kind,session_id,judgment_id,source_revision,source_token,output_type,schema_version,renderer_version,selection,payload,content_fingerprint,created_at,created_by)
+ values(oid,p,k,case when k='SESSION' then s end,case when k='JUDGMENT' then s end,r,token,packet->>'type',1,1,selection,packet,fingerprint,stamp,a);
  return oid;
 end
 $$;
-revoke all on function public.structured_frozen_commit_v1(uuid,uuid,text,uuid,integer,text,jsonb) from public,anon,authenticated,service_role;
-grant execute on function public.structured_frozen_commit_v1(uuid,uuid,text,uuid,integer,text,jsonb) to service_role;
+revoke all on function public.structured_frozen_commit_v1(uuid,uuid,text,uuid,integer,text,jsonb,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.structured_frozen_commit_v1(uuid,uuid,text,uuid,integer,text,jsonb,jsonb) to service_role;
 
 -- Freshness is intentionally separate from the immutable payload. Historical state
 -- is never rebuilt with these current bindings. Compare full saved source scope.

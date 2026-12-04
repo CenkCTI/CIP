@@ -1,5 +1,5 @@
 -- Real canonical history and immutable output store, disposable PostgreSQL only.
-create temp table preview31j_fixture(k text,s uuid,r integer,token text,packet jsonb,original jsonb);
+create temp table preview31j_fixture(k text,s uuid,r integer,token text,packet jsonb,original jsonb,selection jsonb);
 grant all on preview31j_fixture to authenticated,service_role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','b1000000-0000-4000-8000-000000000001',false);
@@ -15,14 +15,14 @@ begin
   assert jsonb_array_length(b->'entries')=1 and b->'entries'->0->>'id'=e::text;
   assert b->'entries'->0->'data'->'basis'->>'id'=src::text;
   -- Privileged writer's minimal SQL envelope fixture; TS/Chromium exercise full renderer schema.
-  d:=jsonb_build_object('contract','citem.analytical-output.v1','captureMode','FROZEN','schemaVersion',1,'outputId',o,'createdAt',clock_timestamp(),'type','Historical Saved Records','source',jsonb_build_object('method',m,'revision',2),'rows',jsonb_build_array(jsonb_build_object('title','Original saved material')));
-  insert into preview31j_fixture values('SESSION',s,2,b->>'token',d,b);
-  begin perform public.structured_frozen_commit_v1(p,a,'SESSION',s,2,b->>'token',d);raise exception 'direct authenticated commit allowed';exception when insufficient_privilege then null;end;
+  d:=jsonb_build_object('contract','citem.analytical-output.v1','captureMode','FROZEN','schemaVersion',1,'population',1,'outputId',o,'createdAt',clock_timestamp(),'type','Historical Saved Records','source',jsonb_build_object('method',m,'revision',2),'rows',jsonb_build_array(jsonb_build_object('title','Original saved material')));
+  insert into preview31j_fixture values('SESSION',s,2,b->>'token',d,b,jsonb_build_object('included',jsonb_build_array(jsonb_build_object('ref','R0001','key',e)),'excluded','[]'::jsonb));
+  begin perform public.structured_frozen_commit_v1(p,a,'SESSION',s,2,b->>'token',d,jsonb_build_object('included','[]'::jsonb,'excluded','[]'::jsonb));raise exception 'direct authenticated commit allowed';exception when insufficient_privilege then null;end;
  end loop;
  select judgment_id into j from public.structured_judgment_current_v1 where project_id=p and title='PREVIEW31G reviewed synthetic judgment';
  b:=public.structured_history_read_v1(p,'JUDGMENT',j,3);
  assert b->'judgment'->>'confidence'='LOW' and jsonb_array_length(b->'basis')=6;
- d:=jsonb_build_object('contract','citem.analytical-output.v1','captureMode','FROZEN','schemaVersion',1,'outputId',gen_random_uuid(),'createdAt',clock_timestamp(),'type','Historical Key Judgment Summary','source',jsonb_build_object('method','JUDGMENT','revision',3),'rows',jsonb_build_array(jsonb_build_object('title','Original judgment')));
+ d:=jsonb_build_object('contract','citem.analytical-output.v1','captureMode','FROZEN','schemaVersion',1,'population',1,'outputId',gen_random_uuid(),'createdAt',clock_timestamp(),'type','Historical Key Judgment Summary','source',jsonb_build_object('method','JUDGMENT','revision',3),'rows',jsonb_build_array(jsonb_build_object('title','Original judgment')));
  insert into preview31j_fixture values('JUDGMENT',j,3,b->>'token',d,b);
 end $test$;
 reset role;
@@ -31,11 +31,11 @@ do $test$
 declare p uuid:='b2000000-0000-4000-8000-000000000001'; a uuid:='b1000000-0000-4000-8000-000000000001'; f record; o uuid;
 begin
  for f in select * from preview31j_fixture loop
-  o:=public.structured_frozen_commit_v1(p,a,f.k,f.s,f.r,f.token,f.packet);
+  o:=public.structured_frozen_commit_v1(p,a,f.k,f.s,f.r,f.token,f.packet,f.selection);
   assert o=(f.packet->>'outputId')::uuid;
-  assert public.structured_frozen_commit_v1(p,a,f.k,f.s,f.r,f.token,f.packet)=o;
-  begin perform public.structured_frozen_commit_v1(p,a,f.k,f.s,f.r,repeat('0',64),f.packet);raise exception 'bad token accepted';exception when serialization_failure then null;end;
-  begin perform public.structured_frozen_commit_v1(p,'b1000000-0000-4000-8000-000000000002',f.k,f.s,f.r,f.token,f.packet);raise exception 'foreign owner accepted';exception when insufficient_privilege then null;end;
+  assert public.structured_frozen_commit_v1(p,a,f.k,f.s,f.r,f.token,f.packet,f.selection)=o;
+  begin perform public.structured_frozen_commit_v1(p,a,f.k,f.s,f.r,repeat('0',64),f.packet,f.selection);raise exception 'bad token accepted';exception when serialization_failure then null;end;
+  begin perform public.structured_frozen_commit_v1(p,'b1000000-0000-4000-8000-000000000002',f.k,f.s,f.r,f.token,f.packet,f.selection);raise exception 'foreign owner accepted';exception when insufficient_privilege then null;end;
  end loop;
 end $test$;
 reset role;
@@ -58,6 +58,7 @@ begin
   b:=public.structured_history_read_v1(p,f.k,f.s,f.r);
   assert b=f.original;
   assert (select payload from public.structured_frozen_outputs where id=o)=f.packet;
+  assert (select selection from public.structured_frozen_outputs where id=o)=f.selection;
   begin update public.structured_frozen_outputs set payload='{}' where id=o;raise exception 'direct update allowed';exception when insufficient_privilege then null;end;
   begin delete from public.structured_frozen_outputs where id=o;raise exception 'direct delete allowed';exception when insufficient_privilege then null;end;
  end loop;
