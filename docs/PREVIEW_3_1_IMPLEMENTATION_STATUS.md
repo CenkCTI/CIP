@@ -69,3 +69,59 @@ Do not replay these migrations by filename or repair the production ledger in th
 - Added `docs/PREVIEW_3_1_IMPLEMENTATION_STATUS.md` only. No application changes.
 - Commit: this preflight report's containing Git commit (exact SHA recorded by GitHub/PR; a commit cannot contain its own final hash).
 - Next phase: 3.1A Shared Visual Analysis Architecture. Start from the preflight branch, inspect full session rendering and types, introduce typed discriminated projection contracts and tests, then integrate a reusable visual/records workspace with canonical selection and inspector; preserve history and mutation pathways. Only expose functional controls; do not create decorative output or pretend unavailable data is empty. Stop at Phase A acceptance/report and await owner's next instruction.
+
+
+---
+
+## Phase 3.1A — Shared Visual Analysis Architecture
+
+Date: 2026-12-04.
+Status: Implemented and validated by targeted automated CI; authenticated browser, multi-account and full final acceptance remain pending. Owner requested a stop before 3.1B.
+
+### Implementation
+
+- Shared session workspace integrated into the existing owner-checked route, supporting Visual (default), Table / Records, Output and History modes. Existing material picker, editors, lifecycle controls, collection feedback, findings, relations and revision journal remain available. Distinct workspace parameter preserves existing method-specific navigation.
+- Strict discriminated Zod record-group and explicit-relationship projections; exact stable entry identity, revision and canonical source metadata; deterministic grouping and explicit stored references. Deduplicate identical records, reject conflicts/cross-session inputs, validate group membership and graph endpoints. No fabricated edges or analytic scores.
+- Read-only React Flow relationship graph with fit, zoom, pan, selection, bounded direct neighborhood, explicit labels and accessible record/link list. Presentation state does not write analytical records. At most 24 outgoing projected links per record, 48 rendered nodes and 120 rendered edges; omission counts distinguish unresolved references and bounded display. Rendering failure isolated from record access.
+- Search, type filters, reset, pagination, collapsible panels/groups, workspace expansion, record inspector with saved revision, rationale, current/pinned material availability/version and distinct quality fields, review warnings and contextual navigation to existing exact record editors. Existing conversion, judgment, legacy hash and ACH links retained. Immutable observations/conversions remain read-only.
+- Output mode produces a live revision-scoped structured summary and scope/limitation disclosure. Not a portable file, frozen output, or historical reconstruction; those belong to 3.1I/J. History displays the actual existing journal.
+- No new dependencies, migrations, production writes or deployment initiated. Verified live migration ledger includes 086–099 (093–099 under previously recorded server versions); catalog confirms structured_material_v1, structured_material_base_v1 and structured_qic_snapshot_v1. No pending SQL migration for this phase.
+
+### Principal files
+
+- src/lib/analysis/structured/visual/projection.ts
+- src/components/analysis/structured/visual/visual-workspace.tsx
+- src/components/analysis/structured/visual/relationship-graph.tsx
+- src/app/projects/[id]/analysis/[sessionId]/page.tsx
+- Existing structured workspace components (SB/KAC, ACH, QIC, ISC, session-tools) and judgments.ts: focused canonical navigation only.
+- tests/preview31a-projection.test.ts; tests/preview31a-workspace.test.tsx
+- .github/workflows/preview31a-validation.yml
+- docs/PREVIEW_3_1_VISUAL_ANALYTICAL_ARCHITECTURE.md; docs/PREVIEW_3_1_VISUALIZATION_SEMANTICS.md; docs/PREVIEW_3_1_ACCEPTANCE.md
+
+### Verified evidence
+
+| Check | Result |
+| --- | --- |
+| [Final dedicated Phase A CI](https://github.com/CenkCTI/CIP/actions/runs/47326100897) | Success for implementation SHA 641c848e5f71ae8379cd55ae33c17236769ab9d7 |
+| npm ci --no-audit --no-fund | Success |
+| npm test -- tests/preview31a-projection.test.ts tests/preview31a-workspace.test.tsx | 13/13 tests in 2 files |
+| npm run typecheck | Success |
+| npm run lint | Success; 0 errors, 45 warnings (same baseline count) |
+| NEXT_TELEMETRY_DISABLED=1 npm run build | Success |
+| [PREVIEW-4 compatibility regression](https://github.com/CenkCTI/CIP/actions/runs/47326100819) | verify and disposable PostgreSQL fresh/upgrade jobs succeeded |
+| [Legacy Phase 2.1A CI](https://github.com/CenkCTI/CIP/actions/runs/47326100879) | Existing PostgreSQL installation failure; not a new migration failure |
+| [Full regression](https://github.com/CenkCTI/CIP/actions/runs/47326100794) | See cutoff details below |
+
+Full regression workflow still running at the phase report cutoff; no full-suite pass claimed.
+
+### Security and limitations
+
+No new RPC, direct database writer, service-role bypass or private export endpoint. Existing requireOwnedProject, project/session predicates, RLS and expected-revision/replay-ID writers remain the authority. Projection checks same-session entries and canonical identity; unit tests verify conflicting/cross-session rejection, no arbitrary payload copying, no presentation mutation. These tests are not a substitute for real multi-account authorization testing. Authenticated browser acceptance at all three resolutions, interactive React Flow behavior in a real browser, and measured near-limit rendering remain pending. Use the manual acceptance steps in PREVIEW_3_1_ACCEPTANCE.md. Full source lineage, method-specific workspace and external dependency graph resolution remain future slices; do not treat the shared graph as an exhaustive investigation map. Output is live only. Earlier baseline KnowledgeGraph layout failure is not claimed fixed.
+
+### Commits and next phase
+
+- 2c3a7752a5044576a699941b6c0133be92f8cb2d — shared canonical visual workspace.
+- 6e55df97c7786c5973823d879238002b0105df3d — focused editor links and bounded rendering.
+- 641c848e5f71ae8379cd55ae33c17236769ab9d7 — contract validation, graph failure isolation, tests and acceptance docs.
+- This report is the documentation-only follow-up on the same Draft PR #102.
+- Next: 3.1B Structured Brainstorming Visual Workbench (Quick Idea Board, Affinity Board/Map, Decision Board and Conversion Map). Reuse canonical IDEA/CONVERSION and existing revision-aware mutation mechanisms. Do not start until owner directs continuation.
