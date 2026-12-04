@@ -33,3 +33,7 @@ QIC uses the shared workspace optional QicData payload with four view routes. Th
 
 ## Phase 3.1E — ACH
 The shared workspace renders the ACH projection of canonical active membership/evidence/cell records. Current and pinned M2A versions and assumption dependencies are fetched project-scoped and in bounded batches. The matrix and profiles use the same pair map. Cell writes use the existing revision-aware MutationForm, no new endpoint or SQL. Sensitivity exclusions and rationale are local state; export/freeze is deferred. Demo has an isolated local writer and bounded 8 × 40 case. Chromium acceptance is isolated in playwright.preview31e.config.ts.
+
+
+## Phase 3.1F — ISC
+Shared VisualWorkspace renders projectIsc projection, exact signpost definition revisions from scoped journal reads and active immutable observations, including archived parent definitions for history. Chronological event-window lanes retain each record independently; latest recorded dashboard uses revision ordering. Existing MutationForm appends observations, Records preserves canonical definition edits, Collection Feedback uses existing form with origin ID. No new API, migration or collectors.

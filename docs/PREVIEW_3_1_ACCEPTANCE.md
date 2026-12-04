@@ -70,3 +70,14 @@ Both disposable PostgreSQL runs include tests/preview31d-postgres-acceptance.sql
     npx playwright test --config=playwright.preview31e.config.ts
 
 Canonical fixture exercises all four cell states, invalid rationale, saved cell update, journal snapshot, stale hypothesis guard, immutable evidence revision and second-account RLS. Synthetic browser checks desktop keyboard/cell edit, sensitivity restoration, all five outputs, no API writes, mobile 390px local scrolling/sticky headers and 320 intersections. Browser job status at report cutoff: in_progress. Authenticated disposable database browser acceptance remains pending: create at least three M2A alternatives, add evidence with quality provenance and assumption link, save all consistency states, revise evidence/hypothesis and confirm warnings without changes, review parents and save new cell, inspect revisions and reject foreign account. Exercise real near-limit data and benchmark performance. No production writes or migration required by ACH.
+
+
+## Phase 3.1F acceptance
+    npm test -- tests/preview31f-projection.test.ts tests/preview31f-ui.test.tsx
+    npm run typecheck
+    npm run lint
+    npm run build
+    bash scripts/test-preview4b-postgres.sh fresh
+    bash scripts/test-preview4b-postgres.sh upgrade
+
+Verified fixture semantics: chronological event/record ordering, overlapping windows, no-record vs UNKNOWN vs negative, exact old definition, absent history, invalid negatives including missing monitoring source, append-only observation, collection feedback origin, revision preservation and owner isolation. Real authenticated browser acceptance pending: create signposts and monitoring refs, add observations with overlapping windows and independent states, revise definition, select history and verify original observation revision, append valid negative with coverage and reject invalid negative, navigate feedback and create requirement with correct origin, test second account and narrow viewport. No production writes.

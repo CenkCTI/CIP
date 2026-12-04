@@ -40,3 +40,9 @@ Method-specific semantics and export/frozen output contracts will be expanded in
 - Pinned hypothesis and current proposition remain separate; current observation/material context must not be presented as historical cell text. Canonical revision and material-token mismatches flag review, not automatic changes.
 - Cell filters select rows containing matching intersections; other cells in those rows remain visible. Material filters follow direct or one explicit finding reference; assumption links remain session-level. No inferred dependencies.
 - Sensitivity exclusion is a reversible scenario, not a write. Full/filtered distributions and excluded observations, rationale/limitations must accompany any future export.
+
+
+## Indicators & Signposts (3.1F)
+- Timeline distinguishes event date, documented window, recording timestamp and definition revision. Separate overlapping records remain visible; no interpolation/continuity or inferred negative. Event-only marker has no coverage interval. Coverage is signpost-level and source-specific coverage is unknown.
+- Observation, trigger and coverage are distinct analyst-recorded states. Active signpost counts use last recorded revision, not latest event date; absent records are separate from UNKNOWN and NOT_OBSERVED. Archived signposts retain history but do not enter active queue.
+- Historical definition is exact revision, current monitoring availability is not a historical snapshot. Missing definition is disclosed. Review flags do not rewrite observations. Collection feedback remains explicit; no automatic threat finding.

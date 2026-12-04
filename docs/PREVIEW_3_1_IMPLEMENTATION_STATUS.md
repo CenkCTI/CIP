@@ -265,3 +265,29 @@ Preview-only /preview31-demo?method=ach uses three alternative hypotheses and si
 
 ### Remaining gates
 Authenticated end-to-end testing against a real disposable Supabase-backed Investigation, actual Vercel authenticated interaction, measured large-scope latency and performance profiling remain final acceptance tasks. Do not equate synthetic browser tests with live account testing. Check any still-running CI listed above before merge. No 3.1F implementation; stop until explicit authorization.
+
+
+---
+
+## Phase 3.1F — Indicators & Signposts Visual Monitoring
+
+Date: 2026-12-04. Same Draft PR #102. Owner authorized 3.1F after 3.1E. No 3.1G changes.
+
+### Implementation
+- Specification sections 42–49: five method-specific views (Observation Timeline, Trigger Dashboard, Monitoring Coverage Timeline, Signpost Review Queue, Change and Monitoring Limitations Summary) use canonical signpost definitions and immutable observations. Manual monitoring only; no scheduler, collector, PREVIEW-5 or Node dependency.
+- One chronological swimlane per signpost, separate event date/window and recording timestamp; independent rows preserve overlapping windows and expose overlap among displayed records. Event-only markers do not represent a coverage interval. Missing observation, explicit UNKNOWN, and supported NOT_OBSERVED remain separate. No inferred continuity or interpolated absence. Filters by signpost, query, state, trigger, coverage, date-window overlap and attention.
+- Dashboard uses latest recorded observation by canonical revision, not latest event date. Denominator is active signposts; observation, trigger and coverage are independent categorical distributions, with no-record count separate. Archived definitions and their immutable observations remain visible in historical timeline; not in active dashboard/queue. Coverage is signpost-level, not source-specific. No automatic findings.
+- Inspector shows current definition, baseline, expected, trigger, monitoring material/current availability and pinned grade, planned window, implications, alternatives, review date, hypothesis/assumption references, observation rationale, dates, coverage and definition version. Bounded owner/project/session-scoped historical definition retrieval by exact recorded revision; missing history disclosed instead of substituted. Linked hypotheses/assumptions fetched in batches. Complete paginated session history remains available separately.
+- New observation uses existing MutationForm / authorized structured_save_v1 ENTRY OBSERVATION writer with expected session revision and request ID, never edits old observation. Canonical server enforces adequate coverage, defined valid window and available monitoring source constraints for NOT_OBSERVED / NOT_MET. Review queue uses persisted trigger states, missing observation, overdue and changed dependency flags, unknown/partial/inadequate coverage; explicit collection feedback links preserve originating signpost/observation. No new SQL migration or API. No live Supabase writes; previous QIC migration 100 remains separate.
+- Synthetic demo 4 signposts, 6 recorded observations including overlapping windows, late-entered event, all observation states, independent coverage/trigger states, an unobserved signpost, a revised definition and sample linked collection requirement. Local append-only simulator, negative validation, reset; no real feedback creation in demo. Five live outputs; exports/frozen history deferred to 3.1I/J.
+- Implementation commits: 1e1e5970daf48360e7734d155261c6cf69105bba, 088dc3f2d47cd5768ce802e4f84b58caf53472fb, 6fd524528b5c664416f60e9a32607af62faf7f02. First DB fixture used foreign source and was correctly rejected MATERIAL_UNAVAILABLE; corrected to owner-scoped fixture before QIC archive step. Corrected demo historical definition and event-only coverage rendering.
+
+### Verification
+- [Dedicated 3.1F CI](https://github.com/CenkCTI/CIP/actions/runs/47354322609): targeted tests and typecheck/lint passed; verify success, build success at checkpoint. 70/70 targeted tests passed.
+- [PREVIEW-4/3.1D/E/F regression](https://github.com/CenkCTI/CIP/actions/runs/47354322868): verify and disposable PostgreSQL fresh/upgrade passed. Both emitted PREVIEW_31F_POSTGRES_ACCEPTED. Canonical fixture creates two signposts, rejects insufficient coverage, absent window and absent monitoring sources for negatives, saves/replays immutable observations, preserves overlapping windows, verifies prior definition journal revision and rejects observation rewrite, creates feedback with observation origin, verifies overdue and cross-account RLS.
+- 3.1E previously pending Chromium acceptance [run 47348676612](https://github.com/CenkCTI/CIP/actions/runs/47348676612) now confirmed success (browser and verify).
+- [Full regression](https://github.com/CenkCTI/CIP/actions/runs/47354322894) at report cutoff: in_progress.
+- Preview deployment cip-p1b6kmpup-cengo1.vercel.app state READY. Synthetic demo route /preview31-demo?method=isc. No production deploy or merge.
+- Real authenticated browser workflow, measured large-lane performance, source-specific coverage (not in canonical model), and actual exports remain pending or out of scope. Referenced definition revisions only are loaded in inspector, full revision history paginated separately. Review queue latest-record flags do not imply continuous monitoring or resolve overlapping interpretations. Do not equate fixture tests with live account testing.
+
+Stop before 3.1G until explicit authorization.

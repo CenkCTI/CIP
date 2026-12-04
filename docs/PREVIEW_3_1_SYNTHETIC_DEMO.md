@@ -13,3 +13,7 @@ Open /preview31-demo?method=qic on the PR preview. Five fictional sources, 26 an
 
 ## Phase 3.1E
 Open /preview31-demo?method=ach. Compare Credential guessing, Misconfigured backup job and Credential rotation against six fictional observations. Inspect cell rationale and source quality; save a local neutral assessment; use Diagnosticity Summary and Sensitivity Comparison to temporarily exclude the matching scheduler observation. Load 8 × 40 matrix to exercise 320 cells, local scroll and keyboard navigation. Reset discards local changes. No real API/database writes.
+
+
+## Phase 3.1F
+Open /preview31-demo?method=isc. Four fictional signposts, six observations, overlapping windows, late-entered earlier report, separate trigger/coverage states, missing observation, a prior signpost definition and sample linked collection requirement. Inspect timeline record and definition revision, filter state, open coverage timeline and review queue, record local observation (unsupported negatives rejected), reset. Local only; real Collection Feedback creation disabled.
