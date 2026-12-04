@@ -1,6 +1,6 @@
 import { afterEach,describe,expect,it,vi } from "vitest";
 import { cleanup,fireEvent,render,screen,within } from "@testing-library/react";
-import { VisualWorkspace } from "@/components/analysis/structured/visual/visual-workspace";
+import { GraphBoundary,VisualWorkspace } from "@/components/analysis/structured/visual/visual-workspace";
 import { projectSession } from "@/lib/analysis/structured/visual/projection";
 import type { AnalysisSession,AnalysisEntry } from "@/lib/analysis/structured/schema";
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
@@ -38,6 +38,15 @@ describe("visual workspace",()=>{
     expect(screen.getByRole("alert")).toHaveTextContent("Projection unavailable");
     rerender(<VisualWorkspace {...props} projection={projectSession(session,[],new Map())}/>);
     expect(screen.getByText(/No active analytical records/)).toBeInTheDocument();
+  });
+  it("contains an optional graph rendering error without hiding the records",()=>{
+    const Throw=()=>{throw new Error("Synthetic rendering failure");};
+    const spy=vi.spyOn(console,"error").mockImplementation(()=>{});
+    try {
+      render(<><GraphBoundary><Throw/></GraphBoundary><p>Accessible record list</p></>);
+      expect(screen.getByRole("alert")).toHaveTextContent("Relationship graph rendering unavailable");
+      expect(screen.getByText("Accessible record list")).toBeInTheDocument();
+    }finally{spy.mockRestore();}
   });
   it("provides an actual revision-scoped structured preview rather than an export placeholder",()=>{
     render(<VisualWorkspace {...props} mode="output"/>);

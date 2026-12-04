@@ -1,8 +1,8 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { filterRecords,graphNeighborhood,type VisualRecord,type VisualState } from "@/lib/analysis/structured/visual/projection";
+import { filterRecords,graphNeighborhood,type VisualRecordSummary,type VisualState } from "@/lib/analysis/structured/visual/projection";
 
 const RelationshipGraph=lazy(()=>import("./relationship-graph"));
 export const workspaceModes=["visual","records","output","history"] as const;
@@ -10,6 +10,13 @@ export type WorkspaceMode=typeof workspaceModes[number];
 const modeLabels:Record<WorkspaceMode,string>={visual:"Visual",records:"Table / Records",output:"Output",history:"History"};
 const human=(value:string)=>value.replaceAll("_"," ");
 const pageSize=24;
+
+// A rendering/chunk failure must not make the canonical record workspace inaccessible.
+export class GraphBoundary extends Component<{children:ReactNode},{failed:boolean}> {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){return this.state.failed?<p role="alert" className="text-sm text-amber-300">Relationship graph rendering unavailable. Use the accessible records and links below.</p>:this.props.children;}
+}
 
 export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialPanel,recordsPanel,historyPanel,materialInspector}:{
   projection:VisualState;mode:WorkspaceMode;modeLinks:Record<WorkspaceMode,string>;recordLinks:Record<string,string>;
@@ -38,7 +45,7 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
   const scope=useMemo(()=>!graph||projection.status==="unavailable"?null:graphNeighborhood(projection.relationships,new Set(filtered.map(r=>r.id)),selected?.id??null),[graph,projection,filtered,selected?.id]);
   const selectRecord=(id:string)=>{setSelectedId(id);setRight(true);setExpanded(false);};
   const reset=()=>{setQuery("");setKind("");setPage(1);setSelectedId(null);};
-  const recordButton=(r:VisualRecord)=><button type="button" className="w-full rounded border border-stone-700 p-3 text-left hover:border-amber-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 aria-pressed:border-amber-400 aria-pressed:bg-amber-900/20" key={r.id} aria-pressed={selected?.id===r.id} onClick={()=>selectRecord(r.id)}>
+  const recordButton=(r:VisualRecordSummary)=><button type="button" className="w-full rounded border border-stone-700 p-3 text-left hover:border-amber-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 aria-pressed:border-amber-400 aria-pressed:bg-amber-900/20" key={r.id} aria-pressed={selected?.id===r.id} onClick={()=>selectRecord(r.id)}>
     <span className="block text-xs text-stone-400">{human(r.kind)} · Revision {r.revision}</span>
     <span className="mt-1 block break-words text-sm font-medium">{r.title}</span>
     {r.state&&<span className="block text-xs text-stone-300">{human(r.state)}</span>}
@@ -97,9 +104,9 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
                 <h3 className="text-sm font-semibold">Limitations</h3><ul className="list-disc space-y-1 pl-5 text-xs text-stone-300">{projection.groups.limitations.map((l,i)=><li key={i}>{l}</li>)}</ul>
                 <p className="text-xs text-stone-400">Portable export and frozen snapshots are not yet available in this phase.</p>
               </>:graph&&scope?<>
-                <p className="text-xs text-stone-400">{scope.nodes.length} of {scope.visibleCount} matching records shown · {scope.edges.length} explicit links{scope.focused?" · Selected record and direct neighbors":""}. {scope.omitted?scope.omitted+" matching records outside this graph scope.":""} {scope.omittedEdges?scope.omittedEdges+" additional links omitted from this bounded graph.":""} {projection.relationships.data.unresolvedLinks?projection.relationships.data.unresolvedLinks+" unresolved stored references across the session.":""}</p>
+                <p className="text-xs text-stone-400">{scope.nodes.length} of {scope.visibleCount} matching records shown · {scope.edges.length} explicit links{scope.focused?" · Selected record and direct neighbors":""}. {scope.omitted?scope.omitted+" matching records outside this graph scope.":""} {scope.omittedEdges?scope.omittedEdges+" additional links omitted from this bounded graph.":""} {projection.relationships.data.omittedLinks?projection.relationships.data.omittedLinks+" links outside the bounded session projection; inspect original records.":""} {projection.relationships.data.unresolvedLinks?projection.relationships.data.unresolvedLinks+" unresolved stored references across the session.":""}</p>
                 {scope.focused&&<button type="button" className="citem-button-ghost" onClick={()=>setSelectedId(null)}>Clear graph focus</button>}
-                <Suspense fallback={<p role="status">Loading relationship graph…</p>}><RelationshipGraph key={scope.nodes.map(n=>n.id).join(":")} records={scope.nodes} links={scope.edges} selected={selected?.id??null} onSelect={selectRecord}/></Suspense>
+                <GraphBoundary key={scope.nodes.map(n=>n.id).join(":")}><Suspense fallback={<p role="status">Loading relationship graph…</p>}><RelationshipGraph records={scope.nodes} links={scope.edges} selected={selected?.id??null} onSelect={selectRecord}/></Suspense></GraphBoundary>
                 <details open><summary className="cursor-pointer text-sm font-medium">Accessible graph records and links</summary>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">{scope.nodes.map(recordButton)}</div>
                   <ul className="mt-2 max-h-64 space-y-1 overflow-auto text-xs text-stone-300">{scope.edges.map(e=><li key={e.from+e.role+e.to} className="break-words">{scope.nodes.find(r=>r.id===e.from)?.title} → {human(e.role)} → {scope.nodes.find(r=>r.id===e.to)?.title}</li>)}</ul>
@@ -136,10 +143,11 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
                 const other=records.find(r=>r.id===(e.from===selected.id?e.to:e.from));
                 return other?<button type="button" key={e.from+e.role+e.to} className="block break-words text-left text-xs text-amber-300 underline" onClick={()=>selectRecord(other.id)}>{e.from===selected.id?"Outgoing":"Incoming"} · {human(e.role)} · {other.title}</button>:null;
               })}
+              {projection.relationships.data.omittedLinks>0&&<p className="text-xs text-stone-400">This session has additional unprojected references; inspect the original record for its full basis.</p>}
               {projection.relationships.data.edges.filter(e=>e.from===selected.id||e.to===selected.id).length>24&&<p className="text-xs text-stone-400">First 24 links shown; use the relationship or records view for more context.</p>}
-              {!projection.relationships.data.edges.some(e=>e.from===selected.id||e.to===selected.id)&&<p className="text-xs text-stone-400">No resolved explicit within-session link.</p>}
+              {!projection.relationships.data.edges.some(e=>e.from===selected.id||e.to===selected.id)&&<p className="text-xs text-stone-400">No resolved explicit link in the displayed session projection.</p>}
             </div>}
-            <Link href={recordLinks[selected.id]??modeLinks.records} className="citem-button-ghost inline-block">Open record and editing controls</Link>
+            <Link href={recordLinks[selected.id]??modeLinks.records} className="citem-button-ghost inline-block">{selected.kind==="OBSERVATION"||selected.kind==="CONVERSION"?"Open saved record":"Open record and editing controls"}</Link>
           </>}
         </section>}
       </aside>}

@@ -1,9 +1,9 @@
 "use client";
 
 import { Background, Controls, MarkerType, ReactFlow, type Edge, type Node } from "@xyflow/react";
-import type { VisualEdge, VisualRecord } from "@/lib/analysis/structured/visual/projection";
+import type { VisualEdge, VisualRecordSummary } from "@/lib/analysis/structured/visual/projection";
 
-export default function RelationshipGraph({records,links,selected,onSelect}:{records:VisualRecord[];links:VisualEdge[];selected:string|null;onSelect:(id:string)=>void}) {
+export default function RelationshipGraph({records,links,selected,onSelect}:{records:VisualRecordSummary[];links:VisualEdge[];selected:string|null;onSelect:(id:string)=>void}) {
   const nodes:Node[]=records.map((record,index)=>({
     id:record.id,
     position:{x:(index%3)*270,y:Math.floor(index/3)*130},

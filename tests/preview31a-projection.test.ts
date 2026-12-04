@@ -51,6 +51,21 @@ describe("shared visual projection",()=>{
     if(result.status!=="ready")throw new Error("expected ready");
     expect(result.relationships.data.edges).toEqual([{from:evidence.id,to:finding.id,role:"EVIDENCE_BASIS"}]);
   });
+  it("rejects malformed visual contracts and inconsistent graph or group identities",()=>{
+    const result=projectSession(session,[idea,material],new Map());
+    if(result.status!=="ready")throw new Error("expected ready");
+    expect(visualProjectionSchema.safeParse({...result.groups,data:{...result.groups.data,groups:[]}}).success).toBe(false);
+    expect(visualProjectionSchema.safeParse({...result.relationships,data:{...result.relationships.data,edges:[{from:idea.id,to:id(999),role:"LINKED_MATERIAL"}]}}).success).toBe(false);
+  });
+  it("discloses projection-level bounds for large valid reference lists",()=>{
+    const others=Array.from({length:100},(_,i)=>entry(100+i,"IDEA",{statement:"Idea "+i}));
+    const origin=entry(5,"IDEA",{statement:"Origin",related:others.map(e=>e.id)});
+    const result=projectSession(session,[origin,...others],new Map());
+    if(result.status!=="ready")throw new Error("expected ready");
+    expect(result.relationships.data.edges).toHaveLength(24);
+    expect(result.relationships.data.omittedLinks).toBe(76);
+    expect(result.groups.data.records).toHaveLength(101);
+  });
   it("bounds dense graph edges without deleting the canonical links",()=>{
     const dense=Array.from({length:20},(_,i)=>entry(100+i,"IDEA",{statement:"Idea "+i,related:Array.from({length:20},(_,j)=>id(100+j)).filter(v=>v!==id(100+i))}));
     const result=projectSession(session,dense,new Map());

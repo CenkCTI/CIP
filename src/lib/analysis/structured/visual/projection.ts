@@ -9,6 +9,7 @@ const record = z.strictObject({
   state:z.string().max(120).nullable(), details:z.array(detail).max(40),
   review:z.enum(["REQUIRED","NO_CHANGE_RECORDED","UNKNOWN","NOT_APPLICABLE"]),
 });
+const graphNode = record.omit({details:true});
 const group = z.strictObject({ kind:recordKind, recordIds:z.array(z.uuid()).max(600) });
 const edge = z.strictObject({
   from:z.uuid(), to:z.uuid(), role:z.enum(["LINKED_MATERIAL","EVIDENCE_BASIS","RELATED_IDEA","SUPPORTING","CONTRADICTING","RELATED_OBJECT","CONVERTED_FROM","ACH_EVIDENCE","ACH_MEMBERSHIP","OBSERVES_SIGNPOST","MONITORING_MATERIAL","FEEDBACK_ORIGIN","SCOPE_MATERIAL"]),
@@ -21,12 +22,37 @@ const common = {
 };
 export const visualProjectionSchema = z.discriminatedUnion("visualizationType",[
   z.strictObject({...common,visualizationType:z.literal("RECORD_GROUPS"),data:z.strictObject({records:z.array(record).max(600),groups:z.array(group).max(kinds.length)})}),
-  z.strictObject({...common,visualizationType:z.literal("EXPLICIT_RELATIONSHIPS"),data:z.strictObject({nodes:z.array(record).max(600),edges:z.array(edge).max(24000),unresolvedLinks:z.number().int().nonnegative()})}),
-]);
+  z.strictObject({...common,visualizationType:z.literal("EXPLICIT_RELATIONSHIPS"),data:z.strictObject({nodes:z.array(graphNode).max(600),edges:z.array(edge).max(14400),unresolvedLinks:z.number().int().nonnegative(),omittedLinks:z.number().int().nonnegative()})}),
+]).superRefine((projection,ctx)=>{
+  const records=projection.visualizationType==="RECORD_GROUPS"?projection.data.records:projection.data.nodes;
+  const byId=new Map(records.map(r=>[r.id,r]));
+  if(byId.size!==records.length)ctx.addIssue({code:"custom",message:"Duplicate visual identity"});
+  if(projection.visualizationType==="RECORD_GROUPS") {
+    const seen=new Set<string>();
+    const seenKinds=new Set<string>();
+    for(const group of projection.data.groups) {
+      if(seenKinds.has(group.kind)||!group.recordIds.length)ctx.addIssue({code:"custom",message:"Invalid record group"});
+      seenKinds.add(group.kind);
+      for(const id of group.recordIds) {
+        if(seen.has(id)||byId.get(id)?.kind!==group.kind)ctx.addIssue({code:"custom",message:"Invalid group identity"});
+        seen.add(id);
+      }
+    }
+    if(seen.size!==records.length)ctx.addIssue({code:"custom",message:"Group population differs from record population"});
+  } else {
+    const seen=new Set<string>();
+    for(const link of projection.data.edges) {
+      const key=link.from+"|"+link.role+"|"+link.to;
+      if(seen.has(key)||!byId.has(link.from)||!byId.has(link.to)||link.from===link.to)ctx.addIssue({code:"custom",message:"Invalid or duplicate relationship"});
+      seen.add(key);
+    }
+  }
+});
 export type VisualProjection = z.infer<typeof visualProjectionSchema>;
 export type RecordGroups = Extract<VisualProjection,{visualizationType:"RECORD_GROUPS"}>;
 export type RelationshipProjection = Extract<VisualProjection,{visualizationType:"EXPLICIT_RELATIONSHIPS"}>;
 export type VisualRecord = z.infer<typeof record>;
+export type VisualRecordSummary = z.infer<typeof graphNode>;
 export type VisualEdge = z.infer<typeof edge>;
 export type VisualKind = z.infer<typeof recordKind>;
 export type VisualState =
@@ -181,6 +207,16 @@ export function projectSession(session:AnalysisSession,entries:readonly Analysis
     const recordIds=records.filter(r=>r.kind===kind).map(r=>r.id);
     return recordIds.length?[{kind,recordIds}]:[];
   });
+  // A bounded projection does not replace the complete stored references. Retain up to 24 outgoing links per entry and disclose the exact omitted count.
+  const perOrigin=new Map<string,number>();
+  const projectedEdges=[...edges.entries()].sort(([a],[b])=>cmp(a,b)).flatMap(([,e])=>{
+    const count=perOrigin.get(e.from)??0;
+    if(count>=24)return [];
+    perOrigin.set(e.from,count+1);
+    return [e];
+  });
+  const omittedLinks=edges.size-projectedEdges.length;
+  const nodes=records.map(r=>({id:r.id,kind:r.kind,title:r.title.slice(0,160),revision:r.revision,state:r.state,review:r.review}));
   const meta={
     schemaVersion:1 as const,method:session.method,projectId:session.project_id,sessionId:session.id,sourceRevision:session.revision,
     sourceUpdatedAt:session.updated_at,title:session.title,question:session.question,scope:session.scope,
@@ -189,10 +225,11 @@ export function projectSession(session:AnalysisSession,entries:readonly Analysis
       "Only explicit within-session references are edges; external dependencies are inspected through existing records.",
       ...(current===null?["Current material provenance unavailable."]:[]),
       ...(methodWarningsUnavailable?["Some method dependency checks are unavailable."]:[]),
-      ...(unresolved.size?["Some stored references do not resolve to an active record in this projection."]:[])],
+      ...(unresolved.size?["Some stored references do not resolve to an active record in this projection."]:[]),
+      ...(omittedLinks?["Relationship projection is bounded to 24 outgoing links per record; additional references remain in the canonical records."]:[])],
   };
   const board=visualProjectionSchema.safeParse({...meta,visualizationType:"RECORD_GROUPS",data:{records,groups}});
-  const graph=visualProjectionSchema.safeParse({...meta,visualizationType:"EXPLICIT_RELATIONSHIPS",data:{nodes:records,edges:[...edges.entries()].sort(([a],[b])=>cmp(a,b)).map(([,e])=>e),unresolvedLinks:unresolved.size}});
+  const graph=visualProjectionSchema.safeParse({...meta,visualizationType:"EXPLICIT_RELATIONSHIPS",data:{nodes,edges:projectedEdges,unresolvedLinks:unresolved.size,omittedLinks}});
   if(!board.success||!graph.success||board.data.visualizationType!=="RECORD_GROUPS"||graph.data.visualizationType!=="EXPLICIT_RELATIONSHIPS") return unavailable;
   return {status:records.length?"ready":"empty",groups:board.data,relationships:graph.data};
 }
@@ -217,6 +254,7 @@ export function graphNeighborhood(graph:RelationshipProjection,visibleIds:Readon
   const nodes=ordered.slice(0,bound);
   const shown=new Set(nodes.map(n=>n.id));
   const scopedEdges=edges.filter(e=>shown.has(e.from)&&shown.has(e.to));
-  // Bound rendered edges independently of node count. Keep the full validated projection.
+  if(focus)scopedEdges.sort((a,b)=>Number(b.from===focus||b.to===focus)-Number(a.from===focus||a.to===focus));
+  // Bound rendered edges independently of node count. Keep the validated projection.
   return {nodes,edges:scopedEdges.slice(0,120),omittedEdges:Math.max(0,scopedEdges.length-120),visibleCount:visible.length,omitted:visible.length-nodes.length,focused:Boolean(focus)};
 }
