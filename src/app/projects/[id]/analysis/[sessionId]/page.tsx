@@ -8,6 +8,8 @@ import { projectQic, qualitySelection } from "@/lib/analysis/structured/visual/q
 import { loadQicDrilldown } from "@/lib/analysis/structured/visual/qic-drilldown";
 import { projectAch, type AssumptionLookup } from "@/lib/analysis/structured/visual/ach-projection";
 import { projectSession } from "@/lib/analysis/structured/visual/projection";
+import { projectIsc } from "@/lib/analysis/structured/visual/isc-projection";
+import { iscContext } from "@/lib/analysis/structured/visual/isc-queries";
 import { SignpostsWorkspace } from "@/components/analysis/structured/signposts-workspace";
 
 import { AchWorkspace, type AchRole } from "@/components/analysis/structured/ach-workspace";
@@ -153,6 +155,9 @@ export default async function SessionPage({ params, searchParams }: {
     Promise.all(chunks([...new Set(achAssumptionIds)]).map(ids=>supabase.from("structured_analysis_entries").select("id,session_id,revision,data").eq("project_id",projectId).eq("kind","ASSUMPTION").eq("archived",false).in("id",ids))),
   ]):[[],[]];
   const achData=session.method==="ACH"?projectAch(session,entries,(achMembers.data??[]) as HypothesisVersion[],achVersions.flatMap(r=>r.error?[]:r.data??[]) as HypothesisVersion[],achWarnings.error?null:achWarnings.data??[],achLinkedAssumptions.some(r=>r.error)?null:achLinkedAssumptions.flatMap(r=>r.data??[]) as AssumptionLookup[],dependencies.error?null:current):undefined;
+  const iscExtra=session.method==="ISC"?await iscContext(context,session,entries):null;
+  const iscData=iscExtra?projectIsc(session,iscExtra.entries,iscExtra.history,iscExtra.historyIncomplete,signpostWarnings.error?null:signpostWarnings.data??[],iscExtra.hypotheses,iscExtra.assumptions,dependencies.error?null:current):undefined;
+  const iscFeedbackLinks=Object.fromEntries(entries.filter(e=>e.kind==="SIGNPOST"||e.kind==="OBSERVATION").map(e=>[e.id,root+"?workspace=records&record="+e.id+"&feedback="+e.id+"#collection-feedback"]));
   const sortedIdeas=entries.filter(e=>e.kind==="IDEA").sort((a,b)=>compareIdeaText(String(a.data.group),String(b.data.group))||Number(a.data.order)-Number(b.data.order)||compareIdeaText(a.id,b.id));
   const focused=entries.find(e=>e.id===value(filters.record));
   const originIdea=focused?.kind==="CONVERSION"?sortedIdeas.find(i=>i.id===focused.data.originId):undefined;
@@ -189,7 +194,7 @@ export default async function SessionPage({ params, searchParams }: {
           envelope={envelope(session)} fixed={{op:"METADATA"}} />
       </details>
     </header>
-    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} brainstorm={sbData} kac={kacData} kacFeedbackLinks={kacFeedbackLinks} qic={qicData} qicBase={root} ach={achData} achEndpoint={endpoint}
+    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} brainstorm={sbData} kac={kacData} kacFeedbackLinks={kacFeedbackLinks} qic={qicData} qicBase={root} ach={achData} achEndpoint={endpoint} isc={iscData} iscBase={root} iscEndpoint={endpoint} iscFeedbackLinks={iscFeedbackLinks}
       materialPanel={<div className="min-w-0 space-y-3">
         <section className="card">
           <h2 className="font-semibold">Session material</h2>
