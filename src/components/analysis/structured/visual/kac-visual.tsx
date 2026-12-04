@@ -1,5 +1,5 @@
 "use client";
-import {Component,lazy,Suspense,useMemo,useState,type ReactNode} from "react";
+import {Component,lazy,Suspense,useState,type ReactNode} from "react";
 import Link from "next/link";
 import {criticalities,assumptionStatuses,necessities} from "@/lib/analysis/structured/brainstorm";
 import {defaultKacFilters,filterAssumptions,matrixCounts,dependencyNeighborhood,directAssumptionLinks,needsValidation,kacNodeKey,type KacData,type KacReady,type KacFilters,type Assumption,type DependencyNode} from "@/lib/analysis/structured/visual/kac-projection";
@@ -22,12 +22,12 @@ function Workspace({data,output,selected,onSelect,recordLinks,feedbackLinks}:{da
  const [cell,setCell]=useState<{criticality:string;status:string}|null>(null);
  const [page,setPage]=useState(1);
  const [nodeId,setNodeId]=useState<string|null>(null);
- const filtered=useMemo(()=>filterAssumptions(data.assumptions,filters),[data.assumptions,filters]);
+ const filtered=filterAssumptions(data.assumptions,filters);
  const matrix=matrixCounts(filtered);
  const chosen=data.assumptions.find(a=>a.id===selected);
  const selectedNode=data.nodes.find(n=>n.id===nodeId);
  const focus=chosen&&filtered.some(a=>a.id===chosen.id)?chosen.id:null;
- const graph=useMemo(()=>dependencyNeighborhood(data,focus,new Set(filtered.map(a=>a.id))),[data,focus,filtered]);
+ const graph=dependencyNeighborhood(data,focus,new Set(filtered.map(a=>a.id)));
  const list=filtered.filter(a=>active==="Critical Assumption Register"?a.data.criticality==="CRITICAL":active==="Validation Tracker"?needsValidation(a):active===names[0]&&cell?a.data.criticality===cell.criticality&&a.data.status===cell.status:true);
  const actualPage=Math.min(page,Math.max(1,Math.ceil(list.length/pageSize)));
  const shown=list.slice((actualPage-1)*pageSize,actualPage*pageSize);
