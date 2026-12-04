@@ -43,6 +43,7 @@ export async function loadOverview(context:Context,sessions:AnalysisSession[],se
  const [metrics,qs,hs,js,gs,rs]=q;
  const questions=(qs.data??[]).map(r=>({...r,title:r.question})),hypotheses=(hs.data??[]).map(r=>({...r,id:r.hypothesis_id})),judgments=(js.data??[]).map(r=>({...r,id:r.judgment_id,data:{versionId:r.id}})),gaps=(gs.data??[]).map(r=>({...r,title:r.description})),requirements=(rs.data??[]).map(r=>({...r,title:r.requirement}));
  const selectedSessions:ScopedRecord[]=sessions.map(s=>({...s}));
+ let focusedFeedback:ScopedRecord|null=null;
  // Keep the focus record even if it is outside the directory page/sample. All reads scoped.
  if(focus){
   const target=focus.id;
@@ -50,6 +51,7 @@ export async function loadOverview(context:Context,sessions:AnalysisSession[],se
    const r=await supabase.from("structured_analysis_directory_v1").select("id,project_id,title,status,method,revision,review_required,question_id").eq("project_id",projectId).eq("id",target).maybeSingle();
    if(r.data&&!r.error)selectedSessions.unshift(r.data);
   }
+  if(focus.kind==="FEEDBACK"){const r=await supabase.from("structured_analysis_entries").select("id,project_id,session_id,revision,data").eq("project_id",projectId).eq("kind","FEEDBACK").eq("archived",false).eq("id",target).maybeSingle();if(r.data&&!r.error){focusedFeedback={...r.data,status:"FEEDBACK",title:String(r.data.data?.reason??"Collection feedback")};if(!selectedSessions.some(s=>s.id===r.data!.session_id)){const s=await supabase.from("structured_analysis_directory_v1").select("id,project_id,title,status,method,revision,review_required,question_id").eq("project_id",projectId).eq("id",r.data.session_id).maybeSingle();if(s.data&&!s.error)selectedSessions.unshift(s.data);}}}
   if(focus.kind==="QUESTION"&&!questions.some(x=>x.id===target)){const r=await supabase.from("investigation_questions").select("id,project_id,question,status").eq("project_id",projectId).eq("id",target).maybeSingle();if(r.data&&!r.error)questions.unshift({...r.data,title:r.data.question});}
   if(focus.kind==="HYPOTHESIS"&&!hypotheses.some(x=>x.id===target)){const r=await supabase.from("analytic_hypothesis_current_v1").select("hypothesis_id,project_id,title,status,revision").eq("project_id",projectId).eq("hypothesis_id",target).maybeSingle();if(r.data&&!r.error)hypotheses.unshift({...r.data,id:r.data.hypothesis_id});}
   if(focus.kind==="JUDGMENT"&&!judgments.some(x=>x.id===target)){const r=await supabase.from("structured_judgment_current_v1").select("id,judgment_id,project_id,title,status,revision,review_required,question_id").eq("project_id",projectId).eq("judgment_id",target).maybeSingle();if(r.data&&!r.error)judgments.unshift({...r.data,id:r.data.judgment_id,data:{versionId:r.data.id}});}
@@ -63,6 +65,7 @@ export async function loadOverview(context:Context,sessions:AnalysisSession[],se
   supabase.from("collection_requirement_gap_links").select("id,project_id,requirement_id,gap_id",{count:"exact"}).eq("project_id",projectId).order("id").limit(100),
  ]);
  const entries:ScopedRecord[]=(entryRows.data??[]).map(r=>({id:r.id,project_id:r.project_id,session_id:r.session_id,status:r.kind,revision:r.revision,title:r.kind==="FEEDBACK"?String(r.data?.reason??"Collection feedback"):r.kind,data:r.data}));
+ if(focusedFeedback&&!entries.some(e=>e.id===focusedFeedback!.id))entries.unshift(focusedFeedback);
  // Fetch exact referenced endpoints for the bounded relationship population; no project-wide recursive traversal.
  const extra={SESSION:new Set<string>(),QUESTION:new Set<string>(),HYPOTHESIS:new Set<string>(),JUDGMENT:new Set<string>(),GAP:new Set<string>(),REQUIREMENT:new Set<string>()};
  const add=(k:keyof typeof extra,id:unknown)=>{if(typeof id==="string"&&/^[0-9a-f-]{36}$/i.test(id))extra[k].add(id);};
