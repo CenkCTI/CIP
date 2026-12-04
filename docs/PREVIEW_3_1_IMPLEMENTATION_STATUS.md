@@ -125,3 +125,43 @@ No new RPC, direct database writer, service-role bypass or private export endpoi
 - 641c848e5f71ae8379cd55ae33c17236769ab9d7 — contract validation, graph failure isolation, tests and acceptance docs.
 - This report is the documentation-only follow-up on the same Draft PR #102.
 - Next: 3.1B Structured Brainstorming Visual Workbench (Quick Idea Board, Affinity Board/Map, Decision Board and Conversion Map). Reuse canonical IDEA/CONVERSION and existing revision-aware mutation mechanisms. Do not start until owner directs continuation.
+
+
+---
+
+## Phase 3.1B — Structured Brainstorming Visual Workbench
+
+Date: 2026-12-04. Same Draft PR #102. Implementation complete for the shared visual boards and live outputs; targeted automated verification recorded below. Real authenticated browser acceptance and final integration remain separate. Stop before 3.1C.
+
+### Source and implementation
+- Followed PREVIEW-3.1 specification sections 14–20: Quick Idea Board, Affinity Board, interactive Affinity Map, Decision Board, Conversion Map and Structured Brainstorming Summary. Existing seven idea categories, four evaluation states, 300-idea/600-entry limits, immutable session revision journal and canonical IDEA/CONVERSION storage preserved.
+- Quick creation accepts statement and optional initial group/category, defaults to UNREVIEWED, preserves speculative status, supports keyboard form submission and selection into the shared inspector. Actual group/category/state counts, search/filter, pagination and full editor navigation.
+- Affinity Board groups on saved group/category/order with deterministic tie-breaker, collapsible groups and explicit ungrouped records. Custom labels live on canonical ideas; no empty group entities are persisted. Drag cards to existing group headers or use the keyboard-accessible selected-idea editor to move/reorder by canonical numeric order. Group moves use explicit save; no optimistic board mutation. No automatic status transitions on drag.
+- Affinity Map uses a lazy React Flow graph with analytical question, analyst-defined groups, focused group ideas and bounded explicit related/converted links. Collapse to overview, focus/expand groups, node selection, zoom/pan/fit, accessible nodes and labeled relationships. Containment is organizational only. At most 24 groups per overview page, 24 ideas per focused page, 12 displayed conversion nodes and 96 related edges. Omitted links disclosed; original record relationships remain intact.
+- Decision Board has UNREVIEWED, RETAINED, DEFERRED, DISCARDED columns, actual and filtered counts, linked materials, evaluation rationale, saved conversion counts and applicable dependency warnings. Explicit state changes require existing rationale validation. Retained is not true and discarded is not disproven.
+- Conversion Map resolves six existing canonical destination types through batched owner/project-scoped reads (80 IDs per batch). KAC/ISC target entries must match the pinned target session and kind. It reads the exact original IDEA statement from the same-session immutable journal at originRevision; current idea revision is separately visible, no historical fallback to edited text. Missing and archived destinations are disclosed; no fabricated record or automatic conversion. Existing conversion form and transactional duplicate prevention are reused via direct focused Evaluation/Records navigation.
+- Output mode supplies Affinity Diagram, Evaluation Board, Conversion Map and Structured Brainstorming Summary as live, read-only board previews with analytical question, scope, revision, included records, filter disclosure and limitations. Actual SVG/PNG/HTML/JSON files and frozen output persistence remain 3.1I/J.
+- No new migration, dependency or persistence layer. No production Supabase changes, merge, production deployment or BAYKUSH Node changes initiated.
+
+### Security and write semantics
+Visual board writes use the existing owner-checked /api/projects/{id}/analysis/sessions endpoint, strict IDEA schema, expected session revision, UUID request ID and existing RPC authorization. Canonical field data including material/related references remains intact during edits. The board updates from refreshed server props only. An ambiguous network failure allows exact retry with the same request ID; a conflict requires reload and reconciliation. The original Table/Records path and immutable history remain available. No client local storage of analytical content. Batch resolution selects only same-project target data; the historical statement reader checks session, origin ID, record kind and exact revision. Real multi-account authorization remains pending.
+
+### CI evidence
+- Implementation commits: 99dbcb10d7d7a75d855fa7c5ad59a7ac52c6a31e (boards and projection); 74a776081e69b4668bfa5ba03f1076e5ce5c9555 (pinned conversion origins and safe group moves); 5d924f54f22ce4ce43a1945fda25f8cf43b876ad (bounded reads, drag persistence, conflict/retry and conversion tests).
+- [Dedicated 3.1B CI](https://github.com/CenkCTI/CIP/actions/runs/47328016487) at final implementation SHA: success. npm ci, targeted 3.1A/B tests, typecheck, lint succeeded; production build success.
+- 2026-12-04T11:45:37.0735173Z  Test Files  4 passed (4)
+- 2026-12-04T11:45:37.0736143Z       Tests  26 passed (26)
+- 2026-12-04T11:46:37.2042764Z    44:5  warning  Unused eslint-disable directive (no problems were reported from 'react-hooks/set-state-in-effect')
+- 2026-12-04T11:46:37.2194423Z ✖ 45 problems (0 errors, 45 warnings)
+- 2026-12-04T11:46:52.7815488Z ✓ Compiled successfully in 14.7s
+- 2026-12-04T11:47:21.4766253Z   Finished TypeScript in 28.7s ...
+- [Prior implementation CI](https://github.com/CenkCTI/CIP/actions/runs/47327697387) completed success: 23/23 tests, typecheck, lint (0 errors, 45 warnings), build.
+- [PREVIEW-4 compatibility regression](https://github.com/CenkCTI/CIP/actions/runs/47328016351) at final implementation SHA: verify job and disposable PostgreSQL 16 fresh/upgrade jobs succeeded. No live database writes.
+- [Full regression](https://github.com/CenkCTI/CIP/actions/runs/47328016234) at report cutoff: success. Do not claim a full-suite pass unless that run is green. Prior full regression was canceled by subsequent commits; historical KnowledgeGraph failure not claimed fixed.
+- [Legacy Phase 2.1A workflow](https://github.com/CenkCTI/CIP/actions/runs/47328016240): existing PostgreSQL installation failure, not a Phase B schema failure.
+
+### Remaining limitations
+Authenticated real-browser testing (including React Flow interaction, desktop drag/drop, responsive sizing, keyboard navigation), multi-account checks, actual server reload/transaction persistence of all six conversion families in an isolated synthetic Investigation and measured near-limit performance remain pending. The UI tests exercise synthetic canonical refresh props, not a live authenticated database. The graph shows bounded selected-group relationships rather than an exhaustive cross-group graph; linked ideas outside the scope remain inspectable through cards and canonical records. Reordering is explicit numeric order; ties are stable ID order, not automatic bulk renumbering. Conversion creation opens the existing focused evaluation form rather than reimplementing its transaction; immutable outputs/export remain later phases. No new SQL required.
+
+### Continuation
+Report and updated architecture/semantics/acceptance documents are committed on the same PR #102. Next is 3.1C Key Assumptions Visual Workbench. Do not start until owner directs continuation.

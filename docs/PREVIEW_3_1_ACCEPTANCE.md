@@ -24,3 +24,15 @@ Use a disposable authorized Supabase environment, never production data. Create 
 - With a second test account, attempt unauthorized session and reference access. Verify project-scoped rejection and no leakage through the projection. Existing owner-scoped reads are reused; the actual multi-account browser scenario is not established by unit tests.
 
 Later phases append method-specific acceptance; the full synthetic Investigation scenario, frozen exports and fresh/upgrade migration acceptance remain final integration work.
+
+
+## Phase 3.1B targeted automated checks
+    npm test -- tests/preview31a-projection.test.ts tests/preview31a-workspace.test.tsx tests/preview31b-projection.test.ts tests/preview31b-ui.test.tsx
+    npm run typecheck
+    npm run lint
+    NEXT_TELEMETRY_DISABLED=1 npm run build
+
+The dedicated workflow adds tests for grouped/state counts, deterministic order, preserved canonical references, rationale rules, distinct relationship roles, pinned origin text, six destination paths, unavailable/archived data, cross-session rejection, 300-idea map bounds, quick creation, drag and canonical refresh, conflict handling and exact retry, and read-only outputs.
+
+### 3.1B authenticated browser checklist (pending)
+Use an isolated authorized disposable database and two test users. In the synthetic Suspicious Authentication Activity Investigation, create an SB session and multiple provisional ideas across all seven categories. Verify quick keyboard submission, card/inspector selection, optional group creation, search and exact counts against Records. Drag one card to another group, use keyboard editor to move/reorder another, reload and verify persistence, and force a revision conflict from another tab to confirm original board remains unchanged. Test all four evaluation states, reject missing/short rationale, and verify saved evaluation after reload. Link a material and related idea, inspect focused Affinity Map including node selection, pan/zoom/fit and collapsed/expanded states. Convert through the existing canonical form to all six supported targets; inspect destination state, origin revision, original statement and exact link, edit the original idea and confirm prior conversion text remains unchanged; retry a conversion and verify no duplicate target. Archive a source idea or destination in the isolated test where supported and verify history/unavailability. Open four Output views with filters and compare actual saved scope/limitations/counts. Check that view changes do not increment the session revision. Test 300 ideas, mobile/desktop viewports, keyboard controls, drag/drop failure and second-account isolation. Final frozen exports are later phases.
