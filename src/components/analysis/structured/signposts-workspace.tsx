@@ -5,8 +5,8 @@ import { date, many, options, prose, select, short } from "./fields";
 import { ArchiveEntry, EntryForm, entryOptions, type SessionTools } from "./session-tools";
 import type { FieldOption } from "./mutation-form";
 
-export function SignpostsWorkspace({tools,hypotheses,assumptions,warnings,unavailable}:{
-  tools:SessionTools;hypotheses:FieldOption[];assumptions:FieldOption[];warnings:Map<string,{overdue:boolean;review_required:boolean}>;unavailable:boolean;
+export function SignpostsWorkspace({tools,hypotheses,assumptions,warnings,unavailable,selected}:{
+  tools:SessionTools;hypotheses:FieldOption[];assumptions:FieldOption[];warnings:Map<string,{overdue:boolean;review_required:boolean}>;unavailable:boolean;selected?:string;
 }) {
   const signposts=tools.entries.filter(e=>e.kind==="SIGNPOST");
   const observations=tools.entries.filter(e=>e.kind==="OBSERVATION").sort((a,b)=>b.revision-a.revision);
@@ -36,16 +36,16 @@ export function SignpostsWorkspace({tools,hypotheses,assumptions,warnings,unavai
       const history=observations.filter(o=>o.data.signpostId===entry.id);
       const current=history[0];
       const warning=warnings.get(entry.id);
-      return <details className="rounded border border-stone-800 p-3" id={entry.id} key={entry.id}>
+      return <details className="rounded border border-stone-800 p-3" id={entry.id} key={entry.id} open={selected===entry.id||history.some(o=>o.id===selected)}>
         <summary className="cursor-pointer break-words text-sm">{String(entry.data.title)} · {current?label(String(current.data.state)):"No recorded observation"}</summary>
         {(warning?.overdue||warning?.review_required||(current && current.data.signpostRevision!==entry.revision))
           && <p className="mt-2 text-sm text-amber-300">Review Required · {warning?.overdue?"Scheduled review is due":"Definition or dependency changed"}</p>}
         <p className="my-2 whitespace-pre-wrap text-xs text-stone-300">Baseline · {String(entry.data.baseline || "Unspecified")}</p>
         <p className="my-2 whitespace-pre-wrap text-xs text-stone-300">Trigger · {String(entry.data.trigger)}</p>
-        <details className="my-2"><summary className="cursor-pointer text-xs text-amber-300">Edit signpost and monitoring basis</summary>
+        <details className="my-2" open={selected===entry.id}><summary className="cursor-pointer text-xs text-amber-300">Edit signpost and monitoring basis</summary>
           <EntryForm tools={tools} kind="SIGNPOST" entry={entry} fields={signpostFields} submit="Save signpost revision"/>
         </details>
-        {history.length>0 && <details className="my-2"><summary className="cursor-pointer text-sm">Observation history · {history.length}</summary>
+        {history.length>0 && <details className="my-2" open={history.some(o=>o.id===selected)}><summary className="cursor-pointer text-sm">Observation history · {history.length}</summary>
           <ol className="mt-2 max-h-80 space-y-3 overflow-auto">{history.map(item=><li className="rounded border border-stone-800 p-2 text-xs" id={item.id} key={item.id}>
             <p className="font-semibold">{label(String(item.data.state))} · {label(String(item.data.coverage))} coverage · Trigger {label(String(item.data.triggerState))}</p>
             <p>Observation {String(item.data.observedOn??[item.data.from,item.data.through].join(" to "))} · Recorded {item.updated_at.slice(0,10)} · Revision {item.revision}</p>

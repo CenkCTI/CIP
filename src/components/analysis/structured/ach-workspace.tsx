@@ -52,7 +52,7 @@ export function AchWorkspace({tools,filters,hypotheses,assumptions,warningIds,ro
         {members.map(member=>{
           const hypothesis=hypothesesById.get(String(member.data.hypothesisId));
           const evidenceRoles=roles.filter(r=>r.hypothesis_id===member.data.hypothesisId);
-          return <details className="rounded border border-stone-800 p-2" key={member.id}>
+          return <details className="rounded border border-stone-800 p-2" key={member.id} id={member.id} open={filters.record===member.id||filters.member===member.id}>
             <summary className="cursor-pointer break-words text-sm">{hypothesis?.title??String(member.data.title)}{warningIds.has(member.id)?" · Review Required":""}</summary>
             {hypothesis && <div className="my-2 space-y-1 whitespace-pre-wrap text-xs">
               <p>{hypothesis.status} · Revision {hypothesis.revision}</p><p>{hypothesis.proposition}</p>
@@ -71,7 +71,7 @@ export function AchWorkspace({tools,filters,hypotheses,assumptions,warningIds,ro
       </section>
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">Evidence observations · {evidence.length}/40</h3>
-        {evidence.map(row=><details className="rounded border border-stone-800 p-2" key={row.id} id={row.id}>
+        {evidence.map(row=><details className="rounded border border-stone-800 p-2" key={row.id} id={row.id} open={filters.record===row.id||filters.evidence===row.id}>
           <summary className="cursor-pointer break-words text-sm">{String(row.data.statement)}{warningIds.has(row.id)?" · Review Required":""}</summary>
           <p className="my-2 whitespace-pre-wrap text-xs text-stone-400">Diagnosticity · {label(String(row.data.diagnosticity))} · {String(row.data.diagnosticRationale)}</p>
           <EvidenceForm tools={tools} row={row}/>
@@ -138,8 +138,8 @@ export function AchWorkspace({tools,filters,hypotheses,assumptions,warningIds,ro
     </section>}
     <section className="space-y-2">
       <h3 className="text-sm font-semibold">Assumption dependencies</h3>
-      {tools.entries.filter(e=>e.kind==="ACH_ASSUMPTION").map(entry=><div className="text-xs" key={entry.id}>
-        <Link className="text-amber-300 underline" href={`${root}/${String(entry.data.targetSession)}#${String(entry.data.assumptionId)}`}>
+      {tools.entries.filter(e=>e.kind==="ACH_ASSUMPTION").map(entry=><div className="text-xs" key={entry.id} id={entry.id}>
+        <Link className="text-amber-300 underline" href={`${root}/${String(entry.data.targetSession)}?workspace=records&record=${String(entry.data.assumptionId)}#${String(entry.data.assumptionId)}`}>
           {assumptions.find(a=>a.value===entry.data.assumptionId)?.label??"Related assumption"}</Link>
         {warningIds.has(entry.id)&&" · Review Required"}
         <EntryForm tools={tools} kind="ACH_ASSUMPTION" entry={entry} data={{assumptionId:entry.data.assumptionId}}

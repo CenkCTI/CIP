@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { compareIdeaText } from "@/lib/analysis/structured/visual/brainstorm-projection";
 import { assumptionStatuses, conversionTargets, criticalities, ideaCategories, ideaStatuses, necessities } from "@/lib/analysis/structured/brainstorm";
 import { label, type AnalysisEntry } from "@/lib/analysis/structured/schema";
 import { date, many, options, order, prose, select, short } from "./fields";
@@ -19,13 +20,13 @@ function Conversion({ tools, item, sessions, signposts, judgments }: {
     const id=String(converted.data.recordId);
     const href=targetType==="HYPOTHESIS" ? `${root}/analysis/hypotheses/${id}`
       : targetType==="JUDGMENT" ? `${root}/judgments/${id}`
-      : targetType==="KAC" || targetType==="ISC" ? `${root}/analysis/${String(converted.data.targetSession)}#${id}`
+      : targetType==="KAC" || targetType==="ISC" ? `${root}/analysis/${String(converted.data.targetSession)}?workspace=records&record=${id}#${id}`
       : `${root}/collection?${targetType==="INFORMATION_GAP"?"gap":"requirement"}=${id}`;
     return <Link className="text-sm text-amber-300 underline" href={href}>Open converted record</Link>;
   }
   const sessionOptions=sessions.filter(session=>session.method===targetType && session.status!=="ARCHIVED")
     .map(session=>({value:`${session.id}:${session.revision}`,label:`${session.title} · Revision ${session.revision}`}));
-  return <details className="mt-2 border-t border-stone-800 pt-2">
+  return <details open className="mt-2 border-t border-stone-800 pt-2">
     <summary className="cursor-pointer text-sm text-amber-300">Convert to {label(targetType).toLowerCase()}</summary>
     <EntryForm tools={tools} kind="CONVERSION" defaults={{statement:item.data.statement,title:String(item.data.statement).slice(0,100)}}
       data={{originId:item.id,targetType,targetSession:null,targetExpected:null,title:"",test:""}}
@@ -43,12 +44,12 @@ function Conversion({ tools, item, sessions, signposts, judgments }: {
 export function BrainstormWorkspace({ tools, mode, sessions, signposts=false, judgments=false, selected="", page=1 }: {
   tools:SessionTools; mode:string; sessions:SessionChoice[]; signposts?:boolean; judgments?:boolean; selected?:string; page?:number;
 }) {
-  const ideas=tools.entries.filter(e=>e.kind==="IDEA").sort((a,b)=>String(a.data.group).localeCompare(String(b.data.group))
-    || Number(a.data.order)-Number(b.data.order));
+  const ideas=tools.entries.filter(e=>e.kind==="IDEA").sort((a,b)=>compareIdeaText(String(a.data.group),String(b.data.group))
+    || Number(a.data.order)-Number(b.data.order)||compareIdeaText(a.id,b.id));
   const selectedMode=modes.includes(mode)?mode:"Generation";
   const pageSize=20;
   const openIdeas=ideas.slice((page-1)*pageSize,page*pageSize);
-  const pageLink=(page:number,id?:string)=>`?mode=${selectedMode}&ideaPage=${page}${id?`&idea=${id}#${id}`:""}`;
+  const pageLink=(page:number,id?:string)=>`?workspace=records&mode=${selectedMode}&ideaPage=${page}${id?`&idea=${id}#${id}`:""}`;
   const fields=[
     prose("statement","Idea statement",3,3000),select("category","Category",options(ideaCategories)),short("group","Group",0,120),order(),
     prose("rationale","Idea notes",0,2000), select("status","Evaluation",options(ideaStatuses)),prose("evaluation","Evaluation rationale",0,2000),

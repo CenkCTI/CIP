@@ -1,0 +1,32 @@
+name: PREVIEW-3.1C KAC visual validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lib/analysis/structured/**'
+      - 'src/components/analysis/structured/**'
+      - 'src/app/projects/**/analysis/**'
+      - 'src/app/preview31-demo/**'
+      - 'tests/preview31c-*'
+      - '.github/workflows/preview31c-validation.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test -- tests/preview31a-projection.test.ts tests/preview31a-workspace.test.tsx tests/preview31b-projection.test.ts tests/preview31b-ui.test.tsx tests/preview31-demo.test.tsx tests/preview31c-projection.test.ts tests/preview31c-ui.test.tsx
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'

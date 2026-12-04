@@ -85,7 +85,7 @@ export function Picker({ tools, filters, choices, picked }: {
   </details>;
 }
 
-export function SessionFindings({ tools }: { tools: SessionTools }) {
+export function SessionFindings({ tools, selected }: { tools: SessionTools; selected?:string }) {
   const material = entryOptions(tools.entries, ["MATERIAL"]);
   const objects = entryOptions(tools.entries, ["IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION"]);
   const fields = [
@@ -95,7 +95,7 @@ export function SessionFindings({ tools }: { tools: SessionTools }) {
   ];
   return <section className="card space-y-3">
     <h2 className="font-semibold">Analytical findings</h2>
-    {tools.entries.filter(e => e.kind === "FINDING" && !e.archived).map(entry => <details className="rounded border border-stone-800 p-3" id={entry.id} key={entry.id}>
+    {tools.entries.filter(e => e.kind === "FINDING" && !e.archived).map(entry => <details className="rounded border border-stone-800 p-3" id={entry.id} key={entry.id} open={selected===entry.id}>
       <summary className="cursor-pointer">{String(entry.data.title)} · Revision {entry.revision}</summary>
       <p className="my-2 whitespace-pre-wrap text-sm text-stone-300">{String(entry.data.statement)}</p>
       <p className="my-2 whitespace-pre-wrap text-xs text-stone-400">{String(entry.data.rationale)}</p>
@@ -120,7 +120,7 @@ export function SessionFeedback({ tools, targets, current, initialOrigin }: {
     <ul className="space-y-2">{tools.entries.filter(e => e.kind === "FEEDBACK" && !e.archived).map(entry => {
       const basis = entry.data.basis as Material;
       const live = current.get(entry.id);
-      return <li key={entry.id} className="text-sm">
+      return <li key={entry.id} id={entry.id} className="text-sm">
         <Link href={materialLink(tools.session.project_id,basis)} className="text-amber-300 underline">
           {label(basis.type)} {basis.id.slice(0,8)}</Link> · {live?.status ? label(live.status) : "Unavailable"}
         <p className="text-xs text-stone-400">{String(entry.data.reason)}</p>
@@ -145,7 +145,7 @@ export function SessionRelations({ tools, candidates }: { tools: SessionTools; c
   const projectId = tools.session.project_id;
   return <section className="card space-y-3">
     <h2 className="font-semibold">Related analyses</h2>
-    {tools.entries.filter(e => e.kind === "RELATION" && !e.archived).map(entry => <div key={entry.id} className="text-sm">
+    {tools.entries.filter(e => e.kind === "RELATION" && !e.archived).map(entry => <div key={entry.id} id={entry.id} className="text-sm">
       <Link className="text-amber-300 underline" href={`/projects/${projectId}/analysis/${String(entry.data.sessionId)}`}>
         {candidates.find(candidate=>candidate.value===entry.data.sessionId)?.label ?? "Related session"}</Link> · {label(String(entry.data.type))}
     </div>)}

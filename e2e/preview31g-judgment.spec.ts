@@ -1,0 +1,34 @@
+import {test,expect} from "@playwright/test";
+test("judgment map: direct roles, current context, dependency changes and history",async({page})=>{
+ const writes:string[]=[];page.on("request",r=>{if(r.method()==="POST"&&r.url().includes("/api/"))writes.push(r.url());});
+ await page.setViewportSize({width:1440,height:1000});
+ await page.goto("/preview31-demo?method=judgment");
+ const graph=page.getByLabel("Judgment argument graph",{exact:true});
+ await expect(graph.locator(".react-flow__node")).toHaveCount(10);
+ await expect(graph.locator(".react-flow__edge")).toHaveCount(9);
+ await page.getByRole("button",{name:"Structured Brainstorming · Authentication",exact:true}).click();
+ await expect(page.getByText(/Current context: Structured Brainstorming/)).toBeVisible();
+ await expect(graph.locator(".react-flow__node")).not.toHaveCount(10);
+ await page.getByRole("button",{name:"Analytical Basis Map",exact:true}).click();
+ await expect(page.getByRole("region",{name:"Analytical basis by method"})).toBeVisible();
+ await page.getByRole("button",{name:"Simulate dependency changes"}).click();
+ await page.getByRole("button",{name:"Change Impact Summary",exact:true}).click();
+ await expect(page.getByText("Hypothesis revision changed",{exact:true})).toBeVisible();
+ await expect(page.getByText("Behavioral assessment context/revision changed",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Judgment Revision Comparison",exact:true}).click();
+ await expect(page.getByText("Compare saved revision 1 with 3",{exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Inspect revision 1",exact:true}).click();
+ await expect(page.getByText(/Historical saved revision · Revision 1/)).toBeVisible();
+ await page.getByRole("button",{name:"Inspect revision 3",exact:true}).click();
+ await expect(page.getByText(/Current saved judgment · Revision 3/)).toBeVisible();
+ expect(writes).toEqual([]);
+});
+test("mobile judgment view stays within the viewport and provides accessible role inspection",async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto("/preview31-demo?method=judgment");
+ await page.getByRole("button",{name:"Hide graph",exact:true}).click();
+ await page.getByLabel("Relationship role").selectOption("CONTRADICTING");
+ await page.getByRole("button",{name:"CONTRADICTING · 1 on page",exact:true}).click();
+ await page.getByRole("button",{name:/Scheduled job is a plausible alternative/}).click();
+ await expect(page.getByRole("region",{name:"Judgment inspector"})).toContainText("Pinned at assessment");
+ const widths=await page.evaluate(()=>({document:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth}));expect(widths.document).toBeLessThanOrEqual(widths.viewport+1);
+});

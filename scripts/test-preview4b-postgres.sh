@@ -5,7 +5,7 @@ command -v createdb >/dev/null || { echo 'PostgreSQL createdb required' >&2; exi
 major="$(psql --version | grep -oE '[0-9]+' | head -1)"
 (( major >= 16 )) || { echo 'PostgreSQL 16+ required' >&2; exit 2; }
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DB="citem_preview4b_$"
+DB="citem_preview4b_$$"
 MODE="${1:-fresh}"
 [[ "$MODE" == fresh || "$MODE" == upgrade ]] || exit 2
 if [[ "$(id -un)" == "root" ]] && command -v runuser >/dev/null; then
@@ -52,6 +52,9 @@ while IFS= read -r file; do
   if [[ "$MODE" == upgrade && "$(basename "$file")" == 202612020093_* ]]; then
     "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview4b-postgres-fixture.sql"
   fi
+  if [[ "$MODE" == upgrade && "$(basename "$file")" == 202612040101_* ]]; then
+    "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview31j-preupgrade.sql"
+  fi
   echo "APPLY $(basename "$file")"
   "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$file" >/dev/null
 done < <(find "$ROOT/supabase/migrations" -maxdepth 1 -name '*.sql' | LC_ALL=C sort)
@@ -88,4 +91,19 @@ SQL
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview4e-structured-postgres-acceptance.sql"
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview4f-profiles-postgres-acceptance.sql"
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview4g-postgres-acceptance.sql"
-echo "PASS: PREVIEW-4B/4C/4D/4E/4F/4G $MODE migrations, provenance, Fusion, assessments, SAT dependencies and RLS"
+"${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview31e-postgres-acceptance.sql"
+"${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview31f-postgres-acceptance.sql"
+"${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview31g-postgres-acceptance.sql"
+"${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview31h-postgres-acceptance.sql"
+"${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview31j-postgres-acceptance.sql"
+# Recreate the immutable 088 snapshot implementation under a test-only name.
+sed -n '/^create function public.structured_qic_snapshot_v1(/,/^\$\$;/p' "$ROOT/supabase/migrations/202612020088_structured_qic.sql" \
+  | sed 's/create function public.structured_qic_snapshot_v1(/create function public.test_qic_legacy_snapshot_v1(/' \
+  | "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB"
+"${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview31d-postgres-acceptance.sql"
+if [[ "${PREVIEW31K_INTEGRATION:-0}" == 1 ]]; then
+  [[ "${PGHOST:-}" == 127.0.0.1 ]] || { echo "3.1K integrated acceptance requires isolated local PostgreSQL" >&2; exit 2; }
+  "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview31k-integrated-fixture.sql"
+  (cd "$ROOT" && PREVIEW31K_TEST_DB="$DB" PREVIEW31K_ARTIFACT_DIR="${PREVIEW31K_ARTIFACT_DIR:-$ROOT/test-results/preview31k}/$MODE" npx vitest run tests/preview31k-postgres-integration.test.ts)
+fi
+echo "PASS: PREVIEW-4B/4C/4D/4E/4F/4G/3.1D/3.1E/3.1F/3.1G/3.1H/3.1J $MODE migrations, provenance, Fusion, assessments, SAT dependencies and RLS"
