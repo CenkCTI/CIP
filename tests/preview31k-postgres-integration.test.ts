@@ -26,7 +26,7 @@ describe.skipIf(!enabled)("3.1K integrated canonical PostgreSQL → renderer →
   const saved=sources.map(s=>{
    const b=read(s.kind,s.id,s.revision),source=historicalSource(b);expect(source?.method).toBe(s.method);
    if(!source)throw Error("Historical projection unavailable");
-   const resolved=resolveFrozenSelection(b,defaultFreezeConfig(source)),o=buildOutput(resolved.source,resolved.c,resolved.settings,new Date().toISOString(),randomUUID(),"FROZEN"),svg=renderSvg(o);
+   const resolved=resolveFrozenSelection(b,{...defaultFreezeConfig(source),section:s.method==="KAC"?4:1}),o=buildOutput(resolved.source,resolved.c,resolved.settings,new Date().toISOString(),randomUUID(),"FROZEN"),svg=renderSvg(o);
    const id=sql("select public.structured_frozen_commit_v1("+[literal(project),literal(owner),literal(s.kind),literal(s.id),s.revision,literal(b.token),literal(JSON.stringify(o))+"::jsonb",literal(JSON.stringify(resolved.selection))+"::jsonb"].join(",")+");","service_role");
    expect(id).toBe(o.outputId);
    if(outputDir){for(const [ext,body] of [["json",renderJson(o)],["svg",svg.svg],["html",renderHtml(o)]])writeFileSync(join(outputDir,s.method+"."+ext),body);}
@@ -48,8 +48,10 @@ describe.skipIf(!enabled)("3.1K integrated canonical PostgreSQL → renderer →
   }
   expect(sql("select count(*) from public.structured_analysis_sessions where project_id="+literal(project)+";","authenticated",other)).toBe("0");
   // New snapshot is a separate identity; previous packet remains immutable.
-  const source=historicalSource(updated)!,resolved=resolveFrozenSelection(updated,defaultFreezeConfig(source)),o=buildOutput(source,source.candidates.find(c=>c.id===resolved.c.id)!,resolved.settings,new Date().toISOString(),randomUUID(),"FROZEN");
+  const source=historicalSource(updated)!,resolved=resolveFrozenSelection(updated,{...defaultFreezeConfig(source),section:4}),o=buildOutput(source,source.candidates.find(c=>c.id===resolved.c.id)!,resolved.settings,new Date().toISOString(),randomUUID(),"FROZEN");
   expect(sql("select public.structured_frozen_commit_v1("+[literal(project),literal(owner),literal("SESSION"),literal(a.s.id),updated.revision,literal(updated.token),literal(JSON.stringify(o))+"::jsonb",literal(JSON.stringify(resolved.selection))+"::jsonb"].join(",")+");","service_role")).toBe(o.outputId);
+  expect(o.rows[0].matrix?.find(m=>m.label==="INVALIDATED")?.state).toBe("1");
+  expect(a.o.rows[0].matrix?.find(m=>m.label==="INVALIDATED")?.state).toBe("0");
   expect(sql("select count(*) from public.structured_frozen_outputs where project_id="+literal(project)+";")).toBe("7");
  },120000);
 });

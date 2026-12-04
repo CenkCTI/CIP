@@ -30,6 +30,11 @@ export class GraphBoundary extends Component<{children:ReactNode},{failed:boolea
   render(){return this.state.failed?<p role="alert" className="text-sm text-amber-300">Relationship graph rendering unavailable. Use the accessible records and links below.</p>:this.props.children;}
 }
 
+class MethodBoundary extends Component<{children:ReactNode;recordsHref:string},{failed:boolean}>{
+ state={failed:false};static getDerivedStateFromError(){return {failed:true};}
+ render(){return this.state.failed?<section className="card" role="alert">Optional analytical visualization unavailable. <Link className="text-amber-300 underline" href={this.props.recordsHref}>Open canonical records</Link></section>:this.props.children;}
+}
+
 export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialPanel,recordsPanel,historyPanel,materialInspector,brainstorm,demoWriter,kac,kacFeedbackLinks={},qic,qicBase="",qicDemoNavigate,ach,achEndpoint,achDemoWriter,isc,iscBase="",iscEndpoint,iscFeedbackLinks={},iscDemoWriter}:{
   projection:VisualState;mode:WorkspaceMode;modeLinks:Record<WorkspaceMode,string>;recordLinks:Record<string,string>;
   materialPanel:ReactNode;recordsPanel:ReactNode;historyPanel:ReactNode;materialInspector:ReactNode;brainstorm?:BrainstormData;demoWriter?:DemoIdeaWriter;kac?:KacData;kacFeedbackLinks?:Record<string,string>;qic?:QicData;qicBase?:string;qicDemoNavigate?:(selection:QualitySelection)=>void;ach?:AchData;achEndpoint?:string;achDemoWriter?:(row:string,member:string,state:Consistency,rationale:string)=>boolean;isc?:IscData;iscBase?:string;iscEndpoint?:string;iscFeedbackLinks?:Record<string,string>;iscDemoWriter?:(input:ObservationInput)=>boolean;
@@ -81,8 +86,8 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
     <div className="flex min-w-0 flex-col items-stretch gap-3 xl:flex-row xl:items-start">
       {left&&!expanded&&<aside aria-label="Intelligence materials" className="min-w-0 shrink-0 space-y-3 xl:w-[255px]">{materialPanel}</aside>}
       <div className="min-w-0 flex-1 space-y-3" role="region" aria-label="Analytical workbench">
-        {mode==="output"&&<OutputStudio source={outputSource} ach={ach}/>}
-        {mode==="records"?recordsPanel:mode==="history"?historyPanel:brainstorm?<BrainstormVisual data={brainstorm} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} demoWriter={demoWriter}/>:kac?<KacVisual data={kac} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} feedbackLinks={kacFeedbackLinks}/>:qic?<QicVisual data={qic} demoNavigate={qicDemoNavigate} base={qicBase} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks}/>:ach?<AchVisual data={ach} output={mode==="output"} onSelect={selectRecord} recordLinks={recordLinks} endpoint={achEndpoint} demoWriter={achDemoWriter}/>:isc?<IscVisual data={isc} output={mode==="output"} base={iscBase} endpoint={iscEndpoint} onSelect={selectRecord} recordLinks={recordLinks} feedbackLinks={iscFeedbackLinks} demoWriter={iscDemoWriter}/>:<section className="card min-w-0 space-y-3">
+        {mode==="output"&&<MethodBoundary key={"output:"+(projection.status==="unavailable"?"unavailable":projection.groups.sourceRevision)} recordsHref={modeLinks.records}><OutputStudio source={outputSource} ach={ach}/></MethodBoundary>}
+        {mode==="records"?recordsPanel:mode==="history"?historyPanel:<MethodBoundary key={mode+":"+ (projection.status==="unavailable"?"unavailable":projection.groups.sourceRevision)} recordsHref={modeLinks.records}>{brainstorm?<BrainstormVisual data={brainstorm} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} demoWriter={demoWriter}/>:kac?<KacVisual data={kac} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} feedbackLinks={kacFeedbackLinks}/>:qic?<QicVisual data={qic} demoNavigate={qicDemoNavigate} base={qicBase} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks}/>:ach?<AchVisual data={ach} output={mode==="output"} onSelect={selectRecord} recordLinks={recordLinks} endpoint={achEndpoint} demoWriter={achDemoWriter}/>:isc?<IscVisual data={isc} output={mode==="output"} base={iscBase} endpoint={iscEndpoint} onSelect={selectRecord} recordLinks={recordLinks} feedbackLinks={iscFeedbackLinks} demoWriter={iscDemoWriter}/>:<section className="card min-w-0 space-y-3">
           <h2 className="font-semibold">{mode==="output"?"Analytical output preview":"Visual analytical workbench"}</h2>
           {projection.status==="unavailable"?<p role="alert" className="text-sm text-amber-300">{projection.message} <Link href={modeLinks.records} className="underline">Open records</Link></p>:<>
             <p className="text-xs text-stone-400">Live session revision {projection.groups.sourceRevision} · {records.length} active session records. This is not a measure of analytical quality.</p>
@@ -138,7 +143,7 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
                 })}{pager}
               </>}
           </>}
-        </section>}
+        </section>}</MethodBoundary>}
       </div>
       {right&&!expanded&&<aside aria-label="Analytical inspector" className="min-w-0 shrink-0 space-y-3 xl:w-[300px]">
         {mode==="records"||mode==="history"?materialInspector:<section className="card min-w-0 space-y-3">

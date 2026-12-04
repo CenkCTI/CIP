@@ -32,7 +32,11 @@ export function eventBounds(o:ObservationInput):[string,string]{
 }
 export function chronological(a:IscObservation,b:IscObservation){const x=eventBounds(a),y=eventBounds(b);return x[0].localeCompare(y[0])||x[1].localeCompare(y[1])||a.revision-b.revision||a.id.localeCompare(b.id);}
 export function overlapIds(rows:readonly IscObservation[]){
- const ids=new Map<string,string[]>();for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){const a=rows[i],b=rows[j];if(a.signpostId!==b.signpostId)continue;const x=eventBounds(a),y=eventBounds(b);if(x[0]<=y[1]&&y[0]<=x[1]){ids.set(a.id,[...(ids.get(a.id)??[]),b.id]);ids.set(b.id,[...(ids.get(b.id)??[]),a.id]);}}return ids;
+ const ids=new Map<string,string[]>(),groups=new Map<string,{row:IscObservation;bounds:[string,string]}[]>();
+ for(const row of rows){const group=groups.get(row.signpostId)??[];group.push({row,bounds:eventBounds(row)});groups.set(row.signpostId,group);}
+ const add=(a:string,b:string)=>{const list=ids.get(a);if(list)list.push(b);else ids.set(a,[b]);};
+ for(const group of groups.values()){group.sort((a,b)=>a.bounds[0].localeCompare(b.bounds[0])||a.row.id.localeCompare(b.row.id));for(let i=0;i<group.length;i++)for(let j=i+1;j<group.length&&group[j].bounds[0]<=group[i].bounds[1];j++){add(group[i].row.id,group[j].row.id);add(group[j].row.id,group[i].row.id);}}
+ return ids;
 }
 export function projectIsc(session:AnalysisSession,entries:readonly AnalysisEntry[],history:readonly DefinitionRevision[],historyIncomplete:boolean,warnings:readonly WarningRow[]|null,hypotheses:readonly HypothesisVersion[],assumptions:readonly AssumptionRef[],current:ReadonlyMap<string,Material|null>|null):IscData{
  const invalid:IscData={status:"unavailable",message:"ISC record set unavailable or inconsistent; no observation or coverage inferred."};
@@ -42,16 +46,19 @@ export function projectIsc(session:AnalysisSession,entries:readonly AnalysisEntr
  const warn=new Map((warnings??[]).map(w=>[w.id,w])),hmap=new Map(hypotheses.map(h=>[h.hypothesis_id,h])),amap=new Map(assumptions.map(a=>[a.id,a]));
  const materials:IscMaterial[]=active.filter(e=>e.kind==="MATERIAL").map(e=>{const pinned=e.data.basis&&typeof e.data.basis==="object"?e.data.basis as Material:null;return {id:e.id,label:pinned?.label??"Referenced material",pinned,current:current?.get(e.id)??null};});
  const signposts:IscSignpost[]=[];
+ const bySignpost=new Map<string,AnalysisEntry[]>(),historyBySignpost=new Map<string,DefinitionRevision[]>();
+ for(const o of active.filter(e=>e.kind==="OBSERVATION")){const id=String(o.data.signpostId),a=bySignpost.get(id)??[];a.push(o);bySignpost.set(id,a);}
+ for(const h of history){const a=historyBySignpost.get(h.id)??[];a.push(h);historyBySignpost.set(h.id,a);}
  for(const e of definitions){
   const d=definition(e.id,e.revision,e.updated_at,e.data);if(!d)return invalid;
   const byRevision=new Map<number,IscDefinition>();
-  for(const h of history.filter(h=>h.id===e.id)){const v=definition(h.id,h.revision,h.savedAt,h.data);if(v)byRevision.set(v.revision,v);}
+  for(const h of (historyBySignpost.get(e.id)??[])){const v=definition(h.id,h.revision,h.savedAt,h.data);if(v)byRevision.set(v.revision,v);}
   byRevision.set(d.revision,d);
   const versions=[...byRevision.values()].sort((a,b)=>b.revision-a.revision);
   const w=warn.get(e.id),hypothesis=d.hypothesisId?hmap.get(d.hypothesisId)??null:null,assumption=d.assumptionId?amap.get(d.assumptionId)??null:null;
   const dependencyReview=e.archived?null:w?.review_required??null;
   const observations:IscObservation[]=[];
-  for(const o of active.filter(o=>o.kind==="OBSERVATION"&&o.data.signpostId===e.id)){
+  for(const o of (bySignpost.get(e.id)??[])){
    const p=signpostSchemas.OBSERVATION.safeParse(pick(o.data,observationKeys));
    if(!p.success||p.data.observedOn&&p.data.from&&p.data.through&&(p.data.observedOn<p.data.from||p.data.observedOn>p.data.through))return invalid;
    const dr=rev.safeParse(o.data.signpostRevision).success?Number(o.data.signpostRevision):null;

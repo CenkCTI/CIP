@@ -44,16 +44,16 @@ export function projectKac(session:AnalysisSession,entries:readonly AnalysisEntr
  const add=(node:DependencyNode)=>{if(!nodes.has(node.id))nodes.set(node.id,node);return node.id;};
  const edge=(from:string,to:string,role:DependencyRole)=>{if(from!==to&&nodes.has(from)&&nodes.has(to))edges.set(from+"|"+role+"|"+to,{from,to,role});};
  const sessionKey=add({id:key("SESSION",session.id),kind:"SESSION",title:session.title,href:root+"/analysis/"+session.id,revision:session.revision,status:session.status,review:session.review_required===true?"REQUIRED":session.review_required===false?"NO_CHANGE_RECORDED":"UNKNOWN"});
- const extNodes=[...external.hypotheses,...external.sessions];
- const resolve=(kind:DependencyKind,id:string)=>add(extNodes.find(n=>n.id===key(kind,id)&&n.kind===kind)??{id:key(kind,id),kind,title:"Referenced "+kind.toLowerCase()+" unavailable",href:null,review:"UNKNOWN"});
+ const extNodes=new Map([...external.hypotheses,...external.sessions].map(n=>[n.id,n]));
+ const resolve=(kind:DependencyKind,id:string)=>add(extNodes.get(key(kind,id))??{id:key(kind,id),kind,title:"Referenced "+kind.toLowerCase()+" unavailable",href:null,review:"UNKNOWN"});
  const assumptionIds=new Set(assumptions.map(a=>a.id));
- const sharedRecords=shared.status==="unavailable"?[]:shared.groups.data.records;
+ const sharedRecords=new Map((shared.status==="unavailable"?[]:shared.groups.data.records).filter(r=>r.kind==="MATERIAL").map(r=>[r.id,r]));
  const materialIds=new Set(active.filter(e=>e.kind==="MATERIAL").map(e=>e.id));
  for(const a of assumptions){
   const aid=add({id:key("ASSUMPTION",a.id),kind:"ASSUMPTION",title:a.data.statement,href:root+"/analysis/"+session.id+"?workspace=records&record="+a.id+"#"+a.id,revision:a.revision,status:a.data.status,review:a.review});
   edge(sessionKey,aid,"SESSION_CONTAINS");
   for(const [role,refs] of [["SUPPORTING",a.data.supporting],["CONTRADICTING",a.data.contradicting]] as const)for(const id of refs){
-   const record=sharedRecords.find(r=>r.id===id&&r.kind==="MATERIAL");
+   const record=sharedRecords.get(id);
    const material=add({id:key("MATERIAL",id),kind:"MATERIAL",title:record?.title??"Referenced material unavailable",href:materialIds.has(id)?root+"/analysis/"+session.id+"?workspace=records&inspect="+id:null,revision:record?.revision,review:record?.review==="REQUIRED"?"REQUIRED":record?.review==="NO_CHANGE_RECORDED"?"NO_CHANGE_RECORDED":"UNKNOWN"});
    edge(aid,material,role);
   }
