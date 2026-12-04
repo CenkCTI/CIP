@@ -79,3 +79,11 @@ See SECURITY_AND_EXPORT and ANALYTICAL_OUTPUT_CONTRACT. Live read-only PostgreSQ
 6. At 1366x768, 1920x1080 and 390px review keyboard navigation, focus, contrast, long text, non-color meaning, local scrolling, panel collapse, error/loading/empty states, drag-free operation and near-limit data. Record screenshots and actual browser/server latency. Open existing Investigation and report pages, create and review a synthetic report/version, confirm no regression. Archive evidence and sign off each of the 40 steps. Only then consider merge/release approval.
 
 **Next task:** resolve any final CI failure, complete the above authenticated acceptance and approved migration readiness review; await explicit owner merge authorization. P1 optional enhancements deferred. No automatic merge or production deployment.
+
+
+## Final hardening checkpoint
+
+- Completed [47373109115](https://github.com/CenkCTI/CIP/actions/runs/47373109115): **20/20 Chromium tests passed**, both disposable DB modes and real six-method integration passed. [Browser evidence (screenshots, measurements, files)](https://github.com/CenkCTI/CIP/actions/runs/47373109115/artifacts/15859238333); [canonical export artifact](https://github.com/CenkCTI/CIP/actions/runs/47373109115/artifacts/15858314824). Near-limit target 5/5, measured 95.9 ms SB/600, 13.3 ms KAC/200, 34.8 ms ISC/600 + ACH/320. Verify stopped at React Compiler manual memoization lint error.
+- Fix `a4038c4cfca261521e1ef8cd9973a2c1d4bab36d`: removed the redundant inner Timeline useMemo chain; parent filtered-lane memo, grouped overlap/indexing and 40-item pagination retained. A–F targeted regression, TypeScript and lint passed after fix. No functional or migration change.
+- [Final code CI 47374177191](https://github.com/CenkCTI/CIP/actions/runs/47374177191) at checkpoint: browser success, verify in_progress, postgres in_progress. Final code targeted tests, TypeScript and lint passed; full-suite/build conclusion not yet observed.
+- Vercel code preview READY: https://cip-8by40xsf0-cengo1.vercel.app/preview31-demo. Preview only, no production deployment. Live migration and actual authenticated isolated Supabase acceptance remain mandatory release blockers. PR stays Draft; no merge.

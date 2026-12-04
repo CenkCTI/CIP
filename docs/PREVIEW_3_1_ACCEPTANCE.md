@@ -135,3 +135,11 @@ First complete J run passed 100 targeted tests and 4 Chromium downloads. Selecti
 
 ## Phase 3.1K acceptance
 Dedicated CI: .github/workflows/preview31k-validation.yml. Full commands, observed outcomes, 40-step coverage map, synthetic evidence and exact outstanding authenticated manual checklist: [FINAL_ACCEPTANCE](PREVIEW_3_1_FINAL_ACCEPTANCE.md). Integrated fresh/upgrade full frozen packets passed at commit be47867. Latest K acceptance run 47373109115: verify failure, browser success, postgres success. Real authenticated remote environment acceptance and migration approval are not complete. Do not merge without explicit owner approval.
+
+
+## Final hardening checkpoint
+
+- Completed [47373109115](https://github.com/CenkCTI/CIP/actions/runs/47373109115): **20/20 Chromium tests passed**, both disposable DB modes and real six-method integration passed. [Browser evidence (screenshots, measurements, files)](https://github.com/CenkCTI/CIP/actions/runs/47373109115/artifacts/15859238333); [canonical export artifact](https://github.com/CenkCTI/CIP/actions/runs/47373109115/artifacts/15858314824). Near-limit target 5/5, measured 95.9 ms SB/600, 13.3 ms KAC/200, 34.8 ms ISC/600 + ACH/320. Verify stopped at React Compiler manual memoization lint error.
+- Fix `a4038c4cfca261521e1ef8cd9973a2c1d4bab36d`: removed the redundant inner Timeline useMemo chain; parent filtered-lane memo, grouped overlap/indexing and 40-item pagination retained. A–F targeted regression, TypeScript and lint passed after fix. No functional or migration change.
+- [Final code CI 47374177191](https://github.com/CenkCTI/CIP/actions/runs/47374177191) at checkpoint: browser success, verify in_progress, postgres in_progress. Final code targeted tests, TypeScript and lint passed; full-suite/build conclusion not yet observed.
+- Vercel code preview READY: https://cip-8by40xsf0-cengo1.vercel.app/preview31-demo. Preview only, no production deployment. Live migration and actual authenticated isolated Supabase acceptance remain mandatory release blockers. PR stays Draft; no merge.
