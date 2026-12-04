@@ -11,7 +11,8 @@ export function FrozenFreshness({freshness}:{freshness:Freshness|null}){
 export function FrozenOutputView({output,fingerprint,stored=true}:{output:AnalyticalOutput;fingerprint?:string;stored?:boolean}){
  const parsed=analyticalOutputSchema.safeParse(output);
  if(!parsed.success||parsed.data.captureMode!=="FROZEN")return <p role="alert" className="text-amber-300">Frozen output schema unavailable. No live substitution.</p>;
- try{return <Viewer key={output.outputId} output={parsed.data} graphic={renderSvg(parsed.data)} fingerprint={fingerprint} stored={stored}/>;}catch{return <p role="alert" className="text-amber-300">Stored output cannot be rendered by renderer v1. No live substitution.</p>;}
+ let graphic:ReturnType<typeof renderSvg>;try{graphic=renderSvg(parsed.data);}catch{return <p role="alert" className="text-amber-300">Stored output cannot be rendered by renderer v1. No live substitution.</p>;}
+ return <Viewer key={output.outputId} output={parsed.data} graphic={graphic} fingerprint={fingerprint} stored={stored}/>;
 }
 function Viewer({output,graphic,fingerprint,stored}:{output:AnalyticalOutput;graphic:ReturnType<typeof renderSvg>;fingerprint?:string;stored:boolean}){
  const [consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState("");const lock=useRef(false);
