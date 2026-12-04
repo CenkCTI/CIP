@@ -2,12 +2,12 @@
 set role authenticated;
 select set_config('request.jwt.claim.sub','b1000000-0000-4000-8000-000000000001',false);
 do $test$
-declare p uuid:='b2000000-0000-4000-8000-000000000001'; source_id uuid:='b3000000-0000-4000-8000-000000000001';
- annotation_id uuid:='b5000000-0000-4000-8000-000000000001'; annotation2 uuid:='b5000000-0000-4000-8000-000000000002';
+declare p uuid:='b2000000-0000-4000-8000-000000000001'; v_source uuid:='b3000000-0000-4000-8000-000000000001';
+ v_annotation uuid:='b5000000-0000-4000-8000-000000000001'; annotation2 uuid:='b5000000-0000-4000-8000-000000000002';
  s uuid; e uuid; a uuid; d uuid; c uuid; x uuid; y uuid; scope_revision integer:=4; old jsonb; live jsonb; legacy jsonb; page1 jsonb; page2 jsonb; q jsonb; g text; fam text; n bigint;
  provenance text; expected_context jsonb;
 begin
- select source_claim_id,assertion_id into c,x from public.create_source_claim_from_annotation(p,annotation_id,'Synthetic authentication observation','OTHER','ASSERTS',null,'ANALYST_MAPPED');
+ select source_claim_id,assertion_id into c,x from public.create_source_claim_from_annotation(p,v_annotation,'Synthetic authentication observation','OTHER','ASSERTS',null,'ANALYST_MAPPED');
  y:=public.link_source_claim_from_annotation(p,annotation2,c,'ASSERTS',null,'ANALYST_MAPPED');
  select jsonb_build_object('fromAssertionUpdatedAt',a.updated_at,'toAssertionUpdatedAt',b.updated_at,'claimUpdatedAt',cc.updated_at,
   'fromAnnotationUpdatedAt',fa.updated_at,'toAnnotationUpdatedAt',ta.updated_at,'fromSourceUpdatedAt',fs.updated_at,'toSourceUpdatedAt',ts.updated_at)
@@ -15,17 +15,17 @@ begin
  join public.source_claims cc on cc.id=a.source_claim_id join public.source_annotations fa on fa.id=a.source_annotation_id
  join public.source_annotations ta on ta.id=b.source_annotation_id join public.sources fs on fs.id=fa.source_id join public.sources ts on ts.id=ta.source_id where a.id=x;
  perform public.save_assertion_lineage_review_v1(p,x,y,'CITES','Synthetic repeat reporting cites the original source; not independent.',null,gen_random_uuid(),expected_context);
- perform public.save_source_reliability_review_v1(p,source_id,'F','Synthetic source reliability cannot be judged.','ADMIRALTY_SOURCE_V1',null,gen_random_uuid());
- select q.provenance into provenance from public.annotation_credibility_current_v1 q where q.project_id=p and q.annotation_id=annotation_id;
- perform public.save_annotation_credibility_review_v1(p,annotation_id,6,'Synthetic information credibility cannot be judged.','ADMIRALTY_ANNOTATION_V1',null,provenance,gen_random_uuid());
+ perform public.save_source_reliability_review_v1(p,v_source,'F','Synthetic source reliability cannot be judged.','ADMIRALTY_SOURCE_V1',null,gen_random_uuid());
+ select q.provenance into provenance from public.annotation_credibility_current_v1 q where q.project_id=p and q.annotation_id=v_annotation;
+ perform public.save_annotation_credibility_review_v1(p,v_annotation,6,'Synthetic information credibility cannot be judged.','ADMIRALTY_ANNOTATION_V1',null,provenance,gen_random_uuid());
  begin
   perform public.save_annotation_credibility_review_v1(p,annotation2,1,'Grade one is not permitted for annotation reviews.','ADMIRALTY_ANNOTATION_V1',null,provenance,gen_random_uuid());
   raise exception 'Annotation grade one accepted';
  exception when invalid_parameter_value then null;end;
  select session_id into s from public.structured_save_v1(p,null,null,gen_random_uuid(),
   '{"op":"CREATE","data":{"method":"QIC","title":"PREVIEW31D fixture quality review","question":"Are the synthetic records sufficient?","questionId":null,"objective":"","scope":"","limitations":"","status":"DRAFT","reviewOn":null}}');
- select entry_id into e from public.structured_save_v1(p,s,1,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','MATERIAL','data',jsonb_build_object('type','SOURCE','recordId',source_id,'role','CONTEXT','reason','')));
- select entry_id into a from public.structured_save_v1(p,s,2,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','MATERIAL','data',jsonb_build_object('type','ANNOTATION','recordId',annotation_id,'role','CONTEXT','reason','')));
+ select entry_id into e from public.structured_save_v1(p,s,1,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','MATERIAL','data',jsonb_build_object('type','SOURCE','recordId',v_source,'role','CONTEXT','reason','')));
+ select entry_id into a from public.structured_save_v1(p,s,2,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','MATERIAL','data',jsonb_build_object('type','ANNOTATION','recordId',v_annotation,'role','CONTEXT','reason','')));
  perform public.structured_save_v1(p,s,3,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','QIC_SCOPE','data',jsonb_build_object('scope','SELECTED','material',jsonb_build_array(e,a),'definition','Review the full synthetic source and selected annotation.')));
  old:=public.structured_qic_snapshot_v1(p,s,'SELECTED',array[e,a]);
  legacy:=public.test_qic_legacy_snapshot_v1(p,s,'SELECTED',array[e,a]);
@@ -51,7 +51,17 @@ begin
  assert q->'rows'->0->'detail'->>'fromAssertionId'=x::text and q->'rows'->0->'detail'->>'toAssertionId'=y::text;
  assert q->'rows'->0->'detail'->>'usableIndependent'='false';
  select entry_id into d from public.structured_save_v1(p,s,4,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','QIC_DIMENSION','data',jsonb_build_object('dimension','INFORMATION_SUFFICIENCY','state','PARTIAL','rationale','The source provides only a partial window.','limitations','Coverage is missing.','reviewOn',null,'material',jsonb_build_array(a))));
- update public.sources set publisher='Changed synthetic source provenance' where id=source_id;
+end $test$;
+-- Separate transaction: source updated_at must be later than the review.
+do $test$
+declare p uuid:='b2000000-0000-4000-8000-000000000001'; v_source uuid:='b3000000-0000-4000-8000-000000000001';
+ s uuid; e uuid; a uuid; d uuid; scope_revision integer:=4; old jsonb; live jsonb; q jsonb;
+begin
+ select id into strict s from public.structured_analysis_sessions where project_id=p and title='PREVIEW31D fixture quality review';
+ select id into strict e from public.structured_analysis_entries where session_id=s and kind='MATERIAL' and data->>'type'='SOURCE';
+ select id into strict a from public.structured_analysis_entries where session_id=s and kind='MATERIAL' and data->>'type'='ANNOTATION';
+ select id,data->'snapshot' into strict d,old from public.structured_analysis_entries where session_id=s and kind='QIC_DIMENSION';
+ update public.sources set publisher='Changed synthetic source provenance' where id=v_source;
  live:=public.structured_qic_snapshot_v1(p,s,'SELECTED',array[e,a]);
  assert live is distinct from old and live is not distinct from public.test_qic_legacy_snapshot_v1(p,s,'SELECTED',array[e,a]);
  assert (select data->'snapshot' from public.structured_analysis_entries where id=d)=old;
@@ -61,7 +71,7 @@ begin
  assert (q->>'total')::int=(live->'stale'->>'source')::int and (q->>'total')::int=1;
  q:=public.structured_qic_drilldown_v1(p,s,scope_revision,live->>'token','lineage','CITES',1);
  assert q->'rows'->0->'detail'->>'reviewState'='CONTEXT_CHANGED';
- update public.sources set archived_at=clock_timestamp() where id=source_id;
+ update public.sources set archived_at=clock_timestamp() where id=v_source;
  live:=public.structured_qic_snapshot_v1(p,s,'SELECTED',array[e,a]);
  assert live=public.test_qic_legacy_snapshot_v1(p,s,'SELECTED',array[e,a]);
  assert live->'counts'->'source'->>'Unavailable'='1';
