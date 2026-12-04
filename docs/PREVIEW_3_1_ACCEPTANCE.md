@@ -107,3 +107,14 @@ Fixture verifies saved role population and separation of direct/context/secondar
     npx playwright test --config=playwright.preview31h.config.ts
 
 SQL fixtures validate saved relationship scope, exact counts, collection feedback target lifecycle and owner isolation. Projection tests cover isolated/foreign records, current judgment version, bounded graph and full fixture metric counts. Desktop/mobile synthetic browser initial run passed; final rerun success. Authenticated acceptance pending: create multiple SAT sessions with a linked question and explicit relationships; create a hypothesis, reviewed judgment and collection feedback, compare project-wide counts against canonical queries; open selected nodes and method creation form; verify disconnected records and partial scope; resolve linked gap and verify outstanding count changes without deleting feedback; second-account and large-project latency verification. No production writes or migration required by H.
+
+
+## Phase 3.1I acceptance
+    npm test -- tests/preview31i-output.test.ts tests/preview31i-ui.test.tsx
+    npm run typecheck
+    npm run lint
+    npm run build
+    npx playwright install --with-deps chromium
+    npx playwright test --config=playwright.preview31i.config.ts
+
+Final Chromium run passed 6/6, creating and inspecting 24 real files; artifact https://github.com/CenkCTI/CIP/actions/runs/47364695973/artifacts/15855664002. Tests validate actual file signatures, nonempty pixels, dimensions, revision and record/exclusion population, output identity, no active markup, no API writes, confirmation and preview invalidation. Unit fixtures exercise all methods, redaction/escaping, manual exclusion, theme semantic equality, bounds and unavailable source. Authenticated acceptance pending: navigate actual owned projects, compare selected output to canonical saved revision and dependency provenance, verify second-account denial, inspect visual readability and near-limit cases. Browser export is local, no server write or new migration.

@@ -45,3 +45,7 @@ The dedicated judgment detail workbench uses exact version-specific basis projec
 
 ## Phase 3.1H — Investigation overview
 The Structured Analysis directory calls owner-scoped overview queries using existing canonical count views and bounded graph seed/relationship reads. No new persistent model or writer. Graph projection uses kind+record identity and explicit typed edges, with current judgment version checks, a 48-node/120-edge display limit, one endpoint expansion and bounded focus reads. Existing directory stays functional independently of overview errors. Method selector opens existing form or Judgment directory, with no automatic method execution. Synthetic fixture uses the same graph/metric presentation.
+
+
+## Phase 3.1I — Portable output studio
+`output-adapters.ts` projects approved method-specific visual models into explicit section rows, fields, optional matrix/bar/relationship/interval geometry and dependency descriptors. `output-model.ts` defines strict versioned `citem.analytical-output.v1`, local refs, selection/exclusion reconciliation, sanitization and limits. `output-render.ts` renders fixed safe SVG, accessible HTML, JSON and browser PNG from the same validated packet. OutputStudio in existing Output mode generates a preview before any downloads, invalidates it on source/settings change, and uses client-only Blob URLs. No new API, storage or report editor changes. PREVIEW-6 read contract is portable; persistence is deferred to J.

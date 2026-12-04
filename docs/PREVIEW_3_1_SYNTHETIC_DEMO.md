@@ -25,3 +25,7 @@ Open /preview31-demo?method=judgment using the shared A–G demo index. Three fi
 
 ## Phase 3.1H
 Open /preview31-demo?method=overview from the shared A–H index. Choose a problem in Analytical Method Selector, override the suggested method and open its demo. Inspect six core sessions and explicit relationships, select the isolated training question to verify no fabricated links, filter groups and inspect scope. Load bounded large graph (66 synthetic sessions, 48 displayed nodes); whole-fixture metrics remain independent of displayed nodes. No real data or writes.
+
+
+## Phase 3.1I
+Open /preview31-demo?method=studio from shared A–I index. Choose any of the six methods or go to its Output mode. Configure visualization, title, section, records, filters, caption and theme. Generate output preview, expand exact JSON/provenance, acknowledge inspection and download actual SVG, PNG, JSON and HTML. For ACH Sensitivity Comparison, select excluded evidence and provide rationale. Each section includes explicit excluded references. The 24 synthetic example files from final CI are available at https://github.com/CenkCTI/CIP/actions/runs/47364695973/artifacts/15855664002. No live data or persistence.
