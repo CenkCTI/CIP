@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireOwnedProject } from "@/lib/projects/ownership";
+import { JudgmentVisual, type JudgmentNavigation } from "@/components/analysis/structured/visual/judgment-visual";
+import { loadJudgmentVisual } from "@/lib/analysis/structured/visual/judgment-visual-queries";
 import { judgmentChoices } from "@/lib/analysis/structured/judgment-queries";
 import { pageOf, type Search } from "@/lib/analysis/structured/queries";
 import { label } from "@/lib/analysis/structured/schema";
@@ -20,7 +22,7 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
   const root=`/projects/${projectId}/judgments/${judgmentId}`;
   const [latest,history,choices]=await Promise.all([
     supabase.from("structured_judgment_current_v1").select("*").eq("project_id",projectId).eq("judgment_id",judgmentId).maybeSingle(),
-    supabase.from("structured_judgment_revisions").select("id,revision,saved_at,saved_by,confidence,status",{count:"exact"})
+    supabase.from("structured_judgment_revisions").select("*",{count:"exact"})
       .eq("project_id",projectId).eq("judgment_id",judgmentId).order("revision",{ascending:false}).range((page-1)*15,page*15-1),
     judgmentChoices(context).catch(()=>null),
   ]);
@@ -31,13 +33,16 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
     .eq("project_id",projectId).eq("judgment_id",judgmentId).eq("id",requested.data).maybeSingle():{data:null,error:null};
   const shown=(old.data??saved) as Judgment;
   const historic=shown.id!==saved.id;
-  const basis=await supabase.from(historic?"structured_judgment_basis":"structured_judgment_dependencies_v1").select("*")
+  const basis=await supabase.from("structured_judgment_dependencies_v1").select("*")
     .eq("project_id",projectId).eq("judgment_id",judgmentId).eq("version_id",shown.id).order("role").order("record_id").limit(180);
   const basisRows=(basis.data??[]) as JudgmentBasis[];
+  const mode=filters.workspace==="records"||filters.attach?"records":filters.workspace==="history"?"history":filters.workspace==="output"?"output":"visual";
+  const nav:JudgmentNavigation={base:root,mode,page,total:history.count??0,version:shown.id,compare:typeof filters.compare==="string"?filters.compare:"",context:typeof filters.contextSession==="string"?filters.contextSession:""};
+  const visual=mode!=="records"?await loadJudgmentVisual(context,shown,saved,basis.error?null:basisRows,(history.data??[]) as Judgment[],history.count??0,filters.compare,filters.contextSession):null;
   const toAttach=incoming.success && choices?.sessions.some(item=>item.value===incoming.data) && !saved.data.sessions.includes(incoming.data)
     ? incoming.data : null;
   const editable=toAttach?{...saved,data:{...saved.data,status:"IN_REVIEW" as const,replacementId:null,sessions:[...saved.data.sessions,toAttach]}}:saved;
-  return <section className="mx-auto max-w-6xl space-y-3 pb-10">
+  return <section className="mx-auto max-w-[1550px] space-y-3 pb-10">
     <header className="card">
       <Link className="text-sm text-amber-300 underline" href={`/projects/${projectId}/judgments`}>Analytical Judgments</Link>
       <p className="citem-label mt-2">{label(shown.status)} · Revision {shown.revision} {historic&&"· Historical"}</p>
@@ -46,7 +51,8 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
       {requested.success&&!old.data&&requested.data!==saved.id&&<p role="alert" className="text-sm text-amber-200">Requested revision unavailable.</p>}
       {historic&&<Link className="text-sm text-amber-300 underline" href={root}>Open current judgment</Link>}
     </header>
-    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,1fr)]">
+    <nav aria-label="Judgment workspace modes" className="card flex flex-wrap gap-2">{([["visual","Visual"],["records","Table / Records"],["output","Output"],["history","History"]] as const).map(([m,title])=><Link className="citem-button-ghost" aria-current={mode===m?"page":undefined} key={m} href={root+"?"+new URLSearchParams({workspace:m,version:shown.id,page:String(page)}).toString()}>{title}</Link>)}</nav>
+    {visual?<JudgmentVisual data={visual} nav={nav}/>:<div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,1fr)]">
       <div className="min-w-0 space-y-3">
         <article className="card space-y-3">
           <h2 className="font-semibold">Analytical judgment</h2>
@@ -85,6 +91,6 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
           </nav>
         </section>
       </aside>
-    </div>
+    </div>}
   </section>;
 }
