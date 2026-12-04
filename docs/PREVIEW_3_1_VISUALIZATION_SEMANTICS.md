@@ -19,3 +19,10 @@ Method-specific semantics and export/frozen output contracts will be expanded in
 - A group label and order organize ideas; they do not replace the canonical category. CONTAINS is organizational, RELATED_IDEA is an explicit recorded relationship, and CONVERTED_TO denotes a saved conversion transaction. Do not treat any of these as independent corroboration or causation.
 - Conversion maps identify the exact pinned origin revision, original statement when available, conversion rationale and scope; current text and target status are separate. Missing journal rows or destinations are unavailable, never inferred.
 - Counts are saved active ideas, with filtered totals disclosed. Collapsed graph groups hide ideas until expanded; expanded graph shows bounded related/conversion links with omissions. Output mode reflects saved state at current session revision and is not frozen or externally distributable.
+
+
+## Key Assumptions Check (3.1C)
+- Criticality and assessment are categorical and independent. SUPPORTED is an analyst assessment, not proof; INVALIDATED does not automatically invalidate conclusions. Review required is read from existing dependency mechanisms, not propagated by graph reachability.
+- SESSION_CONTAINS is organizational; SUPPORTING and CONTRADICTING are distinct recorded reference roles; LINKED_HYPOTHESIS, RELATED_SESSION, ACH_DEPENDS_ON, JUDGMENT_SESSION_BASIS and COLLECTION_FEEDBACK retain their explicit meanings. Judgment session basis is not a direct dependency on every assumption.
+- Review date categories are computed relative to displayed UTC date (past, today, upcoming, unscheduled); canonical review-required values remain separate. Unknown or partially unavailable dependency data is disclosed.
+- Counts reflect active saved assumptions matching selected filters. Matrix highlights critical non-supported cells without numerical risk. Outputs are live previews, not frozen or externally distributable artifacts.

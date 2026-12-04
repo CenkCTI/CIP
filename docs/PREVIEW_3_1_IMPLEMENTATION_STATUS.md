@@ -165,3 +165,39 @@ Authenticated real-browser testing (including React Flow interaction, desktop dr
 
 ### Continuation
 Report and updated architecture/semantics/acceptance documents are committed on the same PR #102. Next is 3.1C Key Assumptions Visual Workbench. Do not start until owner directs continuation.
+
+
+---
+
+## Phase 3.1C — Key Assumptions Visual Workbench
+
+Date: 2026-12-04. Same Draft PR #102. Implemented the method-specific KAC workspace and live outputs; targeted CI passed. Stop before 3.1D.
+
+### Scope and implementation
+- Followed specification sections 21–26. Reuses canonical ASSUMPTION records, existing strict validation, necessity, criticality and assessment enums, pinned hypothesisVersion/sessionRevision, owner-scoped record editor and revision-aware writer. No new schema, migration, RPC or dependency.
+- Criticality × Assessment Matrix: all 16 categorical cells, actual saved counts, cell selection and record navigation. Filters for criticality, necessity, assessment, review-required state, overdue/due/upcoming/unscheduled review date and linked hypothesis; text search and 20-record pagination. Critical non-supported cells highlighted with textual attention indicator. No numerical risk score, supported is an analyst assessment rather than proof.
+- Dependency map: project-scoped explicit links only. KAC session contains assumption; supporting and contradicting material links remain distinct; hypothesis and related-session links use existing stored IDs. Reverse ACH dependency records are read by assumptionId and checked against pinned targetSession and actual ACH parent session. Judgment links are read from the current SESSION basis view; the session remains an explicit intermediate node, not an invented direct assumption dependency. Collection feedback is linked only to the actual originId and current target state. Current judgment review and ACH review states come from existing views. Missing or partial lookup results are disclosed. Judgment linkage is scoped to explicit session basis for this phase, not exhaustive traversal of all judgment basis families; direct hypothesis-basis and broader judgment dependency analysis remain outside this bounded slice. No recursive propagation or automatic invalidation.
+- Impact Inspector: full saved assessment fields, rationale, supporting/contradicting references, invalidating conditions, impact if false, validation plan, pinned revisions, linked records, session-mediated judgment basis and review warnings. Edit uses existing canonical Records form; contextual Collection Feedback link opens the existing creation/linking form with exact assumption origin.
+- Validation Tracker: critical untested, challenged, invalidated, due/overdue/upcoming and recorded review-required assumptions; validation plans and actual linked gaps/requirements. No auto-completion of requirements or assumption support.
+- Four live output previews: matrix, dependency map, critical assumption register, validation and impact summary. Outputs disclose question, scope, limitations, source session revision, date reference and filters. No write controls in outputs; navigation to saved records remains. Export and frozen reconstruction remain 3.1I/J.
+- Performance: 200 active assumptions/600 session entries remain existing limits. Queries are batched (80 identifiers per request, bounded result caps); graph overview shows up to 24 assumptions plus explicit session-basis nodes, focused neighborhood caps rendered nodes/edges at 48/120 with omissions. Accessible relationship lists, keyboard selection, graph lazy load and failure fallback. No per-node network queries or browser storage of analytical content.
+
+### Demo
+The existing preview-only synthetic route now includes a KAC tab at /preview31-demo?method=kac. Seven fictional assumptions, five sample material references, two sample feedback records, sample hypothesis/ACH/session/judgment links, and local history. Local assessment simulator validates an assumption update without API/network/database writes, and the same KAC projection updates matrix counts. Demo dependency warnings are synthetic illustrations, not live canonical verification. Reset discards in-memory edits; no production route. Previous demo JSX apostrophe lint issue corrected in this phase.
+
+### Validation evidence
+- Implementation commits: a755ceb85ff455c1e72a84ba131fa9eca69fd774 (KAC visual implementation), eb937d820f7c7b5be32edfb9e4953eed117958dc (synthetic KAC and dependency reconciliation), c92cd25719e16a5ff13878db49071e8c4b0112d8 (React Compiler memoization fix).
+- [Final dedicated 3.1C validation](https://github.com/CenkCTI/CIP/actions/runs/47331864157) at final implementation SHA: completed success. npm ci, targeted tests across 3.1A/B/C and demos, typecheck, lint, production build passed.
+- 2026-12-04T12:11:21.1519059Z  Test Files  7 passed (7)
+- 2026-12-04T12:11:21.1519835Z       Tests  38 passed (38)
+- 2026-12-04T12:11:58.5439238Z ✖ 45 problems (0 errors, 45 warnings)
+- 2026-12-04T12:12:09.0661536Z ✓ Compiled successfully in 9.8s
+- 2026-12-04T12:12:25.7436155Z   Finished TypeScript in 16.7s ...
+- [PREVIEW-4 compatibility regression](https://github.com/CenkCTI/CIP/actions/runs/47331864139) verify and isolated PostgreSQL fresh/upgrade jobs passed.
+- [Full regression](https://github.com/CenkCTI/CIP/actions/runs/47331864144) at report cutoff: in_progress. Do not claim a full-suite pass before the complete job succeeds.
+- [Legacy Phase 2.1A](https://github.com/CenkCTI/CIP/actions/runs/47331864146) still failed at PostgreSQL 16 installation, before SQL acceptance. This is separate from the successful PREVIEW-4 disposable PostgreSQL tests.
+- Preview deployment for implementation SHA: cip-5z1wxcsqx-cengo1.vercel.app; state at report cutoff READY. Browser acceptance not performed.
+- No new migration required or applied. No live Supabase writes, no production deployment or PR merge, no BAYKUSH Node changes.
+
+### Remaining acceptance and continuation
+Targeted tests exercise categorical aggregation and invalidation on synthetic data, filter semantics, exact roles, session-mediated judgment edges, exclusion of unrelated records, feedback availability, cross-session rejection, partial review state, 200-assumption bounds, matrix/inspector controls, output read-only behavior, and no-network demo invalidation. Authenticated real browser acceptance, two-account authorization checks, real canonical edit/invalidation and reload with affected ACH/judgment review flags, real immutable journal history, and measured near-limit performance remain pending. A real PostgreSQL integration test of the new reverse lookup loader has not been run against authenticated customer data; existing RLS and project predicates are reused. The demo is not a replacement for that acceptance. See PREVIEW_3_1_ACCEPTANCE.md for reproducible manual checks. Phase 3.1D (QIC) not started; wait for owner's explicit continuation.
