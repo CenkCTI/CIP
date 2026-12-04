@@ -8,7 +8,7 @@ export type Review="REQUIRED"|"UNKNOWN"|"NO_CHANGE_RECORDED";
 export type AchMember={id:string;revision:number;hypothesisId:string;version:string;hypothesisRevision:number;title:string;order:number;pinned:HypothesisVersion|null;current:HypothesisVersion|null;review:Review};
 export type AchMaterial={id:string;kind:"MATERIAL"|"FINDING";label:string;revision:number;pinned:Material|null;current:Material|null;missing:boolean;supporting:string[];contradicting:string[]};
 export type AchEvidence={id:string;revision:number;statement:string;rationale:string;diagnosticity:Diagnosticity;diagnosticRationale:string;order:number;material:string[];review:Review;materialToken:string};
-export type AchCell={id:string;revision:number;evidenceId:string;memberId:string;state:Consistency;rationale:string;evidenceRevision:number;hypothesisVersion:string;review:Review};
+export type AchCell={id:string;revision:number;evidenceId:string;memberId:string;state:Consistency;rationale:string;evidenceRevision:number;hypothesisVersion:string;assessmentHypothesis:HypothesisVersion|null;review:Review};
 export type AchAssumption={id:string;assumptionId:string;targetSession:string;revision:number;pinnedRevision:number;title:string;status:string|null;currentRevision:number|null;rationale:string;review:Review};
 export type AchReady={status:"ready";session:AnalysisSession;members:AchMember[];evidence:AchEvidence[];cells:AchCell[];materials:AchMaterial[];assumptions:AchAssumption[];warnings:string[]};
 export type AchData=AchReady|{status:"unavailable";message:string};
@@ -65,7 +65,7 @@ export function projectAch(session:AnalysisSession,entries:readonly AnalysisEntr
   if(d.hypothesisId!==m.hypothesisId)return invalid;
   const key=pairKey(r.id,m.id);if(pairs.has(key))return invalid;pairs.add(key);
   const stale=r.review==="REQUIRED"||m.review==="REQUIRED"||d.evidenceRevision!==r.revision||d.hypothesisVersion!==m.version||d.materialToken!==r.materialToken;
-  cells.push({id:e.id,revision:e.revision,...p.data,evidenceRevision:Number(d.evidenceRevision),hypothesisVersion:String(d.hypothesisVersion),review:stale?"REQUIRED":r.review==="UNKNOWN"||m.review==="UNKNOWN"?"UNKNOWN":"NO_CHANGE_RECORDED"});
+  cells.push({id:e.id,revision:e.revision,...p.data,evidenceRevision:Number(d.evidenceRevision),hypothesisVersion:String(d.hypothesisVersion),assessmentHypothesis:(()=>{const v=vmap.get(String(d.hypothesisVersion))??(m.pinned?.id===d.hypothesisVersion?m.pinned:null);return v?.hypothesis_id===m.hypothesisId?v:null;})(),review:stale?"REQUIRED":r.review==="UNKNOWN"||m.review==="UNKNOWN"?"UNKNOWN":"NO_CHANGE_RECORDED"});
  }
  const materialIds=new Set(materials.map(m=>m.id));
  for(const id of new Set(evidence.flatMap(r=>r.material)))if(!materialIds.has(id))materials.push({id,kind:"MATERIAL",label:"Referenced record unavailable",revision:0,pinned:null,current:null,missing:true,supporting:[],contradicting:[]});

@@ -17,7 +17,7 @@ export function QicPreviewDemo({mode}:{mode:WorkspaceMode}){
  return <section className="mx-auto max-w-[1650px] space-y-4 p-3 sm:p-5">
   <header className="card space-y-3"><p className="citem-label">CİTEM · BAYKUSH · PREVIEW-3.1D · SYNTHETIC DEMO</p><h1 className="text-2xl font-semibold">{f.session.title}</h1>
    <p className="text-sm text-amber-200">Fictional quality and lineage records, not real source reviews. Local drill-down simulates the server response; no live API or database writes. Historical snapshots are read-only.</p>
-   <div className="flex flex-wrap gap-2"><Link className="citem-button-ghost" href="/preview31-demo?generic=1">3.1A Shared Workbench</Link><Link className="citem-button-ghost" href="/preview31-demo">3.1B Brainstorming</Link><Link className="citem-button-ghost" href="/preview31-demo?method=kac">3.1C Key Assumptions</Link>
+   <div className="flex flex-wrap gap-2"><Link className="citem-button-ghost" href="/preview31-demo?generic=1">3.1A Shared Workbench</Link><Link className="citem-button-ghost" href="/preview31-demo">3.1B Brainstorming</Link><Link className="citem-button-ghost" href="/preview31-demo?method=kac">3.1C Key Assumptions</Link><Link className="citem-button-ghost" href="/preview31-demo?method=ach">3.1E Competing Hypotheses</Link>
     <button className="citem-button-ghost" type="button" onClick={()=>{setNarrow(v=>!v);setSelection(old=>({...old,token:null,scopeRevision:undefined,page:1}));}}>{narrow?"Restore Investigation scope":"Simulate changed evaluation scope"}</button></div>
   </header>
   <VisualWorkspace projection={projection} mode={mode} modeLinks={modeLinks} recordLinks={recordLinks} qic={data} qicBase={base} qicDemoNavigate={setSelection}

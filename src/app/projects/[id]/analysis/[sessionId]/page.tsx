@@ -144,7 +144,7 @@ export default async function SessionPage({ params, searchParams }: {
   const qicSelection=qualitySelection(filters.qicFamily,filters.qicGrade,filters.qicPage,filters.qicView,filters.qicToken,filters.qicScopeRevision);
   const qicData=session.method==="QIC"?projectQic(session,entries,projection,qic.error?null:qic.data,new Date().toISOString(),qicSelection,
     workspace==="visual"||workspace==="output"?await loadQicDrilldown(context,session,qicScope,qic.error?null:qic.data,qicSelection):null):undefined;
-  const achVersionIds=entries.filter(e=>e.kind==="ACH_HYPOTHESIS").map(e=>String(e.data.hypothesisVersion)).filter(id=>z.uuid().safeParse(id).success);
+  const achVersionIds=[...new Set(entries.filter(e=>e.kind==="ACH_HYPOTHESIS"||e.kind==="ACH_CELL").map(e=>String(e.data.hypothesisVersion)))].filter(id=>z.uuid().safeParse(id).success);
   const achAssumptionIds=entries.filter(e=>e.kind==="ACH_ASSUMPTION").map(e=>String(e.data.assumptionId)).filter(id=>z.uuid().safeParse(id).success);
   const [achVersions,achLinkedAssumptions]=session.method==="ACH"?await Promise.all([
     achVersionIds.length?supabase.from("analytic_hypothesis_versions").select("*").eq("project_id",projectId).in("id",achVersionIds):{data:[],error:null},

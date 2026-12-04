@@ -1,4 +1,5 @@
 import {notFound} from "next/navigation";
+import {AchPreviewDemo} from "@/components/analysis/structured/visual/ach-preview-demo";
 import {QicPreviewDemo} from "@/components/analysis/structured/visual/qic-preview-demo";
 import {KacPreviewDemo} from "@/components/analysis/structured/visual/kac-preview-demo";
 import {PreviewDemo} from "@/components/analysis/structured/visual/preview-demo";
@@ -10,6 +11,7 @@ export default async function DemoPage({searchParams}:{searchParams:Promise<{wor
  if(process.env.VERCEL_ENV!=="preview"&&process.env.NODE_ENV!=="development")notFound();
  const q=await searchParams;
  const mode:WorkspaceMode=q.workspace==="records"||q.workspace==="history"||q.workspace==="output"?q.workspace:"visual";
+ if(q.method==="ach")return <AchPreviewDemo mode={mode}/>;
  if(q.method==="qic")return <QicPreviewDemo mode={mode}/>;
  if(q.method==="kac")return <KacPreviewDemo mode={mode}/>;
  return <PreviewDemo mode={mode} generic={q.generic==="1"}/>;
