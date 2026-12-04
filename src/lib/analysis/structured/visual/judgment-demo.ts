@@ -27,7 +27,7 @@ const all:Binding[]=Object.values(bindings);
 const roleFields=[["SESSION","sessions"],["HYPOTHESIS","hypotheses"],["GAP","gaps"],["SUPPORTING","supporting"],["CONTRADICTING","contradicting"],["LIMITATION","limiting"]] as const;
 const pairs=(v:Judgment)=>roleFields.flatMap(([role,field])=>v.data[field].map((id,i)=>({id:demoId(6000+v.revision*200+roleFields.findIndex(x=>x[0]===role)*30+i),role,record_id:id,binding:all.find(b=>b.id===id)!})));
 const contexts:SessionContext[]=[
- {session:{...demoSession},entries:demoEntries.filter(e=>e.kind==="IDEA"||e.kind==="MATERIAL"),total:demoEntries.filter(e=>e.kind==="IDEA"||e.kind==="MATERIAL").length,unavailable:false},
+ {session:{...demoSession,title:bindings.sb.label},entries:demoEntries.filter(e=>e.kind==="IDEA"||e.kind==="MATERIAL"),total:demoEntries.filter(e=>e.kind==="IDEA"||e.kind==="MATERIAL").length,unavailable:false},
  ...([{sessionId:kac,method:"KAC",title:bindings.kac.label,rev:12,kind:"ASSUMPTION",target:bindings.assumption},{sessionId:ach,method:"ACH",title:bindings.ach.label,rev:20,kind:"FINDING",target:bindings.finding}] as const).map(x=>{
   const session:AnalysisSession={...demoSession,id:x.sessionId,method:x.method,title:x.title,revision:x.rev};
   const entries:AnalysisEntry[]=[{id:x.target.id,session_id:x.sessionId,kind:x.kind,archived:false,revision:x.target.revision??1,updated_at:stamp(2),data:{title:x.target.label,statement:x.target.label,rationale:"Synthetic analyst note.",supporting:[demoId(5400)],contradicting:[],objects:[]}},{id:demoId(5400),session_id:x.sessionId,kind:"MATERIAL",archived:false,revision:3,updated_at:stamp(2),data:{basis:m,type:"SOURCE",recordId:m.id,role:"CONTEXT",reason:"Synthetic linked material"}}];
