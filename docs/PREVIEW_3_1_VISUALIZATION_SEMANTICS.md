@@ -26,3 +26,10 @@ Method-specific semantics and export/frozen output contracts will be expanded in
 - SESSION_CONTAINS is organizational; SUPPORTING and CONTRADICTING are distinct recorded reference roles; LINKED_HYPOTHESIS, RELATED_SESSION, ACH_DEPENDS_ON, JUDGMENT_SESSION_BASIS and COLLECTION_FEEDBACK retain their explicit meanings. Judgment session basis is not a direct dependency on every assumption.
 - Review date categories are computed relative to displayed UTC date (past, today, upcoming, unscheduled); canonical review-required values remain separate. Unknown or partially unavailable dependency data is disclosed.
 - Counts reflect active saved assumptions matching selected filters. Matrix highlights critical non-supported cells without numerical risk. Outputs are live previews, not frozen or externally distributable artifacts.
+
+
+## Quality of Information Check (3.1D)
+- Source, annotation, assertion and lineage populations are independent; grade F or 6 is an assessment, not an absence of assessment. Stale is an overlapping flag, never an additional grade. Archived sources are the canonical source Unavailable category.
+- Counts and drill-down use identical canonical scope/identity rules. Selected-material scope uses the existing saved material-entry references. Server token and scope revision guard comparisons and pagination. If snapshot or drill-down is unavailable, show unknown/unavailable, not an invented zero.
+- Lineage edges show documented directional relations only. Context changed is a warning based on recorded provenance/timestamps; eligible independent-observation relationship count uses the original canonical predicate. Missing edges, source count and publication count are not independent corroboration. Do not infer independence transitively.
+- Historical comparison uses immutable saved dimension snapshot and assessment-time scope metadata. Matching scope definition/revision does not guarantee unchanged population. Scope changes suppress direct comparable-change interpretation. Outputs are live previews, not confidence scores or frozen artifacts.
