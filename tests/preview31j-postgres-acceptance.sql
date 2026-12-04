@@ -23,7 +23,7 @@ begin
  b:=public.structured_history_read_v1(p,'JUDGMENT',j,3);
  assert b->'judgment'->>'confidence'='LOW' and jsonb_array_length(b->'basis')=6;
  d:=jsonb_build_object('contract','citem.analytical-output.v1','captureMode','FROZEN','schemaVersion',1,'population',1,'outputId',gen_random_uuid(),'createdAt',clock_timestamp(),'type','Historical Key Judgment Summary','source',jsonb_build_object('method','JUDGMENT','revision',3),'rows',jsonb_build_array(jsonb_build_object('title','Original judgment')));
- insert into preview31j_fixture values('JUDGMENT',j,3,b->>'token',d,b);
+ insert into preview31j_fixture values('JUDGMENT',j,3,b->>'token',d,b,jsonb_build_object('included',jsonb_build_array(jsonb_build_object('ref','R0001','key','judgment')),'excluded','[]'::jsonb));
 end $test$;
 reset role;
 set role service_role;
