@@ -21,15 +21,15 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
   const incoming=z.uuid().safeParse(filters.attach);
   const root=`/projects/${projectId}/judgments/${judgmentId}`;
   const [latest,history,choices]=await Promise.all([
-    supabase.from("structured_judgment_current_v1").select("*").eq("project_id",projectId).eq("judgment_id",judgmentId).maybeSingle(),
-    supabase.from("structured_judgment_revisions").select("*",{count:"exact"})
+    supabase.from("structured_judgment_current_v1").select("id,project_id,judgment_id,revision,title,confidence,status,question_id,data,saved_at,saved_by,reviewed_at,review_required").eq("project_id",projectId).eq("judgment_id",judgmentId).maybeSingle(),
+    supabase.from("structured_judgment_revisions").select("id,project_id,judgment_id,revision,title,confidence,status,question_id,data,saved_at,saved_by,reviewed_at",{count:"exact"})
       .eq("project_id",projectId).eq("judgment_id",judgmentId).order("revision",{ascending:false}).range((page-1)*15,page*15-1),
     judgmentChoices(context).catch(()=>null),
   ]);
   if(latest.error||history.error)return <p className="card text-amber-200" role="alert">Judgment history unavailable.</p>;
   if(!latest.data)notFound();
   const saved=latest.data as Judgment;
-  const old=requested.success&&requested.data!==saved.id?await supabase.from("structured_judgment_revisions").select("*")
+  const old=requested.success&&requested.data!==saved.id?await supabase.from("structured_judgment_revisions").select("id,project_id,judgment_id,revision,title,confidence,status,question_id,data,saved_at,saved_by,reviewed_at")
     .eq("project_id",projectId).eq("judgment_id",judgmentId).eq("id",requested.data).maybeSingle():{data:null,error:null};
   const shown=(old.data??saved) as Judgment;
   const historic=shown.id!==saved.id;

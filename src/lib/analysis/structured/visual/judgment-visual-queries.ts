@@ -11,7 +11,7 @@ export async function loadJudgmentVisual(context:Context,shown:Judgment,latest:J
  const compare=requested.success?requested.data:timeline.filter(j=>j.revision<shown.revision).sort((a,b)=>b.revision-a.revision)[0]?.id;
  const sessions=[...new Set((rows??[]).map(r=>r.binding.sessionId).filter((s):s is string=>typeof s==="string"&&z.uuid().safeParse(s).success))];
  const [other,otherBasis,methodRows]=await Promise.all([
-  compare?supabase.from("structured_judgment_revisions").select("*").eq("project_id",projectId).eq("judgment_id",judgmentId).eq("id",compare).maybeSingle():{data:null,error:null},
+  compare?supabase.from("structured_judgment_revisions").select("id,project_id,judgment_id,revision,title,confidence,status,question_id,data,saved_at,saved_by,reviewed_at").eq("project_id",projectId).eq("judgment_id",judgmentId).eq("id",compare).maybeSingle():{data:null,error:null},
   compare?supabase.from("structured_judgment_basis").select("*").eq("project_id",projectId).eq("judgment_id",judgmentId).eq("version_id",compare).limit(180):{data:[],error:null},
   Promise.all(Array.from({length:Math.ceil(sessions.length/80)},(_,i)=>supabase.from("structured_analysis_sessions").select("id,method").eq("project_id",projectId).in("id",sessions.slice(i*80,i*80+80)))),
  ]);
@@ -28,6 +28,7 @@ export async function loadJudgmentVisual(context:Context,shown:Judgment,latest:J
  if(result.status==="ready"){
   if(compare&&(!other.data||other.error||otherBasis.error))result.warnings.push("Requested comparison revision unavailable.");
   if(focus.success&&!ctx)result.warnings.push("Requested linked session context unavailable.");
+  if(methodRows.some(r=>r.error))result.warnings.push("Some containing-session method labels could not be retrieved.");
  }
  return result;
 }
