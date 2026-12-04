@@ -46,3 +46,9 @@ Method-specific semantics and export/frozen output contracts will be expanded in
 - Timeline distinguishes event date, documented window, recording timestamp and definition revision. Separate overlapping records remain visible; no interpolation/continuity or inferred negative. Event-only marker has no coverage interval. Coverage is signpost-level and source-specific coverage is unknown.
 - Observation, trigger and coverage are distinct analyst-recorded states. Active signpost counts use last recorded revision, not latest event date; absent records are separate from UNKNOWN and NOT_OBSERVED. Archived signposts retain history but do not enter active queue.
 - Historical definition is exact revision, current monitoring availability is not a historical snapshot. Missing definition is disclosed. Review flags do not rewrite observations. Collection feedback remains explicit; no automatic threat finding.
+
+
+## Analytical Judgment (3.1G)
+- Direct edges correspond one-to-one with stored role + record identity; multiple roles remain separate. SESSION membership is contextual, not a direct supporting claim. Secondary dependencies are explicit canonical references within the selected current session, not historical reconstruction or inferred evidence.
+- Pinned basis is the assessment-time binding; current is a distinct live binding. Unknown reads and unavailable dependencies differ. Compare JSON structurally, preserve arrays. Changes flag review only, no automatic judgment/confidence changes. Session signatures signal changed inputs without identifying historical underlying changes.
+- Confidence is analyst-authored LOW/MODERATE/HIGH or unassigned. Revision order and role counts are descriptive; no numeric confidence trend, score or weighting. Revision comparisons compare saved statements and saved bindings. Actual frozen exports deferred.

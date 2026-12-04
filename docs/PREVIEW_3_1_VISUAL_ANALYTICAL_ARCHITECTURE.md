@@ -37,3 +37,7 @@ The shared workspace renders the ACH projection of canonical active membership/e
 
 ## Phase 3.1F — ISC
 Shared VisualWorkspace renders projectIsc projection, exact signpost definition revisions from scoped journal reads and active immutable observations, including archived parent definitions for history. Chronological event-window lanes retain each record independently; latest recorded dashboard uses revision ordering. Existing MutationForm appends observations, Records preserves canonical definition edits, Collection Feedback uses existing form with origin ID. No new API, migration or collectors.
+
+
+## Phase 3.1G — Analytical Judgments
+The dedicated judgment detail workbench uses exact version-specific basis projection and canonical current dependency view; historical saved basis is fetched separately from live bindings. Graph uses direct role+record identities and distinct current session-membership/secondary edges. A maximum of 24 direct and 20 context nodes plus central judgment is rendered; paginated role list retains access to all direct records. Current context is limited to one explicitly linked SESSION and scoped project queries. Existing writer remains unchanged. Comparison fetches two immutable basis sets and paginated saved judgment revisions. Preview is a read-only synthetic simulator.

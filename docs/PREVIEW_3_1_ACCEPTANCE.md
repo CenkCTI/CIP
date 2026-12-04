@@ -81,3 +81,16 @@ Canonical fixture exercises all four cell states, invalid rationale, saved cell 
     bash scripts/test-preview4b-postgres.sh upgrade
 
 Verified fixture semantics: chronological event/record ordering, overlapping windows, no-record vs UNKNOWN vs negative, exact old definition, absent history, invalid negatives including missing monitoring source, append-only observation, collection feedback origin, revision preservation and owner isolation. Real authenticated browser acceptance pending: create signposts and monitoring refs, add observations with overlapping windows and independent states, revise definition, select history and verify original observation revision, append valid negative with coverage and reject invalid negative, navigate feedback and create requirement with correct origin, test second account and narrow viewport. No production writes.
+
+
+## Phase 3.1G acceptance
+    npm test -- tests/preview31g-projection.test.ts tests/preview31g-ui.test.tsx
+    npm run typecheck
+    npm run lint
+    npm run build
+    bash scripts/test-preview4b-postgres.sh fresh
+    bash scripts/test-preview4b-postgres.sh upgrade
+    npx playwright install --with-deps chromium
+    npx playwright test --config=playwright.preview31g.config.ts
+
+Fixture verifies saved role population and separation of direct/context/secondary edges, exact historical basis, canonical review and dependency mutation, immutable confidence/statement, unknown comparison and cross-owner rejection. Synthetic Chromium final run status at cutoff: success. Authenticated acceptance pending: create multiple SAT sessions and material/finding/hypothesis/gap basis, save DRAFT then IN_REVIEW and REVIEWED using existing editor; inspect role graph and context, change relevant dependency, verify Review Required and unchanged historical statement/confidence, compare two saved revisions and navigate original records, second-account rejection, narrow viewport and near-limit graph. No production writes or migration needed for G.

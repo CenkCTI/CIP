@@ -17,3 +17,7 @@ Open /preview31-demo?method=ach. Compare Credential guessing, Misconfigured back
 
 ## Phase 3.1F
 Open /preview31-demo?method=isc. Four fictional signposts, six observations, overlapping windows, late-entered earlier report, separate trigger/coverage states, missing observation, a prior signpost definition and sample linked collection requirement. Inspect timeline record and definition revision, filter state, open coverage timeline and review queue, record local observation (unsupported negatives rejected), reset. Local only; real Collection Feedback creation disabled.
+
+
+## Phase 3.1G
+Open /preview31-demo?method=judgment using the shared A–G demo index. Three fictional immutable judgment revisions and nine latest basis relationships. Expand a linked SAT session, filter role or method, select basis node and inspect pinned/current versions, click Simulate dependency changes, open Change Impact Summary and compare revision 1 with 3. Reset restores fixture state. No API/database writes, real editor or autonomous confidence changes.
