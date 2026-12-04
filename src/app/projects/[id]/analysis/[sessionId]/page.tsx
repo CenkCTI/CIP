@@ -2,6 +2,8 @@ import Link from "next/link";
 import { VisualWorkspace, type WorkspaceMode } from "@/components/analysis/structured/visual/visual-workspace";
 import { projectBrainstorm, compareIdeaText } from "@/lib/analysis/structured/visual/brainstorm-projection";
 import { brainstormTargets, brainstormOrigins } from "@/lib/analysis/structured/visual/brainstorm-targets";
+import { projectKac } from "@/lib/analysis/structured/visual/kac-projection";
+import { loadKacDependencies } from "@/lib/analysis/structured/visual/kac-dependencies";
 import { projectSession } from "@/lib/analysis/structured/visual/projection";
 import { SignpostsWorkspace } from "@/components/analysis/structured/signposts-workspace";
 
@@ -132,6 +134,8 @@ export default async function SessionPage({ params, searchParams }: {
     Boolean(achWarnings.error||signpostWarnings.error||qic.error||(qicScope&&!qic.data)||("error" in assumptionResult&&assumptionResult.error)));
   const [sbTargets,sbOrigins]=session.method==="SB"?await Promise.all([brainstormTargets(context,entries),brainstormOrigins(context,session.id,entries)]):[new Map(),new Map()];
   const sbData=session.method==="SB"?projectBrainstorm(session,entries,sbTargets,projection.status==="unavailable"?[]:projection.groups.data.records.filter(r=>r.kind==="MATERIAL").map(r=>({id:r.id,label:r.title,review:r.review})),sbOrigins):undefined;
+  const kacData=session.method==="KAC"?projectKac(session,entries,projection,await loadKacDependencies(context,session,entries),dependencies.error?null:current,new Date().toISOString().slice(0,10),assumptionWarnings,Boolean("error" in assumptionResult&&assumptionResult.error)):undefined;
+  const kacFeedbackLinks=Object.fromEntries(entries.filter(e=>e.kind==="ASSUMPTION").map(e=>[e.id,root+"?workspace=records&record="+e.id+"&feedback="+e.id+"#collection-feedback"]));
   const sortedIdeas=entries.filter(e=>e.kind==="IDEA").sort((a,b)=>compareIdeaText(String(a.data.group),String(b.data.group))||Number(a.data.order)-Number(b.data.order)||compareIdeaText(a.id,b.id));
   const focused=entries.find(e=>e.id===value(filters.record));
   const originIdea=focused?.kind==="CONVERSION"?sortedIdeas.find(i=>i.id===focused.data.originId):undefined;
@@ -168,7 +172,7 @@ export default async function SessionPage({ params, searchParams }: {
           envelope={envelope(session)} fixed={{op:"METADATA"}} />
       </details>
     </header>
-    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} brainstorm={sbData}
+    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} brainstorm={sbData} kac={kacData} kacFeedbackLinks={kacFeedbackLinks}
       materialPanel={<div className="min-w-0 space-y-3">
         <section className="card">
           <h2 className="font-semibold">Session material</h2>
