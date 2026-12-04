@@ -1,0 +1,212 @@
+import { z } from "zod";
+import { materialTypes, methodCodes, type AnalysisEntry, type AnalysisSession, type Material } from "../schema";
+
+const kinds = ["MATERIAL","IDEA","CONVERSION","ASSUMPTION","QIC_SCOPE","QIC_DIMENSION","ACH_HYPOTHESIS","ACH_EVIDENCE","ACH_CELL","ACH_ASSUMPTION","SIGNPOST","OBSERVATION","FINDING","FEEDBACK","RELATION"] as const;
+const recordKind = z.enum(kinds);
+const detail = z.strictObject({ label:z.string().min(1).max(80), value:z.string().max(4000) });
+const record = z.strictObject({
+  id:z.uuid(), kind:recordKind, title:z.string().min(1).max(3000), revision:z.number().int().positive(),
+  state:z.string().max(120).nullable(), details:z.array(detail).max(40),
+  review:z.enum(["REQUIRED","NO_CHANGE_RECORDED","UNKNOWN","NOT_APPLICABLE"]),
+});
+const group = z.strictObject({ kind:recordKind, recordIds:z.array(z.uuid()).max(600) });
+const edge = z.strictObject({
+  from:z.uuid(), to:z.uuid(), role:z.enum(["LINKED_MATERIAL","RELATED_IDEA","SUPPORTING","CONTRADICTING","RELATED_OBJECT","CONVERTED_FROM","ACH_EVIDENCE","ACH_MEMBERSHIP","OBSERVES_SIGNPOST","MONITORING_MATERIAL","FEEDBACK_ORIGIN","SCOPE_MATERIAL"]),
+});
+const common = {
+  schemaVersion:z.literal(1), method:z.enum(methodCodes), projectId:z.uuid(), sessionId:z.uuid(),
+  sourceRevision:z.number().int().positive(), sourceUpdatedAt:z.string().min(1).max(100),
+  title:z.string().min(1).max(160), question:z.string().max(2000), scope:z.string().max(3000),
+  limitations:z.array(z.string().max(3000)).max(12),
+};
+export const visualProjectionSchema = z.discriminatedUnion("visualizationType",[
+  z.strictObject({...common,visualizationType:z.literal("RECORD_GROUPS"),data:z.strictObject({records:z.array(record).max(600),groups:z.array(group).max(kinds.length)})}),
+  z.strictObject({...common,visualizationType:z.literal("EXPLICIT_RELATIONSHIPS"),data:z.strictObject({nodes:z.array(record).max(600),edges:z.array(edge).max(24000),unresolvedLinks:z.number().int().nonnegative()})}),
+]);
+export type VisualProjection = z.infer<typeof visualProjectionSchema>;
+export type RecordGroups = Extract<VisualProjection,{visualizationType:"RECORD_GROUPS"}>;
+export type RelationshipProjection = Extract<VisualProjection,{visualizationType:"EXPLICIT_RELATIONSHIPS"}>;
+export type VisualRecord = z.infer<typeof record>;
+export type VisualEdge = z.infer<typeof edge>;
+export type VisualKind = z.infer<typeof recordKind>;
+export type VisualState =
+  | {status:"unavailable"; message:string}
+  | {status:"ready"|"empty"; groups:RecordGroups; relationships:RelationshipProjection};
+
+const cmp = (a:string,b:string) => a<b?-1:a>b?1:0;
+const str = (v:unknown,limit=4000) => typeof v==="string"?v.slice(0,limit):"";
+const stringOrNull = (v:unknown) => typeof v==="string"&&v.length?v.slice(0,120):null;
+const ids = (v:unknown) => Array.isArray(v)?v.filter((x):x is string=>typeof x==="string"):[];
+
+// Only selected analyst-facing fields are projected. Do not copy arbitrary entry JSON,
+// credentials, URLs, source payloads or internal actor identifiers to the visual contract.
+const fields:Partial<Record<VisualKind,readonly string[]>> = {
+  IDEA:["statement","category","group","rationale","evaluation"],
+  CONVERSION:["statement","targetType","rationale"],
+  ASSUMPTION:["statement","rationale","necessity","criticality","invalidating","impact","plan","reviewOn"],
+  QIC_SCOPE:["scope","definition"],
+  QIC_DIMENSION:["dimension","rationale","limitations","reviewOn","scopeRevision"],
+  ACH_HYPOTHESIS:["title","hypothesisVersion","order"],
+  ACH_EVIDENCE:["statement","rationale","diagnosticity","diagnosticRationale"],
+  ACH_CELL:["rationale","evidenceRevision","hypothesisVersion"],
+  ACH_ASSUMPTION:["rationale"],
+  SIGNPOST:["description","baseline","expected","trigger","window","implications","alternatives","reviewOn"],
+  OBSERVATION:["observed","observedOn","from","through","coverage","coverageNotes","triggerState","rationale","implications","signpostRevision"],
+  FINDING:["statement","type","rationale","limitations"],
+  FEEDBACK:["type","description","reason"],
+  RELATION:["type","reason"],
+  MATERIAL:["role","reason"],
+};
+const stateKey:Partial<Record<VisualKind,string>> = {
+  IDEA:"status",ASSUMPTION:"status",QIC_DIMENSION:"state",ACH_EVIDENCE:"diagnosticity",ACH_CELL:"state",OBSERVATION:"state",
+  MATERIAL:"role",RELATION:"type",CONVERSION:"targetType",FEEDBACK:"type",QIC_SCOPE:"scope",
+};
+const materialBasis = (value:unknown):Material|null => {
+  if (!value||typeof value!=="object") return null;
+  const m=value as Material;
+  return materialTypes.includes(m.type)&&z.uuid().safeParse(m.id).success&&typeof m.label==="string"&&typeof m.availability==="string"?m:null;
+};
+const canonicalJson = (value:unknown):string => {
+  if(Array.isArray(value)) return "["+value.map(canonicalJson).join(",")+"]";
+  if(value!==null&&typeof value==="object") return "{"+Object.entries(value).sort(([a],[b])=>cmp(a,b)).map(([k,v])=>JSON.stringify(k)+":"+canonicalJson(v)).join(",")+"}";
+  return JSON.stringify(value)??"null";
+};
+const getTitle = (e:AnalysisEntry,kind:VisualKind,basis:Material|null) => {
+  if(basis) return str(basis.label,3000)||"Material";
+  if(kind==="ACH_CELL") return "Consistency assessment";
+  if(kind==="QIC_DIMENSION") return str(e.data.dimension,3000)||"Quality dimension";
+  return str(e.data.title,3000)||str(e.data.statement,3000)||str(e.data.observed,3000)||str(e.data.description,3000)||kind.replaceAll("_"," ");
+};
+
+function projectRecord(e:AnalysisEntry,kind:VisualKind,current:ReadonlyMap<string,Material|null>|null,warnings:ReadonlySet<string>,methodWarningsUnavailable:boolean):VisualRecord {
+  const basis=materialBasis(e.data.basis);
+  const details:{label:string;value:string}[]=[];
+  const add=(label:string,value:unknown)=>{
+    if(typeof value==="string"&&value.length) details.push({label,value:value.slice(0,4000)});
+    else if(typeof value==="number"&&Number.isFinite(value)) details.push({label,value:String(value)});
+  };
+  for(const field of fields[kind]??[]) add(field,e.data[field]);
+  let review:VisualRecord["review"]=warnings.has(e.id)?"REQUIRED":methodWarningsUnavailable?"UNKNOWN":"NOT_APPLICABLE";
+  if(kind==="MATERIAL"||kind==="FEEDBACK") {
+    if(basis) {
+      add("Material type",basis.type);
+      add("Pinned availability",basis.availability);
+      add("Pinned version",basis.version??"Not captured");
+      for(const [label,quality] of [["Source reliability",basis.source],["Annotation credibility",basis.annotation],["Assertion credibility",basis.assertion]] as const) {
+        if(quality) add(label,(quality.status&&quality.status!=="ACTIVE"?"Unavailable":String(quality.grade??"Not evaluated"))+(quality.stale?" · Stale":""));
+      }
+      if(basis.type==="BEHAVIOR_ASSESSMENT") {
+        add("Pinned assessment revision",basis.attack?.assessmentRevision);
+        add("Assessment context",basis.attack?.context);
+        add("Semantic limitation","Analyst assessment, not confirmed attribution or source quality.");
+      }
+    }
+    const live=current?.get(e.id);
+    add("Current availability",live?.availability??"Unavailable");
+    add("Current version",live?.version??"Not available");
+    if(basis?.attack?.reviewRequired||live?.attack?.reviewRequired||warnings.has(e.id)) review="REQUIRED";
+    else if(!basis||!live||live.availability!=="AVAILABLE") review="UNKNOWN";
+    else review=canonicalJson(basis)!==canonicalJson(live)?"REQUIRED":"NO_CHANGE_RECORDED";
+  }
+  return {id:e.id,kind,title:getTitle(e,kind,basis),revision:e.revision,state:stringOrNull(e.data[stateKey[kind]??""]),details,review};
+}
+
+type EdgeSpec = [VisualEdge["role"],unknown];
+function storedLinks(e:AnalysisEntry):EdgeSpec[] {
+  const d=e.data;
+  switch(e.kind) {
+    case "IDEA": return [["LINKED_MATERIAL",d.material],["RELATED_IDEA",d.related]];
+    case "ASSUMPTION": return [["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting]];
+    case "CONVERSION": return [["CONVERTED_FROM",[d.originId]]];
+    case "FINDING": return [["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting],["RELATED_OBJECT",d.objects]];
+    case "QIC_SCOPE": return [["SCOPE_MATERIAL",d.material]];
+    case "QIC_DIMENSION": case "ACH_EVIDENCE": return [["LINKED_MATERIAL",d.material]];
+    case "ACH_CELL": return [["ACH_EVIDENCE",[d.evidenceId]],["ACH_MEMBERSHIP",[d.memberId]]];
+    case "SIGNPOST": return [["MONITORING_MATERIAL",d.monitoring]];
+    case "OBSERVATION": return [["OBSERVES_SIGNPOST",[d.signpostId]],["LINKED_MATERIAL",d.material]];
+    case "FEEDBACK": return [["FEEDBACK_ORIGIN",[d.originId]]];
+    default:return [];
+  }
+}
+function allowedTarget(role:VisualEdge["role"],target:VisualKind) {
+  switch(role) {
+    case "LINKED_MATERIAL":case "SCOPE_MATERIAL":case "MONITORING_MATERIAL":case "SUPPORTING":case "CONTRADICTING":return target==="MATERIAL";
+    case "RELATED_IDEA":case "CONVERTED_FROM":return target==="IDEA";
+    case "ACH_EVIDENCE":return target==="ACH_EVIDENCE";
+    case "ACH_MEMBERSHIP":return target==="ACH_HYPOTHESIS";
+    case "OBSERVES_SIGNPOST":return target==="SIGNPOST";
+    case "RELATED_OBJECT":return ["IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION"].includes(target);
+    case "FEEDBACK_ORIGIN":return ["FINDING","IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION"].includes(target);
+  }
+}
+
+// Input is the already-authorized session read, never a client-provided snapshot.
+// The output is deterministic for the same records, dependencies and revision.
+export function projectSession(session:AnalysisSession,entries:readonly AnalysisEntry[],current:ReadonlyMap<string,Material|null>|null,warnings:ReadonlySet<string>=new Set(),methodWarningsUnavailable=false):VisualState {
+  const unavailable:VisualState={status:"unavailable",message:"Visual projection unavailable. Existing records remain accessible."};
+  if(entries.length>600) return unavailable;
+  const unique=new Map<string,AnalysisEntry>();
+  for(const entry of entries) {
+    if(entry.session_id!==session.id) return unavailable;
+    if(entry.archived) continue;
+    const duplicate=unique.get(entry.id);
+    if(duplicate&&canonicalJson(duplicate)!==canonicalJson(entry)) return unavailable;
+    unique.set(entry.id,entry);
+  }
+  const active=[...unique.values()].sort((a,b)=>cmp(a.kind,b.kind)||cmp(a.id,b.id));
+  const records:VisualRecord[]=[];
+  for(const e of active) {
+    const kind=recordKind.safeParse(e.kind);
+    if(!kind.success) return unavailable;
+    records.push(projectRecord(e,kind.data,current,warnings,methodWarningsUnavailable));
+  }
+  const byId=new Map(records.map(r=>[r.id,r]));
+  const edges=new Map<string,VisualEdge>();
+  const unresolved=new Set<string>();
+  for(const e of active) for(const [role,targets] of storedLinks(e)) for(const to of ids(targets)) {
+    const key=e.id+"|"+role+"|"+to;
+    const target=byId.get(to);
+    if(!target||!allowedTarget(role,target.kind)||to===e.id) {unresolved.add(key);continue;}
+    edges.set(key,{from:e.id,to,role});
+  }
+  const groups=kinds.flatMap(kind=>{
+    const recordIds=records.filter(r=>r.kind===kind).map(r=>r.id);
+    return recordIds.length?[{kind,recordIds}]:[];
+  });
+  const meta={
+    schemaVersion:1 as const,method:session.method,projectId:session.project_id,sessionId:session.id,sourceRevision:session.revision,
+    sourceUpdatedAt:session.updated_at,title:session.title,question:session.question,scope:session.scope,
+    limitations:[...(session.limitations?[session.limitations]:[]),
+      "Counts describe active session records, not independent evidence, truth or analytical confidence.",
+      "Only explicit within-session references are edges; external dependencies are inspected through existing records.",
+      ...(current===null?["Current material provenance unavailable."]:[]),
+      ...(methodWarningsUnavailable?["Some method dependency checks are unavailable."]:[]),
+      ...(unresolved.size?["Some stored references do not resolve to an active record in this projection."]:[])],
+  };
+  const board=visualProjectionSchema.safeParse({...meta,visualizationType:"RECORD_GROUPS",data:{records,groups}});
+  const graph=visualProjectionSchema.safeParse({...meta,visualizationType:"EXPLICIT_RELATIONSHIPS",data:{nodes:records,edges:[...edges.entries()].sort(([a],[b])=>cmp(a,b)).map(([,e])=>e),unresolvedLinks:unresolved.size}});
+  if(!board.success||!graph.success||board.data.visualizationType!=="RECORD_GROUPS"||graph.data.visualizationType!=="EXPLICIT_RELATIONSHIPS") return unavailable;
+  return {status:records.length?"ready":"empty",groups:board.data,relationships:graph.data};
+}
+
+export function filterRecords(records:readonly VisualRecord[],query:string,kind:string) {
+  const term=query.trim().toLowerCase();
+  return records.filter(r=>(!kind||r.kind===kind)&&(!term||[r.title,r.kind,r.state??"",...r.details.map(d=>d.value)].some(v=>v.toLowerCase().includes(term))));
+}
+
+// Bounded, deterministic neighborhood. Never create an edge to a hidden node.
+export function graphNeighborhood(graph:RelationshipProjection,visibleIds:ReadonlySet<string>,selected:string|null,limit=48) {
+  const bound=Math.max(1,Math.min(60,Math.floor(limit)));
+  const visible=graph.data.nodes.filter(n=>visibleIds.has(n.id));
+  const edges=graph.data.edges.filter(e=>visibleIds.has(e.from)&&visibleIds.has(e.to));
+  const focus=selected&&visibleIds.has(selected)?selected:null;
+  const neighbors=new Set<string>();
+  if(focus) for(const e of edges) {
+    if(e.from===focus) neighbors.add(e.to);
+    if(e.to===focus) neighbors.add(e.from);
+  }
+  const ordered=focus?[...visible.filter(n=>n.id===focus),...visible.filter(n=>neighbors.has(n.id)&&n.id!==focus)]:visible;
+  const nodes=ordered.slice(0,bound);
+  const shown=new Set(nodes.map(n=>n.id));
+  return {nodes,edges:edges.filter(e=>shown.has(e.from)&&shown.has(e.to)),visibleCount:visible.length,omitted:visible.length-nodes.length,focused:Boolean(focus)};
+}

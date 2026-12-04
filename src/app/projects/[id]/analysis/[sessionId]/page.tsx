@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { VisualWorkspace, type WorkspaceMode } from "@/components/analysis/structured/visual/visual-workspace";
+import { projectSession } from "@/lib/analysis/structured/visual/projection";
 import { SignpostsWorkspace } from "@/components/analysis/structured/signposts-workspace";
 
 import { AchWorkspace, type AchRole } from "@/components/analysis/structured/ach-workspace";
@@ -98,6 +100,36 @@ export default async function SessionPage({ params, searchParams }: {
     ...(gapResult.data??[]).map(g=>({value:g.id,label:`INFORMATION_GAP · ${g.description}`})),
     ...(requirementResult.data??[]).map(r=>({value:r.id,label:`COLLECTION_REQUIREMENT · ${r.requirement}`})),
   ];
+  // Legacy form links use their existing query keys and remain in Records mode.
+  // Use a separate "workspace" parameter so SB's Generation/Organization/Evaluation mode is unchanged.
+  const requestedMode=value(filters.workspace);
+  const workspace:WorkspaceMode=requestedMode==="visual"||requestedMode==="records"||requestedMode==="output"||requestedMode==="history"
+    ?requestedMode:filters.history?"history":Object.keys(filters).some(key=>key!=="workspace")?"records":"visual";
+  const workspaceLink=(mode:WorkspaceMode,overrides:Record<string,string>={})=>{
+    const params=new URLSearchParams(Object.fromEntries(Object.entries(filters).flatMap(([key,val])=>typeof val==="string"?[[key,val]]:[])));
+    params.set("workspace",mode);
+    for(const [key,val] of Object.entries(overrides))params.set(key,val);
+    return root+"?"+params.toString();
+  };
+  const modeLinks={visual:workspaceLink("visual"),records:workspaceLink("records"),output:workspaceLink("output"),history:workspaceLink("history")};
+  const reviewIds=new Set([...assumptionWarnings,...(achWarnings.data??[]).filter(r=>r.review_required).map(r=>String(r.id)),
+    ...(signpostWarnings.data??[]).filter(r=>r.overdue||r.review_required).map(r=>String(r.id))]);
+  const projection=projectSession(session,entries,dependencies.error?null:current,reviewIds,
+    Boolean(achWarnings.error||signpostWarnings.error||qic.error||("error" in assumptionResult&&assumptionResult.error)));
+  const sortedIdeas=entries.filter(e=>e.kind==="IDEA").sort((a,b)=>String(a.data.group).localeCompare(String(b.data.group))||Number(a.data.order)-Number(b.data.order));
+  const recordLinks=Object.fromEntries(entries.map(e=>{
+    const params:Record<string,string>={};
+    let anchor="";
+    switch(e.kind) {
+      case "MATERIAL":params.inspect=e.id;break;
+      case "IDEA":params.idea=e.id;params.ideaPage=String(Math.floor(sortedIdeas.findIndex(i=>i.id===e.id)/20)+1);anchor="#"+e.id;break;
+      case "ASSUMPTION":params.assumption=e.id;params.criticality="";params.assumptionStatus="";anchor="#"+e.id;break;
+      case "ACH_CELL":params.evidence=String(e.data.evidenceId);params.member=String(e.data.memberId);params.exclude="";params.evidenceQ="";anchor="#ach-cell";break;
+      case "ACH_EVIDENCE":case "FINDING":case "SIGNPOST":case "OBSERVATION":anchor="#"+e.id;break;
+      case "FEEDBACK":anchor="#collection-feedback";break;
+    }
+    return [e.id,workspaceLink("records",params)+anchor];
+  }));
   return <section className="mx-auto max-w-[1650px] space-y-4 pb-10">
     <header className="card">
       <Link href={base} className="text-sm text-amber-300 underline">Structured Analysis</Link>
@@ -120,8 +152,8 @@ export default async function SessionPage({ params, searchParams }: {
           envelope={envelope(session)} fixed={{op:"METADATA"}} />
       </details>
     </header>
-    <div className="grid items-start gap-3 xl:grid-cols-[minmax(230px,0.8fr)_minmax(0,2fr)_minmax(245px,0.9fr)]">
-      <aside className="min-w-0 space-y-3">
+    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks}
+      materialPanel={<div className="min-w-0 space-y-3">
         <section className="card">
           <h2 className="font-semibold">Session material</h2>
           {!materials.length && <p className="text-xs text-stone-400">No material linked.</p>}
@@ -138,8 +170,8 @@ export default async function SessionPage({ params, searchParams }: {
         </section>
         <Picker tools={tools} filters={filters} choices={choices} picked={chosen.data as Material|null} />
         {chosen.error && <p className="text-sm text-amber-300" role="alert">Selected material unavailable.</p>}
-      </aside>
-      <div className="min-w-0 space-y-3">
+      </div>}
+      recordsPanel={<div className="min-w-0 space-y-3">
         {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions}
           selected={value(filters.idea)} page={pageOf(filters.ideaPage)} signposts judgments/>}
         {session.method==="KAC" && <AssumptionsWorkspace tools={tools} criticality={value(filters.criticality)} status={value(filters.assumptionStatus)}
@@ -158,7 +190,8 @@ export default async function SessionPage({ params, searchParams }: {
         <SessionFindings tools={tools}/>
         <SessionFeedback tools={tools} targets={feedbackTargets} current={current} initialOrigin={value(filters.feedback)}/>
         <SessionRelations tools={tools} candidates={candidates}/>
-        <section className="card">
+      </div>}
+      historyPanel={<section className="card">
           <h2 className="font-semibold">Revision history</h2>
           <ol className="mt-2 space-y-2">{(revisions.data ?? []).map(row=><li key={row.id}>
             <details><summary className="cursor-pointer text-sm text-amber-300">Revision {row.revision} · {row.saved_at.slice(0,10)} · {row.change.entry?.kind ?? row.change.op}</summary>
@@ -168,9 +201,8 @@ export default async function SessionPage({ params, searchParams }: {
             {page>1 && <Link href={`${root}?history=${page-1}`}>Newer revisions</Link>}
             {(revisions.count??0)>page*15 && <Link href={`${root}?history=${page+1}`}>Older revisions</Link>}
           </div>
-        </section>
-      </div>
-      <aside className="card min-w-0 space-y-3">
+        </section>}
+      materialInspector={<div className="card min-w-0 space-y-3">
         <h2 className="font-semibold">Material inspector</h2>
         {baseline && selected ? <>
           <Link className="break-words text-sm text-amber-300 underline" href={materialLink(projectId,baseline)}>{baseline.label} · Original record</Link>
@@ -190,7 +222,6 @@ export default async function SessionPage({ params, searchParams }: {
             ]} defaults={{role:selected.data.role}} submit="Save reviewed basis" />}
           <ArchiveEntry tools={tools} entry={selected} submit="Remove session reference"/>
         </> : <p className="text-sm text-stone-400">Choose a linked material record to inspect its provenance.</p>}
-      </aside>
-    </div>
+      </div>}/>
   </section>;
 }
