@@ -44,11 +44,11 @@ export function BrainstormWorkspace({ tools, mode, sessions, signposts=false, ju
   tools:SessionTools; mode:string; sessions:SessionChoice[]; signposts?:boolean; judgments?:boolean; selected?:string; page?:number;
 }) {
   const ideas=tools.entries.filter(e=>e.kind==="IDEA").sort((a,b)=>String(a.data.group).localeCompare(String(b.data.group))
-    || Number(a.data.order)-Number(b.data.order));
+    || Number(a.data.order)-Number(b.data.order)||a.id.localeCompare(b.id));
   const selectedMode=modes.includes(mode)?mode:"Generation";
   const pageSize=20;
   const openIdeas=ideas.slice((page-1)*pageSize,page*pageSize);
-  const pageLink=(page:number,id?:string)=>`?mode=${selectedMode}&ideaPage=${page}${id?`&idea=${id}#${id}`:""}`;
+  const pageLink=(page:number,id?:string)=>`?workspace=records&mode=${selectedMode}&ideaPage=${page}${id?`&idea=${id}#${id}`:""}`;
   const fields=[
     prose("statement","Idea statement",3,3000),select("category","Category",options(ideaCategories)),short("group","Group",0,120),order(),
     prose("rationale","Idea notes",0,2000), select("status","Evaluation",options(ideaStatuses)),prose("evaluation","Evaluation rationale",0,2000),

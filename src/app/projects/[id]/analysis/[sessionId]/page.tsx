@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { VisualWorkspace, type WorkspaceMode } from "@/components/analysis/structured/visual/visual-workspace";
+import { projectBrainstorm } from "@/lib/analysis/structured/visual/brainstorm-projection";
+import { brainstormTargets } from "@/lib/analysis/structured/visual/brainstorm-targets";
 import { projectSession } from "@/lib/analysis/structured/visual/projection";
 import { SignpostsWorkspace } from "@/components/analysis/structured/signposts-workspace";
 
@@ -128,7 +130,8 @@ export default async function SessionPage({ params, searchParams }: {
   }
   const projection=projectSession(session,entries,dependencies.error?null:current,reviewIds,
     Boolean(achWarnings.error||signpostWarnings.error||qic.error||(qicScope&&!qic.data)||("error" in assumptionResult&&assumptionResult.error)));
-  const sortedIdeas=entries.filter(e=>e.kind==="IDEA").sort((a,b)=>String(a.data.group).localeCompare(String(b.data.group))||Number(a.data.order)-Number(b.data.order));
+  const sbData=session.method==="SB"?projectBrainstorm(session,entries,await brainstormTargets(context,entries),projection.status==="unavailable"?[]:projection.groups.data.records.filter(r=>r.kind==="MATERIAL").map(r=>({id:r.id,label:r.title,review:r.review}))):undefined;
+  const sortedIdeas=entries.filter(e=>e.kind==="IDEA").sort((a,b)=>String(a.data.group).localeCompare(String(b.data.group))||Number(a.data.order)-Number(b.data.order)||a.id.localeCompare(b.id));
   const focused=entries.find(e=>e.id===value(filters.record));
   const originIdea=focused?.kind==="CONVERSION"?sortedIdeas.find(i=>i.id===focused.data.originId):undefined;
   const focusedIdea=focused?.kind==="IDEA"?focused:originIdea;
@@ -164,7 +167,7 @@ export default async function SessionPage({ params, searchParams }: {
           envelope={envelope(session)} fixed={{op:"METADATA"}} />
       </details>
     </header>
-    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks}
+    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} brainstorm={sbData}
       materialPanel={<div className="min-w-0 space-y-3">
         <section className="card">
           <h2 className="font-semibold">Session material</h2>
