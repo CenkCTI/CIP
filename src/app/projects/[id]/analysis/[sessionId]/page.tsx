@@ -146,11 +146,13 @@ export default async function SessionPage({ params, searchParams }: {
     workspace==="visual"||workspace==="output"?await loadQicDrilldown(context,session,qicScope,qic.error?null:qic.data,qicSelection):null):undefined;
   const achVersionIds=[...new Set(entries.filter(e=>e.kind==="ACH_HYPOTHESIS"||e.kind==="ACH_CELL").map(e=>String(e.data.hypothesisVersion)))].filter(id=>z.uuid().safeParse(id).success);
   const achAssumptionIds=entries.filter(e=>e.kind==="ACH_ASSUMPTION").map(e=>String(e.data.assumptionId)).filter(id=>z.uuid().safeParse(id).success);
+  // Bounded IN batches also cover historical cell versions without exceeding URL limits.
+  const chunks=(ids:string[])=>Array.from({length:Math.ceil(ids.length/80)},(_,i)=>ids.slice(i*80,i*80+80));
   const [achVersions,achLinkedAssumptions]=session.method==="ACH"?await Promise.all([
-    achVersionIds.length?supabase.from("analytic_hypothesis_versions").select("*").eq("project_id",projectId).in("id",achVersionIds):{data:[],error:null},
-    achAssumptionIds.length?supabase.from("structured_analysis_entries").select("id,session_id,revision,data").eq("project_id",projectId).eq("kind","ASSUMPTION").eq("archived",false).in("id",achAssumptionIds):{data:[],error:null},
-  ]):[{data:[],error:null},{data:[],error:null}];
-  const achData=session.method==="ACH"?projectAch(session,entries,(achMembers.data??[]) as HypothesisVersion[],(achVersions.data??[]) as HypothesisVersion[],achWarnings.error?null:achWarnings.data??[],achLinkedAssumptions.error?null:(achLinkedAssumptions.data??[]) as AssumptionLookup[],dependencies.error?null:current):undefined;
+    Promise.all(chunks(achVersionIds).map(ids=>supabase.from("analytic_hypothesis_versions").select("*").eq("project_id",projectId).in("id",ids))),
+    Promise.all(chunks([...new Set(achAssumptionIds)]).map(ids=>supabase.from("structured_analysis_entries").select("id,session_id,revision,data").eq("project_id",projectId).eq("kind","ASSUMPTION").eq("archived",false).in("id",ids))),
+  ]):[[],[]];
+  const achData=session.method==="ACH"?projectAch(session,entries,(achMembers.data??[]) as HypothesisVersion[],achVersions.flatMap(r=>r.error?[]:r.data??[]) as HypothesisVersion[],achWarnings.error?null:achWarnings.data??[],achLinkedAssumptions.some(r=>r.error)?null:achLinkedAssumptions.flatMap(r=>r.data??[]) as AssumptionLookup[],dependencies.error?null:current):undefined;
   const sortedIdeas=entries.filter(e=>e.kind==="IDEA").sort((a,b)=>compareIdeaText(String(a.data.group),String(b.data.group))||Number(a.data.order)-Number(b.data.order)||compareIdeaText(a.id,b.id));
   const focused=entries.find(e=>e.id===value(filters.record));
   const originIdea=focused?.kind==="CONVERSION"?sortedIdeas.find(i=>i.id===focused.data.originId):undefined;
