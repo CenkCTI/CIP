@@ -70,7 +70,7 @@ export function buildOverview(p:OverviewPopulation):OverviewGraph{
  const groups=nodeKinds.map(k=>all.filter(n=>n.kind===k)),interleaved:string[]=[];
  for(let i=0;i<Math.max(0,...groups.map(g=>g.length));i++)for(const g of groups)if(g[i])interleaved.push(g[i].id);
  const order=focus?[focus,...new Set(links.filter(e=>e.from===focus||e.to===focus).map(e=>e.from===focus?e.to:e.from)),...interleaved]:interleaved;
- const keys=[...new Set(order)].slice(0,48),selected=new Set(keys),visible=links.filter(e=>selected.has(e.from)&&selected.has(e.to)).slice(0,120);
+ const keys=[...new Set(order)].slice(0,48),selected=new Set(keys),visible=links.filter(e=>selected.has(e.from)&&selected.has(e.to)).sort((a,b)=>focus?Number(b.from===focus||b.to===focus)-Number(a.from===focus||a.to===focus):0).slice(0,120);
  const omitted=p.omitted+Math.max(0,all.length-keys.length);
  if(missing||links.length>visible.length)warnings.push((missing+links.length-visible.length)+" retrieved relationship references are outside the displayed scope or unavailable; no substitute edges drawn.");
  return {nodes:keys.map(k=>ns.get(k)!),edges:visible,scope:p.scope,omitted,warnings,focus};

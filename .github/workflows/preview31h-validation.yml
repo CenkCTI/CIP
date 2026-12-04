@@ -56,6 +56,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: preview31g-browser-failure
+          name: preview31h-browser-failure
           path: test-results/
           if-no-files-found: ignore
