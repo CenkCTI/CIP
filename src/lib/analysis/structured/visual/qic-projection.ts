@@ -30,12 +30,13 @@ export function qualityMetrics(s:QualitySnapshot,f:Exclude<QualityFamily,"lineag
  const population=total(s,f),unassessed=gradeCount(s,f,"Not evaluated"),unavailable=gradeCount(s,f,"Unavailable");
  return {population,assessed:population-unassessed-unavailable,unassessed,unavailable,stale:s.stale[f]??0};
 }
-export function qualitySelection(f:unknown,g:unknown,p:unknown,v:unknown,t:unknown){
+export function qualitySelection(f:unknown,g:unknown,p:unknown,v:unknown,t:unknown,scopeRevisionInput?:unknown){
  const view:QicView=qicViews.includes(v as QicView)?v as QicView:"dashboard";
  const family:QualityFamily|null=view==="lineage"?"lineage":families.includes(f as QualityFamily)?f as QualityFamily:null;
  const grade=family&&typeof g==="string"&&((qualityFamilies[family].grades as readonly string[]).includes(g)||(g==="STALE"&&family!=="lineage"))?g:null;
  const page=typeof p==="string"&&/^[1-9]\d{0,2}$/.test(p)?Math.min(500,Number(p)):1;
- return {view,family,grade,page,token:typeof t==="string"&&token.safeParse(t).success?t:null};
+ const scopeRevision=typeof scopeRevisionInput==="string"&&/^[1-9]\d{0,9}$/.test(scopeRevisionInput)&&Number(scopeRevisionInput)<=2147483647?Number(scopeRevisionInput):null;
+ return {view,family,grade,page,token:typeof t==="string"&&token.safeParse(t).success?t:null,...(scopeRevision?{scopeRevision}:{} as {scopeRevision?:number})};
 }
 export type QualitySelection=ReturnType<typeof qualitySelection>;
 const detail=z.object({label:z.string().max(500),sourceId:z.uuid().nullish(),reviewId:z.uuid().nullish(),archived:z.boolean().optional(),subjectStatus:z.string().nullish(),claimId:z.uuid().nullish(),stance:z.string().nullish(),fromAssertionId:z.uuid().optional(),toAssertionId:z.uuid().optional(),fromSourceId:z.uuid().optional(),toSourceId:z.uuid().optional(),fromSourceTitle:z.string().optional(),toSourceTitle:z.string().optional(),fromClaimId:z.uuid().optional(),toClaimId:z.uuid().optional(),reviewedAt:z.string().optional(),revision:z.number().int().positive().optional(),rationale:z.string().max(4000).optional(),reviewState:z.enum(["RECORDED","CONTEXT_CHANGED"]).optional(),usableIndependent:z.boolean().optional()});
@@ -91,7 +92,7 @@ export function projectQic(session:AnalysisSession,entries:readonly AnalysisEntr
  }
  let drill:DrillState={status:"none"};
  if(selection.family&&scope&&snapshot){
-  drill=selection.token&&selection.token!==snapshot.token?{status:"changed",message:"Snapshot changed since selection; refresh before inspecting rows."}:reconcileDrill(drillRaw,snapshot,scope.revision,selection);
+  drill=(selection.token&&selection.token!==snapshot.token)||(selection.scopeRevision&&selection.scopeRevision!==scope.revision)?{status:"changed",message:"Snapshot changed since selection; refresh before inspecting rows."}:reconcileDrill(drillRaw,snapshot,scope.revision,selection);
  }
  return {status:"ready",projectId:session.project_id,sessionId:session.id,revision:session.revision,question:session.question,limitations:session.limitations,scope,snapshot,readAt,dimensions,warnings,drill,selection};
 }
@@ -101,5 +102,6 @@ export function qualityHref(base:string,output:boolean,selection:QualitySelectio
  if(selection.grade)params.set("qicGrade",selection.grade);
  if(selection.page>1)params.set("qicPage",String(selection.page));
  if(tokenValue)params.set("qicToken",tokenValue);
+ if(selection.scopeRevision)params.set("qicScopeRevision",String(selection.scopeRevision));
  return base+(base.includes("?")?"&":"?")+params.toString();
 }

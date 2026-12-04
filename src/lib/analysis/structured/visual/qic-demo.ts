@@ -15,7 +15,7 @@ const sources=[
  row(713,"Not evaluated","New endpoint collection report",{sourceId:demoId(713),archived:false}),
  row(714,"Unavailable","Archived earlier reporting extract",{sourceId:demoId(714),reviewId:demoId(814),archived:true},true),
 ];
-const annotations=Array.from({length:26},(_,i)=>row(720+i,i===0?"2":i===1?"6":i===2?"Unavailable":i===3?"4":i<10?"3":"Not evaluated","Synthetic annotation "+(i+1)+" · "+(i<14?"Authentication log":"Scheduler report"),{sourceId:demoId(i<14?710:711),reviewId:i<10&&i!==2?demoId(820+i):null,subjectStatus:i===2?"SOURCE_ARCHIVED":"ACTIVE"},i===3));
+const annotations=Array.from({length:26},(_,i)=>row(720+i,i===0?"2":i===1?"6":i===2?"Unavailable":i===3?"4":i<10?"3":"Not evaluated","Synthetic annotation "+(i+1)+" · "+(i<14?"Authentication log":"Scheduler report"),{sourceId:demoId(i===2?714:i<14?710:711),reviewId:i<10&&i!==2?demoId(820+i):null,subjectStatus:i===2?"SOURCE_ARCHIVED":"ACTIVE"},i===3));
 const assertions=[
  row(750,"2","147 failed authentication events recorded",{sourceId:demoId(710),claimId:demoId(850),reviewId:demoId(950),stance:"ASSERTS"}),
  row(751,"3","Same event count repeated in another report",{sourceId:demoId(711),claimId:demoId(850),reviewId:demoId(951),stance:"ASSERTS"},true),

@@ -18,7 +18,7 @@ export function QicPreviewDemo({mode}:{mode:WorkspaceMode}){
   <header className="card space-y-3"><p className="citem-label">CİTEM · BAYKUSH · PREVIEW-3.1D · SYNTHETIC DEMO</p><h1 className="text-2xl font-semibold">{f.session.title}</h1>
    <p className="text-sm text-amber-200">Fictional quality and lineage records, not real source reviews. Local drill-down simulates the server response; no live API or database writes. Historical snapshots are read-only.</p>
    <div className="flex flex-wrap gap-2"><Link className="citem-button-ghost" href="/preview31-demo?generic=1">3.1A Shared Workbench</Link><Link className="citem-button-ghost" href="/preview31-demo">3.1B Brainstorming</Link><Link className="citem-button-ghost" href="/preview31-demo?method=kac">3.1C Key Assumptions</Link>
-    <button className="citem-button-ghost" type="button" onClick={()=>{setNarrow(v=>!v);setSelection(old=>({...old,token:null,page:1}));}}>{narrow?"Restore Investigation scope":"Simulate changed evaluation scope"}</button></div>
+    <button className="citem-button-ghost" type="button" onClick={()=>{setNarrow(v=>!v);setSelection(old=>({...old,token:null,scopeRevision:undefined,page:1}));}}>{narrow?"Restore Investigation scope":"Simulate changed evaluation scope"}</button></div>
   </header>
   <VisualWorkspace projection={projection} mode={mode} modeLinks={modeLinks} recordLinks={recordLinks} qic={data} qicBase={base} qicDemoNavigate={setSelection}
    materialPanel={<section className="card space-y-2"><h2 className="font-semibold">Synthetic intelligence materials</h2>{records.filter(r=>r.kind==="MATERIAL").map(r=><Link className="block text-xs text-amber-300 underline" key={r.id} href={recordLinks[r.id]}>{r.title}</Link>)}</section>}

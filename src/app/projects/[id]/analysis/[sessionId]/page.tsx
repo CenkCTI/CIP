@@ -140,7 +140,7 @@ export default async function SessionPage({ params, searchParams }: {
   const kacReviewIncomplete=Boolean("error" in assumptionResult&&assumptionResult.error)||entries.some(e=>e.kind==="ASSUMPTION"&&!knownAssumptionReviews.has(e.id));
   const kacData=session.method==="KAC"?projectKac(session,entries,projection,await loadKacDependencies(context,session,entries),dependencies.error?null:current,new Date().toISOString().slice(0,10),assumptionWarnings,kacReviewIncomplete):undefined;
   const kacFeedbackLinks=Object.fromEntries(entries.filter(e=>e.kind==="ASSUMPTION").map(e=>[e.id,root+"?workspace=records&record="+e.id+"&feedback="+e.id+"#collection-feedback"]));
-  const qicSelection=qualitySelection(filters.qicFamily,filters.qicGrade,filters.qicPage,filters.qicView,filters.qicToken);
+  const qicSelection=qualitySelection(filters.qicFamily,filters.qicGrade,filters.qicPage,filters.qicView,filters.qicToken,filters.qicScopeRevision);
   const qicData=session.method==="QIC"?projectQic(session,entries,projection,qic.error?null:qic.data,new Date().toISOString(),qicSelection,
     workspace==="visual"||workspace==="output"?await loadQicDrilldown(context,session,qicScope,qic.error?null:qic.data,qicSelection):null):undefined;
   const sortedIdeas=entries.filter(e=>e.kind==="IDEA").sort((a,b)=>compareIdeaText(String(a.data.group),String(b.data.group))||Number(a.data.order)-Number(b.data.order)||compareIdeaText(a.id,b.id));

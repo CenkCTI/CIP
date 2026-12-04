@@ -44,6 +44,12 @@ describe("canonical QIC view projection",()=>{
   if(d.status!=="ready")throw Error("expected valid session");
   expect(d.snapshot).toBeNull();expect(d.dimensions.every(d=>d.review==="UNKNOWN")).toBe(true);
  });
+ it("rejects a previous scope revision even if the input token is unchanged",()=>{
+  const f=qicDemoFixture(),selection=qualitySelection("source",null,"1","dashboard",f.snapshot.token,"6");
+  const p=projectQic(f.session,f.entries,projectSession(f.session,f.entries,f.current),f.snapshot,qicDemoReadAt,selection,qicDemoDrill(f,selection));
+  if(p.status!=="ready")throw Error("expected valid session");
+  expect(p.drill.status).toBe("changed");
+ });
  it("validates the filter family, grade, date and bounded page",()=>{
   expect(qualitySelection("lineage","STALE","999","lineage","invalid")).toEqual({view:"lineage",family:"lineage",grade:null,page:500,token:null});
   expect(qualitySelection("foreign","A","-1","bad",null).family).toBeNull();
