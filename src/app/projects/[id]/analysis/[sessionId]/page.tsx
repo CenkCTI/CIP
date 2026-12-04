@@ -6,6 +6,7 @@ import { projectKac } from "@/lib/analysis/structured/visual/kac-projection";
 import { loadKacDependencies } from "@/lib/analysis/structured/visual/kac-dependencies";
 import { projectQic, qualitySelection } from "@/lib/analysis/structured/visual/qic-projection";
 import { loadQicDrilldown } from "@/lib/analysis/structured/visual/qic-drilldown";
+import { projectAch, type AssumptionLookup } from "@/lib/analysis/structured/visual/ach-projection";
 import { projectSession } from "@/lib/analysis/structured/visual/projection";
 import { SignpostsWorkspace } from "@/components/analysis/structured/signposts-workspace";
 
@@ -143,6 +144,13 @@ export default async function SessionPage({ params, searchParams }: {
   const qicSelection=qualitySelection(filters.qicFamily,filters.qicGrade,filters.qicPage,filters.qicView,filters.qicToken,filters.qicScopeRevision);
   const qicData=session.method==="QIC"?projectQic(session,entries,projection,qic.error?null:qic.data,new Date().toISOString(),qicSelection,
     workspace==="visual"||workspace==="output"?await loadQicDrilldown(context,session,qicScope,qic.error?null:qic.data,qicSelection):null):undefined;
+  const achVersionIds=entries.filter(e=>e.kind==="ACH_HYPOTHESIS").map(e=>String(e.data.hypothesisVersion)).filter(id=>z.uuid().safeParse(id).success);
+  const achAssumptionIds=entries.filter(e=>e.kind==="ACH_ASSUMPTION").map(e=>String(e.data.assumptionId)).filter(id=>z.uuid().safeParse(id).success);
+  const [achVersions,achLinkedAssumptions]=session.method==="ACH"?await Promise.all([
+    achVersionIds.length?supabase.from("analytic_hypothesis_versions").select("*").eq("project_id",projectId).in("id",achVersionIds):{data:[],error:null},
+    achAssumptionIds.length?supabase.from("structured_analysis_entries").select("id,session_id,revision,data").eq("project_id",projectId).eq("kind","ASSUMPTION").eq("archived",false).in("id",achAssumptionIds):{data:[],error:null},
+  ]):[{data:[],error:null},{data:[],error:null}];
+  const achData=session.method==="ACH"?projectAch(session,entries,(achMembers.data??[]) as HypothesisVersion[],(achVersions.data??[]) as HypothesisVersion[],achWarnings.error?null:achWarnings.data??[],achLinkedAssumptions.error?null:(achLinkedAssumptions.data??[]) as AssumptionLookup[],dependencies.error?null:current):undefined;
   const sortedIdeas=entries.filter(e=>e.kind==="IDEA").sort((a,b)=>compareIdeaText(String(a.data.group),String(b.data.group))||Number(a.data.order)-Number(b.data.order)||compareIdeaText(a.id,b.id));
   const focused=entries.find(e=>e.id===value(filters.record));
   const originIdea=focused?.kind==="CONVERSION"?sortedIdeas.find(i=>i.id===focused.data.originId):undefined;
@@ -179,7 +187,7 @@ export default async function SessionPage({ params, searchParams }: {
           envelope={envelope(session)} fixed={{op:"METADATA"}} />
       </details>
     </header>
-    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} brainstorm={sbData} kac={kacData} kacFeedbackLinks={kacFeedbackLinks} qic={qicData} qicBase={root}
+    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} brainstorm={sbData} kac={kacData} kacFeedbackLinks={kacFeedbackLinks} qic={qicData} qicBase={root} ach={achData} achEndpoint={endpoint}
       materialPanel={<div className="min-w-0 space-y-3">
         <section className="card">
           <h2 className="font-semibold">Session material</h2>
