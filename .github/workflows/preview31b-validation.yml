@@ -7,6 +7,8 @@ on:
       - 'src/components/analysis/structured/**'
       - 'src/app/projects/**/analysis/**'
       - 'tests/preview31b-*'
+      - 'tests/preview31-demo.test.tsx'
+      - 'src/app/preview31-demo/**'
       - '.github/workflows/preview31b-validation.yml'
 permissions:
   contents: read
@@ -23,7 +25,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm test -- tests/preview31a-projection.test.ts tests/preview31a-workspace.test.tsx tests/preview31b-projection.test.ts tests/preview31b-ui.test.tsx
+      - run: npm test -- tests/preview31a-projection.test.ts tests/preview31a-workspace.test.tsx tests/preview31b-projection.test.ts tests/preview31b-ui.test.tsx tests/preview31-demo.test.tsx
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build

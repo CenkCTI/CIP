@@ -2,7 +2,7 @@
 
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { BrainstormVisual } from "./brainstorm-visual";
+import { BrainstormVisual, type DemoIdeaWriter } from "./brainstorm-visual";
 import type { BrainstormData } from "@/lib/analysis/structured/visual/brainstorm-projection";
 import { filterRecords,graphNeighborhood,type VisualRecordSummary,type VisualState } from "@/lib/analysis/structured/visual/projection";
 
@@ -20,9 +20,9 @@ export class GraphBoundary extends Component<{children:ReactNode},{failed:boolea
   render(){return this.state.failed?<p role="alert" className="text-sm text-amber-300">Relationship graph rendering unavailable. Use the accessible records and links below.</p>:this.props.children;}
 }
 
-export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialPanel,recordsPanel,historyPanel,materialInspector,brainstorm}:{
+export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialPanel,recordsPanel,historyPanel,materialInspector,brainstorm,demoWriter}:{
   projection:VisualState;mode:WorkspaceMode;modeLinks:Record<WorkspaceMode,string>;recordLinks:Record<string,string>;
-  materialPanel:ReactNode;recordsPanel:ReactNode;historyPanel:ReactNode;materialInspector:ReactNode;brainstorm?:BrainstormData;
+  materialPanel:ReactNode;recordsPanel:ReactNode;historyPanel:ReactNode;materialInspector:ReactNode;brainstorm?:BrainstormData;demoWriter?:DemoIdeaWriter;
 }) {
   const [query,setQuery]=useState("");
   const [kind,setKind]=useState("");
@@ -70,7 +70,7 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
     <div className="flex min-w-0 flex-col items-stretch gap-3 xl:flex-row xl:items-start">
       {left&&!expanded&&<aside aria-label="Intelligence materials" className="min-w-0 shrink-0 space-y-3 xl:w-[255px]">{materialPanel}</aside>}
       <div className="min-w-0 flex-1 space-y-3" role="region" aria-label="Analytical workbench">
-        {mode==="records"?recordsPanel:mode==="history"?historyPanel:brainstorm?<BrainstormVisual data={brainstorm} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks}/>:<section className="card min-w-0 space-y-3">
+        {mode==="records"?recordsPanel:mode==="history"?historyPanel:brainstorm?<BrainstormVisual data={brainstorm} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} demoWriter={demoWriter}/>:<section className="card min-w-0 space-y-3">
           <h2 className="font-semibold">{mode==="output"?"Analytical output preview":"Visual analytical workbench"}</h2>
           {projection.status==="unavailable"?<p role="alert" className="text-sm text-amber-300">{projection.message} <Link href={modeLinks.records} className="underline">Open records</Link></p>:<>
             <p className="text-xs text-stone-400">Live session revision {projection.groups.sourceRevision} · {records.length} active session records. This is not a measure of analytical quality.</p>

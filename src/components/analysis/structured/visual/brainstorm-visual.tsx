@@ -15,11 +15,13 @@ class MapBoundary extends Component<{children:ReactNode},{failed:boolean}>{
  render(){return this.state.failed?<p role="alert">Map unavailable. Use the accessible nodes and relationships below.</p>:this.props.children;}
 }
 type Ready=Extract<BrainstormData,{status:"ready"}>;
-export function BrainstormVisual({data,output,selected,onSelect,recordLinks}:{data:BrainstormData;output:boolean;selected:string|null;onSelect:(id:string)=>void;recordLinks:Record<string,string>}){
+// Optional in-memory writer is exclusively supplied by the isolated preview demo.
+export type DemoIdeaWriter=(change:ReturnType<typeof ideaChange>,expected:number)=>boolean;
+export function BrainstormVisual({data,output,selected,onSelect,recordLinks,demoWriter}:{data:BrainstormData;output:boolean;selected:string|null;onSelect:(id:string)=>void;recordLinks:Record<string,string>;demoWriter?:DemoIdeaWriter}){
  if(data.status==="unavailable")return <p role="alert" className="card text-amber-300">{data.message}</p>;
- return <Board data={data} output={output} selected={selected} onSelect={onSelect} recordLinks={recordLinks}/>;
+ return <Board data={data} output={output} selected={selected} onSelect={onSelect} recordLinks={recordLinks} demoWriter={demoWriter}/>;
 }
-function Board({data,output,selected,onSelect,recordLinks}:{data:Ready;output:boolean;selected:string|null;onSelect:(id:string)=>void;recordLinks:Record<string,string>}){
+function Board({data,output,selected,onSelect,recordLinks,demoWriter}:{data:Ready;output:boolean;selected:string|null;onSelect:(id:string)=>void;recordLinks:Record<string,string>;demoWriter?:DemoIdeaWriter}){
  const router=useRouter();
  const [view,setView]=useState<typeof names[number]>("Quick Idea Board");
  const active=output&&!outputNames.some(n=>n===view)?"Affinity Map":view;
@@ -50,6 +52,12 @@ function Board({data,output,selected,onSelect,recordLinks}:{data:Ready;output:bo
   if(readOnly||busy||lock.current||conflict)return false;
   let change;
   try{change=ideaChange(idea,next);}catch{setMessage({error:true,text:"Check the idea fields. Evaluated ideas require at least 10 characters of rationale."});return false;}
+  if(demoWriter){
+   // No fetch, router refresh, database call, or browser storage in demo mode.
+   const saved=demoWriter(change,data.session.revision);
+   setMessage({error:!saved,text:saved?"Saved locally in demo memory.":"Demo save rejected; select the current record and retry."});
+   return saved;
+  }
   const body={sessionId:data.session.id,expected:data.session.revision,change};
   const key=JSON.stringify(body);
   if(uncertain&&retry.current?.key!==key){setMessage({error:true,text:"Previous save outcome is uncertain. Retry the same action or reload before another change."});return false;}
@@ -105,6 +113,7 @@ function Board({data,output,selected,onSelect,recordLinks}:{data:Ready;output:bo
   <p className="text-xs text-stone-400">Ideas are provisional; retained means prioritized, not true; discarded does not mean disproven. Group containment is not causation or support.</p>
   <p className="whitespace-pre-wrap break-words text-xs text-amber-200">Limitations: {data.session.limitations||"No analyst limitations recorded."}</p>
   {output&&<p className="text-xs text-stone-400">Live output preview only; not a frozen or exported artifact. Selected scope: {query?"search “"+query+"”":"all idea text"} · {category?human(category):"all categories"} · {status?human(status):"all evaluation states"}.</p>}
+  {demoWriter&&<p className="text-xs text-amber-300">Synthetic demo · Changes are in-memory only. Real conversion creation is disabled; inspect the saved sample conversions.</p>}
   {data.session.archived&&<p className="text-xs text-amber-300">Archived session · Read only</p>}
   <div className="grid gap-2 sm:grid-cols-3">
    <label className="text-xs">Search ideas<input className="field mt-1" value={query} maxLength={100} onChange={e=>{setQuery(e.target.value);resetPage();}}/></label>
@@ -119,7 +128,7 @@ function Board({data,output,selected,onSelect,recordLinks}:{data:Ready;output:bo
   </form>}
   {message&&<p role={message.error?"alert":"status"} className={message.error?"text-sm text-amber-300":"text-sm text-stone-300"}>{!message.error&&awaitRevision!==null&&data.session.revision>=awaitRevision?"Saved · Canonical revision "+data.session.revision:message.text}</p>}
   {(uncertain||busy&&!pending)&&<button type="button" className="citem-button-ghost" onClick={()=>window.location.reload()}>Reload and reconcile</button>}
-  {!readOnly&&picked&&<IdeaEditor key={picked.id+":"+picked.revision} idea={picked} busy={busy||conflict} save={next=>save(picked,next)} recordHref={recordLinks[picked.id]} conversionHref={recordLinks[picked.id]?.replace("workspace=records","workspace=records&mode=Evaluation")} converted={data.conversions.filter(c=>c.originId===picked.id&&c.targetType===conversionTargets[picked.data.category]).length>0} groups={allGroups.map(g=>g.group)}/>}
+  {!readOnly&&picked&&<IdeaEditor key={picked.id+":"+picked.revision} idea={picked} busy={busy||conflict} save={next=>save(picked,next)} recordHref={recordLinks[picked.id]} conversionHref={demoWriter?undefined:recordLinks[picked.id]?.replace("workspace=records","workspace=records&mode=Evaluation")} converted={data.conversions.filter(c=>c.originId===picked.id&&c.targetType===conversionTargets[picked.data.category]).length>0} groups={allGroups.map(g=>g.group)}/>}
   {!ideas.length&&<p className="text-xs text-stone-400">{data.ideas.length?"No ideas match these filters.":"No active ideas recorded."}</p>}
   {active==="Quick Idea Board"&&<><div className="grid gap-2 sm:grid-cols-2">{shown.map(renderCard)}</div>{pager}</>}
   {active==="Affinity Board"&&<><p className="text-xs text-stone-400">Select an idea to move it to a custom group or change its canonical order. Drag a saved card to a group header to move it, or use the keyboard-accessible editor. Group labels exist when at least one idea is saved in them. Order ties are resolved by stable ID. No local board change occurs until the server confirms the save.</p>
@@ -132,7 +141,7 @@ function Board({data,output,selected,onSelect,recordLinks}:{data:Ready;output:bo
   {active==="Conversion Map"&&<><p className="text-xs text-stone-400">Saved conversion links, not suggested or automatic conversions. Original idea text is read from the pinned journal revision; current revisions are shown separately. Missing targets are not recreated.</p>
    {!conversions.length&&<p className="text-sm">No saved conversions in scope.</p>}
    {conversions.slice((cp-1)*pageSize,cp*pageSize).map(c=>{const origin=data.ideas.find(i=>i.id===c.originId);return <article key={c.id} className="space-y-2 rounded border border-stone-700 p-3">
-    <div className="grid gap-2 sm:grid-cols-[1fr_auto_1fr]"><div><p className="text-xs text-stone-400">Original idea · pinned rev {c.originRevision}</p><p className="whitespace-pre-wrap break-words text-sm">{c.originalStatement??"Pinned idea statement unavailable"}</p>{origin?<button type="button" className="break-words text-left text-xs text-amber-300 underline" onClick={()=>select(origin.id)}>Inspect current idea · rev {origin.revision}</button>:<p className="text-xs text-stone-400">Current idea archived or unavailable · {c.originId}</p>}{origin&&origin.revision!==c.originRevision&&<p className="text-xs text-amber-300">Current rev {origin.revision} differs; review original conversion basis.</p>}</div><span aria-hidden="true" className="self-center text-amber-300">→</span><div><p className="text-xs text-stone-400">{human(c.targetType)} · {human(c.destination.status)}</p><p className="break-words text-sm">{c.destination.title}</p>{c.href?<Link className="text-xs text-amber-300 underline" href={c.href}>Open canonical destination</Link>:<p className="text-xs text-amber-300">{c.destination.status==="ARCHIVED"?"Destination archived; current editor unavailable.":"Destination unavailable"}</p>}</div></div>
+    <div className="grid gap-2 sm:grid-cols-[1fr_auto_1fr]"><div><p className="text-xs text-stone-400">Original idea · pinned rev {c.originRevision}</p><p className="whitespace-pre-wrap break-words text-sm">{c.originalStatement??"Pinned idea statement unavailable"}</p>{origin?<button type="button" className="break-words text-left text-xs text-amber-300 underline" onClick={()=>select(origin.id)}>Inspect current idea · rev {origin.revision}</button>:<p className="text-xs text-stone-400">Current idea archived or unavailable · {c.originId}</p>}{origin&&origin.revision!==c.originRevision&&<p className="text-xs text-amber-300">Current rev {origin.revision} differs; review original conversion basis.</p>}</div><span aria-hidden="true" className="self-center text-amber-300">→</span><div><p className="text-xs text-stone-400">{human(c.targetType)} · {human(c.destination.status)}</p><p className="break-words text-sm">{c.destination.title}</p>{c.href?<Link className="text-xs text-amber-300 underline" href={c.href}>{demoWriter?"Open sample destination":"Open canonical destination"}</Link>:<p className="text-xs text-amber-300">{c.destination.status==="ARCHIVED"?"Destination archived; current editor unavailable.":"Destination unavailable"}</p>}</div></div>
     <p className="whitespace-pre-wrap break-words text-xs">Conversion rationale: {c.reason}</p><p className="whitespace-pre-wrap break-words text-xs text-stone-400">Scope at conversion: {c.scope||"Not specified"}</p><button className="citem-button-ghost" onClick={()=>select(c.id)}>Inspect conversion record</button>
    </article>})}<div className="flex gap-2 text-xs"><button className="citem-button-ghost" disabled={cp===1} onClick={()=>setConversionPage(cp-1)}>Previous conversions</button><button className="citem-button-ghost" disabled={cp*pageSize>=conversions.length} onClick={()=>setConversionPage(cp+1)}>Next conversions</button></div></>}
   {active==="Structured Brainstorming Summary"&&<><div className="grid gap-2 sm:grid-cols-2">{ideaStatuses.map(state=><div key={state} className="rounded border border-stone-700 p-2"><p className="text-xs">{human(state)}</p><p className="text-lg font-semibold">{filteredCounts[state]}</p></div>)}</div>
