@@ -1,0 +1,10 @@
+"use client";
+import {Background,Controls,MarkerType,ReactFlow,type Edge,type Node} from "@xyflow/react";
+import type {ArgumentNode,ArgumentEdge} from "@/lib/analysis/structured/visual/judgment-projection";
+export default function JudgmentGraph({nodes,edges,onSelect}:{nodes:ArgumentNode[];edges:ArgumentEdge[];onSelect:(id:string)=>void}){
+ const direct=nodes.filter(n=>n.kind==="DIRECT_BASIS"),context=nodes.filter(n=>n.kind==="SESSION_MEMBER");
+ const groups=[...new Set(direct.map(n=>n.role))];
+ const flow:Node[]=nodes.map(n=>{const g=groups.indexOf(n.role),group=direct.filter(d=>d.role===n.role),i=group.findIndex(d=>d.id===n.id),ci=context.findIndex(d=>d.id===n.id);return {id:n.id,position:n.kind==="JUDGMENT"?{x:0,y:-140}:n.kind==="SESSION_MEMBER"?{x:Math.floor(ci/6)*290+groups.length*290,y:ci%6*104}:{x:g*290,y:i*104},data:{label:n.role.replaceAll("_"," ")+" · "+n.title.slice(0,130)+(n.review==="REQUIRED"?" · Review Required":"")},style:{width:245,minHeight:65,whiteSpace:"normal",overflowWrap:"anywhere",background:n.kind==="JUDGMENT"?"#55441f":n.kind==="SESSION_MEMBER"?"#292b2a":"#263124",color:"#f2f1e8",border:n.review==="REQUIRED"?"2px solid #e6b45e":"1px solid #879275",fontSize:12}};});
+ const links:Edge[]=edges.map((e,i)=>({id:String(i),source:e.from,target:e.to,label:e.role.replaceAll("_"," "),markerEnd:{type:MarkerType.ArrowClosed},labelStyle:{fontSize:10,fill:"#f2f1e8"},labelBgStyle:{fill:"#20251f"},style:{stroke:e.role==="SUPPORTING"?"#9cc8a2":e.role==="CONTRADICTING"?"#d39b8d":"#b9b9a2",strokeDasharray:e.kind==="DIRECT_BASIS"?undefined:e.kind==="SESSION_MEMBERSHIP"?"5 5":"2 4"}}));
+ return <div className="h-[480px] min-w-0 overflow-hidden rounded border border-stone-700" aria-label="Judgment argument graph"><ReactFlow nodes={flow} edges={links} fitView fitViewOptions={{padding:.2,maxZoom:1}} minZoom={.08} maxZoom={2} colorMode="dark" nodesDraggable={false} nodesConnectable={false} deleteKeyCode={null} onNodeClick={(_,n)=>onSelect(n.id)}><Background/><Controls showInteractive={false}/></ReactFlow></div>;
+}
