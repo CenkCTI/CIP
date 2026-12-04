@@ -21,3 +21,7 @@ Open /preview31-demo?method=isc. Four fictional signposts, six observations, ove
 
 ## Phase 3.1G
 Open /preview31-demo?method=judgment using the shared A–G demo index. Three fictional immutable judgment revisions and nine latest basis relationships. Expand a linked SAT session, filter role or method, select basis node and inspect pinned/current versions, click Simulate dependency changes, open Change Impact Summary and compare revision 1 with 3. Reset restores fixture state. No API/database writes, real editor or autonomous confidence changes.
+
+
+## Phase 3.1H
+Open /preview31-demo?method=overview from the shared A–H index. Choose a problem in Analytical Method Selector, override the suggested method and open its demo. Inspect six core sessions and explicit relationships, select the isolated training question to verify no fabricated links, filter groups and inspect scope. Load bounded large graph (66 synthetic sessions, 48 displayed nodes); whole-fixture metrics remain independent of displayed nodes. No real data or writes.

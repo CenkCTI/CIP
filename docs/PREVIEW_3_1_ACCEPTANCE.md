@@ -94,3 +94,16 @@ Verified fixture semantics: chronological event/record ordering, overlapping win
     npx playwright test --config=playwright.preview31g.config.ts
 
 Fixture verifies saved role population and separation of direct/context/secondary edges, exact historical basis, canonical review and dependency mutation, immutable confidence/statement, unknown comparison and cross-owner rejection. Synthetic Chromium final run status at cutoff: success. Authenticated acceptance pending: create multiple SAT sessions and material/finding/hypothesis/gap basis, save DRAFT then IN_REVIEW and REVIEWED using existing editor; inspect role graph and context, change relevant dependency, verify Review Required and unchanged historical statement/confidence, compare two saved revisions and navigate original records, second-account rejection, narrow viewport and near-limit graph. No production writes or migration needed for G.
+
+
+## Phase 3.1H acceptance
+    npm test -- tests/preview31h-projection.test.ts tests/preview31h-ui.test.tsx
+    npm run typecheck
+    npm run lint
+    npm run build
+    bash scripts/test-preview4b-postgres.sh fresh
+    bash scripts/test-preview4b-postgres.sh upgrade
+    npx playwright install --with-deps chromium
+    npx playwright test --config=playwright.preview31h.config.ts
+
+SQL fixtures validate saved relationship scope, exact counts, collection feedback target lifecycle and owner isolation. Projection tests cover isolated/foreign records, current judgment version, bounded graph and full fixture metric counts. Desktop/mobile synthetic browser initial run passed; final rerun success. Authenticated acceptance pending: create multiple SAT sessions with a linked question and explicit relationships; create a hypothesis, reviewed judgment and collection feedback, compare project-wide counts against canonical queries; open selected nodes and method creation form; verify disconnected records and partial scope; resolve linked gap and verify outstanding count changes without deleting feedback; second-account and large-project latency verification. No production writes or migration required by H.

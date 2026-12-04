@@ -41,3 +41,7 @@ Shared VisualWorkspace renders projectIsc projection, exact signpost definition 
 
 ## Phase 3.1G — Analytical Judgments
 The dedicated judgment detail workbench uses exact version-specific basis projection and canonical current dependency view; historical saved basis is fetched separately from live bindings. Graph uses direct role+record identities and distinct current session-membership/secondary edges. A maximum of 24 direct and 20 context nodes plus central judgment is rendered; paginated role list retains access to all direct records. Current context is limited to one explicitly linked SESSION and scoped project queries. Existing writer remains unchanged. Comparison fetches two immutable basis sets and paginated saved judgment revisions. Preview is a read-only synthetic simulator.
+
+
+## Phase 3.1H — Investigation overview
+The Structured Analysis directory calls owner-scoped overview queries using existing canonical count views and bounded graph seed/relationship reads. No new persistent model or writer. Graph projection uses kind+record identity and explicit typed edges, with current judgment version checks, a 48-node/120-edge display limit, one endpoint expansion and bounded focus reads. Existing directory stays functional independently of overview errors. Method selector opens existing form or Judgment directory, with no automatic method execution. Synthetic fixture uses the same graph/metric presentation.
