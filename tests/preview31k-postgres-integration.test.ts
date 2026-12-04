@@ -8,7 +8,8 @@ import {analyticalOutputSchema,buildOutput} from "@/lib/analysis/structured/visu
 import {renderSvg,renderJson,renderHtml} from "@/lib/analysis/structured/visual/output-render";
 import {stableJson} from "@/lib/analysis/structured/visual/judgment-projection";
 const db=process.env.PREVIEW31K_TEST_DB;
-const enabled=process.env.PREVIEW31K_INTEGRATION==="1"&&!!db&&/^citem_preview4b_[0-9]*$/.test(db)&&process.env.PGHOST==="127.0.0.1";
+// Do not permit a named remote DB or an unscoped connection string.
+const enabled=process.env.PREVIEW31K_INTEGRATION==="1"&&!!db&&/^citem_preview4b_[0-9]+$/.test(db)&&process.env.PGHOST==="127.0.0.1";
 const project="b2000000-0000-4000-8000-000000000041",owner="b1000000-0000-4000-8000-000000000001",other="b1000000-0000-4000-8000-000000000002";
 const literal=(s:string)=>"'"+s.replaceAll("'","''")+"'";
 function sql(query:string,role="authenticated",user=owner){

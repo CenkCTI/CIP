@@ -22,7 +22,7 @@ function Timeline({lanes,coverage,onObservation,onSignpost}:{lanes:IscSignpost[]
  const [page,setPage]=useState(1);
  const all=useMemo(()=>lanes.flatMap(s=>s.observations),[lanes]),domain=useMemo(()=>timelineDomain(all),[all]),overlaps=useMemo(()=>overlapIds(all),[all]);
  // Limit visible records, not the domain or overlap denominator. Empty lanes also occupy one slot.
- const items=lanes.flatMap(s=>s.observations.length?s.observations.map(o=>({id:s.id,observation:o})): [{id:s.id,observation:null}]);
+ const items=lanes.flatMap<{id:string;observation:IscObservation|null}>(s=>s.observations.length?s.observations.map(o=>({id:s.id,observation:o})): [{id:s.id,observation:null}]);
  const pages=Math.max(1,Math.ceil(items.length/40)),current=Math.min(page,pages),selected=items.slice((current-1)*40,current*40);
  const byLane=new Map<string,IscObservation[]>();for(const x of selected){const list=byLane.get(x.id)??[];if(x.observation)list.push(x.observation);byLane.set(x.id,list);}
  const visible=lanes.filter(s=>byLane.has(s.id)).map(s=>({...s,observations:byLane.get(s.id)!,totalObservations:s.observations.length}));

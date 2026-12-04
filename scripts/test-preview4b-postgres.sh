@@ -5,7 +5,7 @@ command -v createdb >/dev/null || { echo 'PostgreSQL createdb required' >&2; exi
 major="$(psql --version | grep -oE '[0-9]+' | head -1)"
 (( major >= 16 )) || { echo 'PostgreSQL 16+ required' >&2; exit 2; }
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DB="citem_preview4b_$"
+DB="citem_preview4b_$$"
 MODE="${1:-fresh}"
 [[ "$MODE" == fresh || "$MODE" == upgrade ]] || exit 2
 if [[ "$(id -un)" == "root" ]] && command -v runuser >/dev/null; then
