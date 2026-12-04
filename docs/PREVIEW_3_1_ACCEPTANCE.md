@@ -131,3 +131,7 @@ Final Chromium run passed 6/6, creating and inspecting 24 real files; artifact h
     npx playwright test --config=playwright.preview31j.config.ts
 
 First complete J run passed 100 targeted tests and 4 Chromium downloads. Selection provenance DB fresh/upgrade passed; final pre-existing journal/erasure run status: postgres in_progress, verify success. Latest J verify/browser: verify in_progress, browser in_progress; API mock acceptance targeted passed. Actual authenticated integration remains open: install approved migrations in disposable verified environment, verify service-only writer configuration, create and inspect frozen SB/KAC/Judgment outputs through real routes, refresh from DB, mutate canonical source, verify frozen stored packet/fingerprint unchanged and current warning, cross-project and second account rejection, validate erasure and near-limit behavior. Do not apply unverified remote migration.
+
+
+## Phase 3.1K acceptance
+Dedicated CI: .github/workflows/preview31k-validation.yml. Full commands, observed outcomes, 40-step coverage map, synthetic evidence and exact outstanding authenticated manual checklist: [FINAL_ACCEPTANCE](PREVIEW_3_1_FINAL_ACCEPTANCE.md). Integrated fresh/upgrade full frozen packets passed at commit be47867. Latest K acceptance run 47373109115: verify failure, browser success, postgres success. Real authenticated remote environment acceptance and migration approval are not complete. Do not merge without explicit owner approval.

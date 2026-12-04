@@ -33,3 +33,7 @@ Open /preview31-demo?method=studio from shared A–I index. Choose any of the si
 
 ## Phase 3.1J
 Open /preview31-demo?method=history via shared A–J index. Select method, generate frozen preview, inspect and confirm save, simulate newer source revision, compare original and latest saved revision, reopen synthetic frozen library and download JSON/SVG/PNG/HTML. Frozen payload remains unchanged; freshness updates separately. Demo is in-memory only, reload clears the synthetic library. Real persistence requires migration 101 and server service-role configuration.
+
+
+## Phase 3.1K
+The same preview-only demo is accessible at /preview31-demo. Combined Chromium suite exercises existing E/G/H/I/J workflows, responsive SAT navigation at three sizes and all six simulated history methods. The separate integrated PostgreSQL fixture creates a real isolated synthetic Investigation and persists actual frozen packets; it is not linked to the public demo or live data. See final acceptance report for artifact links and current CI status.

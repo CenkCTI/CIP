@@ -393,3 +393,24 @@ Date: 2026-12-04. Same Draft PR #102. Owner authorized 3.1J; no 3.1K implementat
 ### 3.1J final observed validation
 
 API/selection CI verify complete: 103/103 targeted tests, 22 files, TypeScript, lint 0 errors/45 existing warnings, production build successful. Full regression 47369038575 passed: 1624 passed, 12 skipped, 256 files passed/5 skipped, production build successful. Final-code preview cip-ev1pxevmz-cengo1.vercel.app READY. Last observed job statuses: 47369038717: verify in_progress, browser success; 47369038571: postgres in_progress, verify success; 47368864034: browser in_progress, verify success.  Real authenticated remote integration and migrations 100/101 remain pending; stop before 3.1K.
+
+
+---
+
+## Phase 3.1K — Security, performance and final acceptance
+
+**Status: implemented but partially validated.** Owner authorized final acceptance, explicitly prohibited merge without approval. See [final acceptance report](PREVIEW_3_1_FINAL_ACCEPTANCE.md), [output contract](PREVIEW_3_1_ANALYTICAL_OUTPUT_CONTRACT.md), [security and export](PREVIEW_3_1_SECURITY_AND_EXPORT.md). All twelve phase implementations are present; release gate remains open.
+
+### Changes / architecture
+Historical navigation fail-closed, projection indexing, QIC accessible tab selection, paged ISC timeline, optional visualization error boundary, export sanitization and 512 KiB limit, API security regression, integrated real canonical database and renderer fixture, near-limit and responsive test gate. Existing canonical writers and semantics preserved, no new migration in K. Principal files and commit list in final report.
+
+### Analytical output and tests
+- Earlier complete K verify run [47371760829](https://github.com/CenkCTI/CIP/actions/runs/47371760829), commit b52ee9d: 5/5 hardening tests, full regression **1629 passed, 13 skipped**, 257 files passed/6 skipped; typecheck, lint (0 errors, 45 existing warnings), production build passed. One skipped test is the explicitly gated real PostgreSQL integration, separately executed in the database job. Initial combined browser suite: 17 passed, 3 failed due to missing QIC selected-tab accessibility state; fixed in 8a451b5. Initial DB guard rejected a literal-dollar database name; fixed in be47867 without relaxing loopback/name checks.
+- [Integrated PostgreSQL run 47372449205](https://github.com/CenkCTI/CIP/actions/runs/47372449205), commit be47867: fresh and upgrade both passed all migrations and canonical D–J SQL checks, including pre-existing journal reconstruction and isolated project erasure. Integrated fixture and one end-to-end database/renderer test passed in each mode (846 ms and 836 ms for the test body). Six full-schema frozen outputs, KAC mutation, dependency warnings, unchanged original payload/SVG, a seventh newer output, second-owner rejection. [Canonical export files](https://github.com/CenkCTI/CIP/actions/runs/47372449205/artifacts/15858279534) contain real JSON/SVG/HTML files from isolated canonical records, not screenshots or mock storage.
+- The previous ISC UI assertion held a detached DOM region after filter-triggered pagination remount; test now queries the mounted region (8cb7fe0), retaining the expected one observation. This is a test update to the intended UI lifecycle, not removal of the filter assertion.
+- Latest code + test commit 8cb7fe0a89fa1093dc7cf9b2aacaab95c79d5ceb: [final acceptance run 47373109115](https://github.com/CenkCTI/CIP/actions/runs/47373109115), observed at report cutoff: verify failure, browser success, postgres success. Check that run for final conclusions, not a prior green check.
+- Earlier complete browser evidence for I: [24 real export files](https://github.com/CenkCTI/CIP/actions/runs/47364695973/artifacts/15855664002); J: [frozen output files](https://github.com/CenkCTI/CIP/actions/runs/47368264348/artifacts/15856578965). First K browser evidence [47371760829 artifact](https://github.com/CenkCTI/CIP/actions/runs/47371760829/artifacts/15860181053) includes failure evidence; it is not a clean acceptance artifact. Final K browser job uploads its own screenshots, viewport measurements and downloads.
+- Legacy Phase 2.1A job [47372449582](https://github.com/CenkCTI/CIP/actions/runs/47372449582) failed before tests because PostgreSQL cluster '16 main' does not exist. This pre-existing infrastructure problem is not represented as a product regression or a passing test; do not silently disable the job. The dedicated K DB job uses its own PG16 service.
+
+### Security / known issues
+Authenticated remote browser/API, actual second-account login, manual readability/accessibility, live migration 100/101 approval/configuration and rollout remain pending. No remote writes. No merge. Existing legacy PostgreSQL cluster installation failure is disclosed. Next: finish release gate only with authorized isolated environment and explicit owner approval.

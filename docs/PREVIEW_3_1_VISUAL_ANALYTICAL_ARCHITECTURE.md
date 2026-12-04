@@ -53,3 +53,7 @@ The Structured Analysis directory calls owner-scoped overview queries using exis
 
 ## Phase 3.1J — Historical reconstruction and frozen output persistence
 Migration 101 provides owner-checked canonical historical bundle resolver from journal prefix or exact judgment version/basis and service-only commit with exact source token. The application reconstructs approved saved-only projections, then server preview/confirmation resolves identical canonical content and persists a strict portable packet plus internal selected/excluded reference mapping. RLS owner reads, revoked direct writes, immutable history trigger and project cascade deletion. Source current freshness is a separate read; frozen renderer uses stored packet only. No current-data substitution or new report/editor dependencies. Frozen contract renderer/schema version 1; semantic rather than cross-browser byte-identical image reproducibility.
+
+
+## Phase 3.1K — Final hardening
+Historical record and ACH lookup maps, KAC/ISC indexed grouping, bounded ISC timeline pages retaining full domain, optional visual/output error boundary preserving canonical Records, QIC accessible selected tab. No canonical writer or data-authority replacement. See [final acceptance](PREVIEW_3_1_FINAL_ACCEPTANCE.md) and [output contract](PREVIEW_3_1_ANALYTICAL_OUTPUT_CONTRACT.md). Integrated PostgreSQL acceptance links all six methods, persists full frozen packets using canonical resolver and renderer, and verifies freshness independently.
