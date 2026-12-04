@@ -85,4 +85,47 @@ do $test$ begin
  begin perform count(*) from public.structured_frozen_outputs;raise exception 'anon read allowed';exception when insufficient_privilege then null;end;
 end $test$;
 reset role;
+-- On upgrade, the historical journal predates migration 101.
+set role authenticated;
+select set_config('request.jwt.claim.sub','b1000000-0000-4000-8000-000000000001',false);
+do $test$
+declare p uuid:='b2000000-0000-4000-8000-000000000001'; s uuid;
+begin
+ select id into s from public.structured_analysis_sessions where project_id=p and title='PREVIEW31J preupgrade revised';
+ if s is not null then
+  assert public.structured_history_read_v1(p,'SESSION',s,1)->'session'->>'scope'='Original scope';
+  assert public.structured_history_read_v1(p,'SESSION',s,2)->'session'->>'scope'='New scope';
+  raise notice 'PREVIEW_31J_PREEXISTING_JOURNAL_ACCEPTED';
+ end if;
+end $test$;
+reset role;
+
+-- Project-level privacy erasure in a disposable project without unrelated baseline references.
+insert into public.projects(id,owner_id,name,research_type,priority) values
+ ('b2000000-0000-4000-8000-000000000031','b1000000-0000-4000-8000-000000000001','PREVIEW31J erasure fixture','CTI','MEDIUM');
+set role authenticated;
+select set_config('request.jwt.claim.sub','b1000000-0000-4000-8000-000000000001',false);
+do $test$
+declare p uuid:='b2000000-0000-4000-8000-000000000031'; s uuid; b jsonb; d jsonb;
+begin
+ select session_id into s from public.structured_save_v1(p,null,null,gen_random_uuid(),
+ '{"op":"CREATE","data":{"method":"SB","title":"Erasure synthetic history","question":"Can project erasure cascade?","questionId":null,"objective":"","scope":"","limitations":"","status":"DRAFT","reviewOn":null}}');
+ b:=public.structured_history_read_v1(p,'SESSION',s,1);
+ d:=jsonb_build_object('contract','citem.analytical-output.v1','captureMode','FROZEN','schemaVersion',1,'population',1,'outputId',gen_random_uuid(),'createdAt',clock_timestamp(),'type','Erasure fixture','source',jsonb_build_object('method','SB','revision',1),'rows',jsonb_build_array(jsonb_build_object('title','Original metadata')));
+ insert into preview31j_fixture values('SESSION',s,1,b->>'token',d,b,jsonb_build_object('included',jsonb_build_array(jsonb_build_object('ref','R0001','key','metadata')),'excluded','[]'::jsonb));
+end $test$;
+reset role;
+set role service_role;
+do $test$
+declare f record;
+begin
+ select * into f from preview31j_fixture where r=1;
+ perform public.structured_frozen_commit_v1('b2000000-0000-4000-8000-000000000031','b1000000-0000-4000-8000-000000000001',f.k,f.s,f.r,f.token,f.packet,f.selection);
+end $test$;
+reset role;
+delete from public.projects where id='b2000000-0000-4000-8000-000000000031';
+do $test$ begin
+ assert not exists(select 1 from public.structured_frozen_outputs where project_id='b2000000-0000-4000-8000-000000000031');
+ assert not exists(select 1 from public.structured_analysis_revisions where project_id='b2000000-0000-4000-8000-000000000031');
+end $test$;
 select 'PREVIEW_31J_POSTGRES_ACCEPTED' as result;

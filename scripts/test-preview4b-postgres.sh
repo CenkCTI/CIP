@@ -52,6 +52,9 @@ while IFS= read -r file; do
   if [[ "$MODE" == upgrade && "$(basename "$file")" == 202612020093_* ]]; then
     "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview4b-postgres-fixture.sql"
   fi
+  if [[ "$MODE" == upgrade && "$(basename "$file")" == 202612040101_* ]]; then
+    "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview31j-preupgrade.sql"
+  fi
   echo "APPLY $(basename "$file")"
   "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$file" >/dev/null
 done < <(find "$ROOT/supabase/migrations" -maxdepth 1 -name '*.sql' | LC_ALL=C sort)
