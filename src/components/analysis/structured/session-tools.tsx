@@ -31,6 +31,14 @@ export function MaterialContext({ material }: { material?: Material | null }) {
     {material.source?.title && <div><dt className="inline text-stone-400">Source </dt><dd className="inline">{material.source.title}</dd></div>}
     {material.type === "SOURCE_CLAIM_ASSERTION" && <div><dt className="inline text-stone-400">Reporting lineage </dt>
       <dd className="inline">{material.lineage === null ? "Unavailable or beyond preview limit" : material.lineage.map(([, relation]) => label(relation)).join(", ") || "No recorded relation"}</dd></div>}
+    {material.type === "MITRE" && material.attack && <div><dt className="inline text-stone-400">Technique mapping context </dt>
+      <dd className="inline">{material.attack.mappingCount??0} explicit annotation mapping{material.attack.mappingCount===1?"":"s"}{material.attack.mappingsTruncated?" · first 100 shown":""}. Mapping is not an observed assessment.</dd></div>}
+    {material.type === "BEHAVIOR_ASSESSMENT" && material.attack && <>
+      <div><dt className="inline text-stone-400">Pinned assessment </dt><dd className="inline">Revision {material.attack.assessmentRevision} · {label(material.status??"")} · {material.attack.scope}</dd></div>
+      <div><dt className="inline text-stone-400">Assessment context </dt><dd className="inline">{material.attack.context}</dd></div>
+      {material.attack.reviewRequired&&<div className="font-semibold text-amber-300">Assessment itself requires provenance review</div>}
+      <div className="text-stone-500">This is an analytical interpretation, not taxonomy, source quality, confidence, independent confirmation or attribution.</div>
+    </>}
   </dl>;
 }
 

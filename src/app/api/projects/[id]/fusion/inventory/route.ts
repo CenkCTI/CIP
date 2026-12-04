@@ -4,6 +4,7 @@ import { NextRequest,NextResponse } from "next/server";
 import { z } from "zod";
 import { requireOwnedProject } from "@/lib/projects/ownership";
 import type { FusionInventoryItem } from "@/lib/fusion/types";
+import { loadFusionAttackProvenance } from "@/lib/fusion/attack-provenance";
 
 const recordTypes=z.enum([
  "SOURCE","SOURCE_ASSET","SOURCE_NOTE","ANNOTATION","SOURCE_CLAIM","ATTRIBUTION_CLAIM",
@@ -25,6 +26,16 @@ export async function GET(req:NextRequest,{params}:{params:Promise<{id:string}>}
   const context=await requireOwnedProject(projectId);
   const {supabase}=context;
   const q=req.nextUrl.searchParams;
+  if(q.get("mode")==="document"){
+   const type=q.get("type")||"",term=scrub(q.get("q")??""),page=pageOf(q.get("page"));
+   if(type&&!recordTypes.safeParse(type).success)return NextResponse.json({error:"Invalid record type"},{status:400,headers:{"Cache-Control":"private, no-store"}});
+   let request=supabase.from("fusion_inventory_items").select("record_id,record_type,title,summary",{count:"exact"}).eq("project_id",projectId);
+   if(type)request=request.eq("record_type",type);
+   if(term)request=request.ilike("title",`%${term}%`);
+   const result=await request.order("title").order("record_type").order("record_id").range((page-1)*25,page*25-1);
+   if(result.error)throw Error("Unable to load authorized document references");
+   return NextResponse.json({items:(result.data??[]).map(row=>({id:row.record_id,type:row.record_type,title:String(row.title??"Untitled").slice(0,500),summary:String(row.summary??"").slice(0,300)})),total:result.count??0,page},{headers:{"Cache-Control":"private, no-store"}});
+  }
   if(q.get("mode")==="lookup"){
    const kind=kinds.parse(q.get("kind"));
    const {table,field}=config[kind];
@@ -64,7 +75,7 @@ export async function GET(req:NextRequest,{params}:{params:Promise<{id:string}>}
    ...(kind==="SOURCE"?item.source_ids:kind==="GAP"?item.gap_ids:item.requirement_ids)
   ])];
   const relatedIds=recordType!=="ANNOTATION"?[...new Set(item.annotation_ids)].sort():[];
-  const [relatedQuality,sources,gaps,requirements,sourceReview]=await Promise.all([
+  const [relatedQuality,sources,gaps,requirements,sourceReview,attackProvenance]=await Promise.all([
    loadAnnotationQuality(context,relatedIds.slice(0,100)),
    idsByKind("SOURCE").length?supabase.from("sources").select("id,title").eq("project_id",projectId)
     .in("id",idsByKind("SOURCE")):Promise.resolve({data:[],error:null}),
@@ -72,7 +83,8 @@ export async function GET(req:NextRequest,{params}:{params:Promise<{id:string}>}
     .in("id",idsByKind("GAP")):Promise.resolve({data:[],error:null}),
    idsByKind("REQUIREMENT").length?supabase.from("collection_requirements").select("id,requirement").eq("project_id",projectId)
     .in("id",idsByKind("REQUIREMENT")):Promise.resolve({data:[],error:null}),
-   recordType==="SOURCE"?supabase.from("sources").select("review_status").eq("project_id",projectId).eq("id",recordId).single():Promise.resolve({data:null,error:null})
+   recordType==="SOURCE"?supabase.from("sources").select("review_status").eq("project_id",projectId).eq("id",recordId).single():Promise.resolve({data:null,error:null}),
+   loadFusionAttackProvenance(context,recordType,recordId),
   ]);
   if(sources.error||gaps.error||requirements.error||sourceReview.error)throw Error("Unable to resolve assignment names");
   const labels:Record<string,string>={};
@@ -88,7 +100,7 @@ export async function GET(req:NextRequest,{params}:{params:Promise<{id:string}>}
     ? await supabase.from("structured_analysis_sessions").select("id,title,method,status").eq("project_id",projectId)
       .in("id",analysisIds).order("updated_at",{ascending:false})
     : {data:[]};
-  return NextResponse.json({item,usedInAnalysis:usedInAnalysis.data??[],relatedQuality,relatedTruncated:relatedIds.length>100,reviewStatus:sourceReview.data?.review_status??null,manual:entries,
+  return NextResponse.json({item,usedInAnalysis:usedInAnalysis.data??[],relatedQuality,relatedTruncated:relatedIds.length>100,reviewStatus:sourceReview.data?.review_status??null,manual:entries,attackProvenance,
    countries:linkRows.map(l=>({
     id:l.id,country_iso2:countryIndex[l.investigation_country_id]??null,
     relation_type:l.relation_type,rationale:l.rationale

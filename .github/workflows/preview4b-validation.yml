@@ -1,0 +1,66 @@
+name: PREVIEW-4B queue and mapping validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lib/processing/**'
+      - 'src/lib/attack/**'
+      - 'src/components/attack/**'
+      - 'src/app/projects/**'
+      - 'src/components/investigations/**'
+      - 'supabase/migrations/*preview4*'
+      - 'scripts/*preview4b*'
+      - 'tests/*preview4*'
+      - '.github/workflows/preview4b-validation.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Generate authoritative mapping seed
+        run: |
+          node scripts/generate-preview4b-mapping-seed.mjs > "$RUNNER_TEMP/preview4b-seed.sql"
+          node --input-type=module -e 'import {readFileSync} from "node:fs";import assert from "node:assert/strict";const seed=readFileSync(process.env.RUNNER_TEMP+"/preview4b-seed.sql","utf8");const sql=readFileSync("supabase/migrations/202612020094_preview4b_attack_mapping.sql","utf8");assert(sql.includes(seed),"Database seed must exactly match installed catalog");'
+      - run: npm test -- tests/preview4b-processing-queue.test.ts tests/preview4b-mapping.test.ts tests/preview4b-mapping-panel.test.tsx tests/investigation-workspace-nav.test.ts tests/stage3-source-reader-processing.test.ts tests/preview4c-fusion.test.ts tests/preview4d-behavior.test.ts tests/preview4e-structured.test.ts tests/preview4f-profiles.test.tsx tests/preview4g-navigator.test.ts tests/preview4h-matrix-picker.test.ts tests/preview4h-matrix-picker-ui.test.tsx
+      - run: npm run typecheck
+      - run: npm run lint
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-preview4b-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: local-preview4b-test-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+      - run: bash scripts/test-preview4b-postgres.sh fresh
+      - run: bash scripts/test-preview4b-postgres.sh upgrade

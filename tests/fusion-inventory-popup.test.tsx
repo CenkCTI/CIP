@@ -30,7 +30,7 @@ const item:FusionInventoryItem={
  assigned_gap_ids:[],assigned_requirement_ids:[]
 };
 const filters:FusionInventoryFilters={
- q:"",type:"",source:"",gap:"",requirement:"",country:"",state:"",group:"source",page:1,sort:"updated_at"
+ q:"",type:"",source:"",gap:"",requirement:"",country:"",state:"",attack:"",group:"source",page:1,sort:"updated_at"
 };
 function fakeFetch(){
  let manual:{id:string;assignment_kind:string;assigned_id:string;rationale:string|null;created_at:string;updated_at:string}[]=[];

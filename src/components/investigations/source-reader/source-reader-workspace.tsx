@@ -511,6 +511,7 @@ export function SourceReaderWorkspace({
   sourceClaimAssertions,
   processingOptions,
   initialFocusedAnnotationId,
+  initialProcessingAnnotationId,
   annotationQuality,
   embedded = false,
   onChanged,
@@ -542,6 +543,7 @@ export function SourceReaderWorkspace({
     source_claim: Row[];
   };
   initialFocusedAnnotationId?: string | null;
+  initialProcessingAnnotationId?: string | null;
   annotationQuality?: Record<string, AnnotationQuality> | null;
   embedded?: boolean;
   onChanged?: () => void;
@@ -1180,6 +1182,7 @@ export function SourceReaderWorkspace({
                           options={processingOptions}
                           aiCandidate={aiReview?.annotationId === id ? aiReview.candidate : null}
                           compact={!expanded}
+                          initiallyOpen={initialProcessingAnnotationId === id}
                           onChanged={onChanged}
                         />
                       ) : null}

@@ -1,5 +1,8 @@
 "use client";
 
+import { AttackMatrixPicker } from "@/components/attack/attack-matrix-picker";
+import { FusionDocumentPicker } from "@/components/fusion/fusion-document-picker";
+import { insertAttackReferences,insertFusionReferences } from "@/lib/attack/editor-insert";
 import { useMemo, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { WorkspaceExplorer, type ExplorerFolder } from "@/components/document-workspace/workspace-explorer";
@@ -81,7 +84,7 @@ export function NotesWorkspace({ projectId, folders, notes, activeNoteId }: Prop
     content: initialContent,
     editorProps: {
       attributes: {
-        class: "min-h-[520px] px-8 pb-24 pt-6 text-[15px] leading-7 text-slate-200 outline-none [&_h1]:mb-4 [&_h1]:mt-7 [&_h1]:text-3xl [&_h1]:font-bold [&_h1]:text-white [&_h2]:mb-3 [&_h2]:mt-6 [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:text-white [&_h3]:mb-2 [&_h3]:mt-5 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:text-slate-100 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:border-l-2 [&_blockquote]:border-amber-600 [&_blockquote]:pl-4 [&_blockquote]:text-slate-400 [&_pre]:overflow-x-auto [&_pre]:rounded [&_pre]:bg-slate-950 [&_pre]:p-3",
+        class: "min-h-[520px] px-8 pb-24 pt-6 text-[15px] leading-7 text-slate-200 outline-none [&_h1]:mb-4 [&_h1]:mt-7 [&_h1]:text-3xl [&_h1]:font-bold [&_h1]:text-white [&_h2]:mb-3 [&_h2]:mt-6 [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:text-white [&_h3]:mb-2 [&_h3]:mt-5 [&_h3]:text-xl [&_h3]:font-semibold [&_h3]:text-slate-100 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:border-l-2 [&_blockquote]:border-amber-600 [&_blockquote]:pl-4 [&_blockquote]:text-slate-400 [&_pre]:overflow-x-auto [&_pre]:rounded [&_pre]:bg-slate-950 [&_pre]:p-3 [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-slate-700 [&_td]:p-2 [&_th]:border [&_th]:border-slate-700 [&_th]:p-2",
       },
     },
     onUpdate: ({ editor: updated }) => setContent(updated.getJSON()),
@@ -132,6 +135,7 @@ export function NotesWorkspace({ projectId, folders, notes, activeNoteId }: Prop
                 <SaveState status={autosave.status} retry={() => void autosave.retry()} />
               </div>
               <Toolbar editor={editor} />
+              <div className="flex flex-wrap gap-2 border-b border-slate-800 px-4 py-2"><AttackMatrixPicker projectId={projectId} mode="document" label="Insert ATT&CK TTP table" onInsert={rows=>insertAttackReferences(editor,rows)}/><FusionDocumentPicker projectId={projectId} onInsert={(rows,summary)=>insertFusionReferences(editor,rows,summary)}/></div>
               <div className="mx-auto max-w-4xl"><EditorContent editor={editor} /></div>
             </>
           )}

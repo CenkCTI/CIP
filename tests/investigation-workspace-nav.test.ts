@@ -26,6 +26,7 @@ const destinations = [
   ["01 — Collection & Validation", [
     ["collection", "/collection"],
     ["sources", "/sources"],
+    ["processing", "/processing"],
     ["source-claims", "/source-claims"],
   ]],
   ["02 — Analysis & Reporting", [

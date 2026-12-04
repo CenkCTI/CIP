@@ -20,13 +20,33 @@ export type FusionInventoryItem = {
   assigned_source_ids: string[];
   assigned_gap_ids: string[];
   assigned_requirement_ids: string[];
+  attack_ids?: string[];
 };
 export type FusionGroupKind = "source" | "all" | "gap" | "requirement" | "type" | "country";
 export const fusionGroupKinds: FusionGroupKind[] = ["source","all","gap","requirement","type","country"];
 export type FusionInventoryGroup = { key: string; label: string; items: FusionInventoryItem[] };
 export type FusionInventoryFilters = {
   q:string; type:string; source:string; gap:string; requirement:string;
-  country:string; state:string; credibility?:string; group:FusionGroupKind; page:number; sort:string;
+  country:string; state:string; credibility?:string; attack:string; group:FusionGroupKind; page:number; sort:string;
+};
+
+export type FusionAttackOfficialReference = {
+  status:string;attackId:string;name:string;description:string;officialUrl:string;
+  releaseVersion:string;sourceVersion:string;tactics:string[];platforms:string[];
+  parentAttackId:string|null;revoked:boolean;deprecated:boolean;
+};
+export type FusionAttackMapping = {
+  outputId:string;annotationId:string;sourceId:string;sourceTitle:string;page:number|null;
+  sourceWording:string;outputAction:string;mappingOrigin:string;mappingContext:string|null;
+  mappingRationale:string|null;catalogRelease:string|null;createdAt:string;
+  investigationTechniqueId:string;investigationTechniqueName:string;attackId:string;
+  official:FusionAttackOfficialReference|null;quality:Record<string,unknown>|null;
+};
+export type FusionAttackProvenance = {
+  ready:boolean;catalogAvailable:boolean;mappings:FusionAttackMapping[];mappingCount:number;
+  distinctSourceCount:number;truncated:boolean;techniqueAttackId:string|null;techniqueOfficial:FusionAttackOfficialReference|null;
+  associatedEntities:{type:"ACTOR"|"CAMPAIGN"|"MALWARE";id:string;label:string}[];
+  assessmentReady?:boolean;behaviorAssessments?:{assessmentId:string;reviewId:string;techniqueId:string;status:string;context:string;revision:number;reviewRequired:boolean}[];
 };
 export function inventoryDetailUrl(projectId:string, item:Pick<FusionInventoryItem, "record_type" | "record_id" | "source_ids" | "metadata">):string {
   const root=`/projects/${projectId}`;

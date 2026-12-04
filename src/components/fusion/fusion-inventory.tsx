@@ -1,4 +1,5 @@
 "use client";
+import { AttackMatrixPicker } from "@/components/attack/attack-matrix-picker";
 import { AnnotationCredibilitySummary } from "@/components/analysis/annotation-credibility-panel";
 import type { AnnotationQuality } from "@/lib/analysis/annotation-credibility/schema";
 import { informationCredibilityGrades } from "@/lib/analysis/credibility/schema";
@@ -19,9 +20,10 @@ const GROUPS:[FusionGroupKind,string][]=[
 ];
 const Badge=({children}:{children:React.ReactNode})=><span className="rounded border border-stone-700/70 bg-[#181e22] px-2 py-0.5 text-[11px] text-stone-300">{children}</span>;
 const fmt=(x:string)=>{const d=new Date(x);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString();};
-export function FusionInventory({projectId,items,count,labels,filters,assignmentReady=true,focusedItem=null,annotationQuality,credibilityFilterUnavailable=false}:{
+export function FusionInventory({projectId,items,count,labels,filters,assignmentReady=true,focusedItem=null,annotationQuality,credibilityFilterUnavailable=false,attackFilterUnavailable=false}:{
  projectId:string;items:FusionInventoryItem[];count:number;labels:Labels;filters:FusionInventoryFilters;
  annotationQuality?:Record<string,AnnotationQuality>|null;credibilityFilterUnavailable?:boolean;
+ attackFilterUnavailable?:boolean;
  assignmentReady?:boolean;focusedItem?:FusionInventoryItem|null
 }){
  const [selected,setSelected]=useState<FusionInventoryItem|null>(focusedItem);
@@ -39,10 +41,11 @@ export function FusionInventory({projectId,items,count,labels,filters,assignment
    <div><p className="citem-label">Investigation / Fusion</p>
     <h1 className="mt-1 text-2xl font-semibold text-[#e8e1d6]">Evidence Inventory</h1>
     <p className="mt-1 text-xs text-stone-500">Canonical investigation records · Source reporting is not an analyst assessment</p></div>
-   <div className="text-right text-xs text-stone-400"><strong className="text-lg text-amber-300">{count.toLocaleString()}</strong><span className="block">unique matching records</span></div>
+   <div className="flex items-center gap-3"><AttackMatrixPicker projectId={projectId} label="Add TTPs from ATT&CK matrix"/><div className="text-right text-xs text-stone-400"><strong className="text-lg text-amber-300">{count.toLocaleString()}</strong><span className="block">unique matching records</span></div></div>
   </header>
   {!assignmentReady&&<p role="status" className="rounded border border-amber-900 bg-[#2b2119] p-3 text-sm text-amber-200">Existing Inventory remains readable. Inline assignments require Supabase migration 076 before editing.</p>}
   {credibilityFilterUnavailable && <p role="status" className="card text-amber-300">Annotation credibility filter unavailable. Showing records with the other active filters.</p>}
+  {attackFilterUnavailable && <p role="status" className="card text-amber-300">ATT&amp;CK filter unavailable because PREVIEW-4C migration 095 is not installed. Results below are not filtered by technique.</p>}
   {filters.credibility && !credibilityFilterUnavailable && <p className="text-xs text-stone-400">Credibility filters search annotations only and override Record type.</p>}
   <form className="rounded border border-stone-800 bg-[#111518] p-3" action={`/projects/${projectId}/fusion`} method="get">
     <input type="hidden" name="view" value="inventory"/>
@@ -69,6 +72,9 @@ export function FusionInventory({projectId,items,count,labels,filters,assignment
        <select name="state" defaultValue={filters.state} className="mt-1 w-full rounded border border-stone-700 bg-[#101417] px-2 py-2 text-stone-100">
         <option value="">Any state</option>{["UNPROCESSED","PROCESSED","IGNORED"].map(v=><option key={v}>{v}</option>)}
        </select></label>
+      <label className="text-xs text-stone-400">ATT&amp;CK ID
+       <input name="attack" maxLength={13} placeholder="T1059.001" defaultValue={filters.attack}
+        className="mt-1 w-full rounded border border-stone-700 bg-[#101417] px-2 py-2 font-mono uppercase text-stone-100"/></label>
       <label className="text-xs text-stone-400">Source UUID (optional)
        <input name="source" defaultValue={filters.source} placeholder="Source identifier" className="mt-1 w-full rounded border border-stone-700 bg-[#101417] px-2 py-2 text-stone-100"/></label>
       <label className="text-xs text-stone-400">Gap UUID (optional)
@@ -107,7 +113,9 @@ export function FusionInventory({projectId,items,count,labels,filters,assignment
              {annotationQuality[item.record_id].source_reliability_stale && " · Re-evaluation required"}
              {annotationQuality[item.record_id].reviewed_at && ` · Reviewed ${fmt(annotationQuality[item.record_id].reviewed_at!)}`}
            </span>}
-         </span>}</span>
+         </span>}
+         {Boolean(item.attack_ids?.length)&&<span className="mt-1 flex flex-wrap gap-1">{item.attack_ids?.map(id=><span key={id} className="rounded border border-stone-700 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">{id}</span>)}</span>}
+        </span>
         <span className="hidden truncate text-xs text-stone-400 sm:block">{item.source_ids.length?
           (labels.source[item.source_ids[0]]||"Source")+(item.source_ids.length>1?` +${item.source_ids.length-1}`:""):
           "Independent"}</span>
