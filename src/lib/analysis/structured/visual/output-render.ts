@@ -30,7 +30,7 @@ export function renderSvg(input:AnalyticalOutput){
  const text=(x:number,top:number,s:string,size:number,color:string,bold=false)=>parts.push('<text x="'+x+'" y="'+top+'" fill="'+color+'" font-family="monospace" font-size="'+size+'"'+(bold?' font-weight="bold"':'')+'>'+escape(s)+'</text>');
  const block=(s:string,size=16,color=t.text,bold=false,x=pad,w=inner)=>{
   const lines=wrapText(s,Math.max(4,Math.floor(w/(size*.9))));
-  for(const line of lines){y+=size+5;text(x,y,line,size,color,bold);}
+  for(const line of lines){y+=size+5;if(y>MAX_EXPORT_HEIGHT-100)throw Error("Selected section exceeds the safe visual size. Choose fewer records or a different visualization; no content was cropped.");text(x,y,line,size,color,bold);}
   y+=4;
  };
  const rule=()=>{y+=8;parts.push('<line x1="'+pad+'" y1="'+y+'" x2="'+(width-pad)+'" y2="'+y+'" stroke="'+t.border+'"/>');y+=10;};

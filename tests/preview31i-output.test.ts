@@ -15,7 +15,7 @@ describe("3.1I portable analytical outputs",()=>{
  it("escapes markup, removes private URLs and UUIDs, uses no active SVG/HTML content",()=>{
   const s=outputFixtures()[0]!,c=s.candidates[0],x={...settings,title:'<script>alert("x")</script>',caption:'<img onerror=alert(1)> https://private.example/storage/v1/object/secret abc 00000000-0000-4000-8000-000000000001 password=verysecret'};
   const o=buildOutput(s,c,x,stamp,id),svg=renderSvg(o).svg,html=renderHtml(o),json=renderJson(o);
-  expect(svg).toContain("&lt;script&gt;");expect(html).toContain("&lt;img");expect(svg).not.toMatch(/<script|<foreignObject|<image|<a\s|onerror=/i);
+  expect(svg).toContain("&lt;script&gt;");expect(html).toContain("&lt;img");expect(svg).not.toMatch(/<script|<foreignObject|<image|<a\s|<[^>]+\sonerror\s*=/i);
   expect(html).not.toMatch(/<script|<img|<iframe/i);expect(json).not.toContain("private.example");expect(json).not.toContain("verysecret");expect(json).not.toContain("00000000-0000-4000-8000-000000000001");
  });
  it("keeps all population references with explicit exclusions and rejects missing rationale",()=>{
