@@ -9,7 +9,7 @@ const safe=(input:AnalyticalOutput)=>analyticalOutputSchema.parse(input);
 const human=(s:string)=>s.replaceAll("_"," ");
 const groups=(o:AnalyticalOutput)=>["FILTER","ANALYST","OTHER_SECTION"].map(reason=>({reason,refs:o.excluded.filter(x=>x.reason===reason).map(x=>x.ref)})).filter(g=>g.refs.length);
 const metadata=(o:AnalyticalOutput)=>[
- ["Output identity",o.outputId],["Type / method",o.type+" · "+o.source.method],["Source analysis",o.source.title],["Source revision",String(o.source.revision)],["Source saved/updated",o.source.updatedAt],["Created at",o.createdAt],["Schema",o.contract+" · schema "+o.schemaVersion],["Appearance",o.appearance],["Analytical question",o.question],["Scope",o.scope],["Caption",o.caption||"Not recorded"],["Population",o.rows.length+" included of "+o.population+" · section "+o.section.number+" of "+o.section.total],...o.filters.map(f=>["Filter / "+f.label,f.value]),
+ ["Output identity",o.outputId],["Capture mode",o.captureMode??"LIVE"],["Type / method",o.type+" · "+o.source.method],["Source analysis",o.source.title],["Source revision",String(o.source.revision)],["Source saved/updated",o.source.updatedAt],["Created at",o.createdAt],["Schema",o.contract+" · schema "+o.schemaVersion],["Appearance",o.appearance],["Analytical question",o.question],["Scope",o.scope],["Caption",o.caption||"Not recorded"],["Population",o.rows.length+" included of "+o.population+" · section "+o.section.number+" of "+o.section.total],...o.filters.map(f=>["Filter / "+f.label,f.value]),
 ];
 const dateNum=(s:string)=>Date.parse(s+"T00:00:00Z");
 export const MAX_EXPORT_WIDTH=1440,MAX_EXPORT_HEIGHT=8192;
