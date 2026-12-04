@@ -55,7 +55,7 @@ export function projectIsc(session:AnalysisSession,entries:readonly AnalysisEntr
    const p=signpostSchemas.OBSERVATION.safeParse(pick(o.data,observationKeys));
    if(!p.success||p.data.observedOn&&p.data.from&&p.data.through&&(p.data.observedOn<p.data.from||p.data.observedOn>p.data.through))return invalid;
    const dr=rev.safeParse(o.data.signpostRevision).success?Number(o.data.signpostRevision):null;
-   observations.push({...p.data,id:o.id,revision:o.revision,recordedAt:o.updated_at,definitionRevision:dr,definition:dr?byRevision.get(dr)??null:null,archivedSignpost:e.archived,review:dr!==null&&dr!==d.revision||dependencyReview===true?"REQUIRED":dr===null||dependencyReview===null||e.archived?"UNKNOWN":"NO_CHANGE_RECORDED"});
+   observations.push({...p.data,id:o.id,revision:o.revision,recordedAt:o.updated_at,definitionRevision:dr,definition:dr?byRevision.get(dr)??null:null,archivedSignpost:e.archived,review:dr!==null&&dr!==d.revision||dependencyReview===true?"REQUIRED":dr===null||!byRevision.has(dr)||dependencyReview===null||e.archived?"UNKNOWN":"NO_CHANGE_RECORDED"});
   }
   observations.sort(chronological);
   // Current means last recorded immutable observation, not latest event date.
@@ -65,6 +65,7 @@ export function projectIsc(session:AnalysisSession,entries:readonly AnalysisEntr
    if(w?.overdue===true)attention.push("Review overdue");
    if(w?.overdue==null||dependencyReview===null)attention.push("Review status unavailable");
    if(!latest)attention.push("No recorded observation");
+   if(latest&&latest.review==="UNKNOWN")attention.push("Observation review status unavailable");
    if(latest&&latest.coverage!=="ADEQUATE")attention.push("Coverage "+latest.coverage.replaceAll("_"," ").toLowerCase());
    if(dependencyReview===true||latest?.review==="REQUIRED")attention.push("Definition or dependency review required");
    if(latest?.triggerState==="MET"||latest?.triggerState==="PARTIAL")attention.push("Recorded trigger "+latest.triggerState.toLowerCase());

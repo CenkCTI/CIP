@@ -2,7 +2,7 @@
 set role authenticated;
 select set_config('request.jwt.claim.sub','b1000000-0000-4000-8000-000000000001',false);
 do $test$
-declare p uuid:='b2000000-0000-4000-8000-000000000001'; v_source uuid:='b3000000-0000-4000-8000-000000000002';
+declare p uuid:='b2000000-0000-4000-8000-000000000001'; v_source uuid:='b3000000-0000-4000-8000-000000000001';
  s uuid; m uuid; a uuid; b uuid; o uuid; rev integer:=1; d jsonb; definition jsonb; saved jsonb; req uuid:=gen_random_uuid();
 begin
  select session_id into s from public.structured_save_v1(p,null,null,gen_random_uuid(),
