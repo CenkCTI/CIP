@@ -29,3 +29,7 @@ Open /preview31-demo?method=overview from the shared A–H index. Choose a probl
 
 ## Phase 3.1I
 Open /preview31-demo?method=studio from shared A–I index. Choose any of the six methods or go to its Output mode. Configure visualization, title, section, records, filters, caption and theme. Generate output preview, expand exact JSON/provenance, acknowledge inspection and download actual SVG, PNG, JSON and HTML. For ACH Sensitivity Comparison, select excluded evidence and provide rationale. Each section includes explicit excluded references. The 24 synthetic example files from final CI are available at https://github.com/CenkCTI/CIP/actions/runs/47364695973/artifacts/15855664002. No live data or persistence.
+
+
+## Phase 3.1J
+Open /preview31-demo?method=history via shared A–J index. Select method, generate frozen preview, inspect and confirm save, simulate newer source revision, compare original and latest saved revision, reopen synthetic frozen library and download JSON/SVG/PNG/HTML. Frozen payload remains unchanged; freshness updates separately. Demo is in-memory only, reload clears the synthetic library. Real persistence requires migration 101 and server service-role configuration.

@@ -118,3 +118,16 @@ SQL fixtures validate saved relationship scope, exact counts, collection feedbac
     npx playwright test --config=playwright.preview31i.config.ts
 
 Final Chromium run passed 6/6, creating and inspecting 24 real files; artifact https://github.com/CenkCTI/CIP/actions/runs/47364695973/artifacts/15855664002. Tests validate actual file signatures, nonempty pixels, dimensions, revision and record/exclusion population, output identity, no active markup, no API writes, confirmation and preview invalidation. Unit fixtures exercise all methods, redaction/escaping, manual exclusion, theme semantic equality, bounds and unavailable source. Authenticated acceptance pending: navigate actual owned projects, compare selected output to canonical saved revision and dependency provenance, verify second-account denial, inspect visual readability and near-limit cases. Browser export is local, no server write or new migration.
+
+
+## Phase 3.1J acceptance
+    npm test -- tests/preview31j-history.test.ts tests/preview31j-ui.test.tsx tests/preview31j-http.test.ts
+    npm run typecheck
+    npm run lint
+    npm run build
+    bash scripts/test-preview4b-postgres.sh fresh
+    bash scripts/test-preview4b-postgres.sh upgrade
+    npx playwright install --with-deps chromium
+    npx playwright test --config=playwright.preview31j.config.ts
+
+First complete J run passed 100 targeted tests and 4 Chromium downloads. Selection provenance DB fresh/upgrade passed; final pre-existing journal/erasure run status: postgres in_progress, verify success. Latest J verify/browser: verify in_progress, browser in_progress; API mock acceptance targeted passed. Actual authenticated integration remains open: install approved migrations in disposable verified environment, verify service-only writer configuration, create and inspect frozen SB/KAC/Judgment outputs through real routes, refresh from DB, mutate canonical source, verify frozen stored packet/fingerprint unchanged and current warning, cross-project and second account rejection, validate erasure and near-limit behavior. Do not apply unverified remote migration.
