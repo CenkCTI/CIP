@@ -39,7 +39,7 @@ begin
  page2:=public.structured_qic_drilldown_v1(p,s,scope_revision,old->>'token','annotation',null,2);
  assert page1->>'status'='ready' and jsonb_array_length(page1->'rows')=20;
  assert (page2->>'total')::int>=30 and jsonb_array_length(page2->'rows')>=10;
- assert not exists(select 1 from jsonb_array_elements(page1->'rows') a join jsonb_array_elements(page2->'rows') b on a->>'id'=b->>'id');
+ assert not exists(select 1 from jsonb_array_elements(page1->'rows') as p1(item) join jsonb_array_elements(page2->'rows') as p2(item) on p1.item->>'id'=p2.item->>'id');
  for fam in select key from jsonb_each(old->'counts') loop
   for g,n in select key,value::text::bigint from jsonb_each(old->'counts'->fam) loop
    q:=public.structured_qic_drilldown_v1(p,s,scope_revision,old->>'token',fam,g,1);
