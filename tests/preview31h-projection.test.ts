@@ -18,6 +18,7 @@ describe("3.1H investigation overview",()=>{
   p.entries.push({...p.entries[0],id:demoId(99998),project_id:foreign,data:{sessionId:demoId(7106),type:"INFORMS"}});
   p.basis.push({...p.basis[0],version_id:foreign,record_id:demoId(7106)});
   const g=buildOverview(p);expect(g.nodes.some(n=>n.id.includes(foreign))).toBe(false);expect(g.edges.some(e=>e.to===nodeKey("SESSION",demoId(7106)))).toBe(false);
+  expect(overviewFixture().sessions).toHaveLength(6);
  });
  it("bounds graph and includes a selected late focus; counts stay population-wide",()=>{
   const id=nodeKey("SESSION",demoId(8059)),d=overviewDemo(id,true);
