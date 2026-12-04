@@ -31,7 +31,7 @@ function Board({data,output,selected,onSelect,recordLinks}:{data:Ready;output:bo
  const lock=useRef(false);
  const dragged=useRef<string|null>(null);
  const retry=useRef<{key:string;id:string}|null>(null);
- const [uncertain,setUncertain]=useState(false);
+ const [uncertain,setUncertain]=useState(false),[conflict,setConflict]=useState(false);
  const readOnly=output||data.session.archived;
  const busy=pending||(awaitRevision!==null&&data.session.revision<awaitRevision);
  const ideas=useMemo(()=>filterIdeas(data.ideas,query,category,status),[data.ideas,query,category,status]);
@@ -47,7 +47,7 @@ function Board({data,output,selected,onSelect,recordLinks}:{data:Ready;output:bo
  const select=(id:string)=>onSelect(id);
  const switchView=(v:typeof names[number])=>{setView(v);setPage(1);setFocus(null);setMapPage(0);setConversionPage(1);};
  async function save(idea:Idea|undefined,next:IdeaData){
-  if(readOnly||busy||lock.current)return false;
+  if(readOnly||busy||lock.current||conflict)return false;
   let change;
   try{change=ideaChange(idea,next);}catch{setMessage({error:true,text:"Check the idea fields. Evaluated ideas require at least 10 characters of rationale."});return false;}
   const body={sessionId:data.session.id,expected:data.session.revision,change};
@@ -59,7 +59,7 @@ function Board({data,output,selected,onSelect,recordLinks}:{data:Ready;output:bo
    const response=await fetch("/api/projects/"+data.session.projectId+"/analysis/sessions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,requestId:retry.current.id})});
    const result=await response.json();
    if(!response.ok){
-    if(response.status===409){setUncertain(true);setMessage({error:true,text:"Session changed. Reload and reconcile before saving. No local changes were applied."});return false;}
+    if(response.status===409){setConflict(true);setUncertain(true);setMessage({error:true,text:"Session changed. Reload and reconcile before saving. No local changes were applied."});return false;}
     if(response.status>=500){setUncertain(true);setMessage({error:true,text:"Storage outcome uncertain. Retry the same action or reload."});return false;}
     retry.current=null;setUncertain(false);setMessage({error:true,text:typeof result.error==="string"?result.error:"Save rejected."});return false;
    }
@@ -84,7 +84,7 @@ function Board({data,output,selected,onSelect,recordLinks}:{data:Ready;output:bo
   const converted=data.conversions.filter(c=>c.originId===i.id);
   const review= i.data.material.some(id=>data.materials.find(m=>m.id===id)?.review==="REQUIRED")||converted.some(c=>c.originRevision!==i.revision||!c.destination.available);
   const unknown=i.data.material.some(id=>!data.materials.some(m=>m.id===id)||data.materials.find(m=>m.id===id)?.review==="UNKNOWN");
-  return <article key={i.id} draggable={active==="Affinity Board"&&!readOnly&&!busy&&!uncertain} onDragStart={e=>{dragged.current=i.id;e.dataTransfer.setData("text/plain",i.id);e.dataTransfer.effectAllowed="move";}} onDragEnd={()=>{dragged.current=null;}} className={"min-w-0 space-y-2 rounded border p-2 "+(selected===i.id?"border-amber-400 bg-amber-900/20":"border-stone-700")}>
+  return <article key={i.id} draggable={active==="Affinity Board"&&!readOnly&&!busy&&!uncertain} onDragStart={e=>{if(active!=="Affinity Board"||readOnly||busy||uncertain)return;dragged.current=i.id;e.dataTransfer.setData("text/plain",i.id);e.dataTransfer.effectAllowed="move";}} onDragEnd={()=>{dragged.current=null;}} className={"min-w-0 space-y-2 rounded border p-2 "+(selected===i.id?"border-amber-400 bg-amber-900/20":"border-stone-700")}>
    <button type="button" className="block w-full break-words text-left text-sm font-medium underline-offset-2 hover:underline" aria-pressed={selected===i.id} onClick={()=>select(i.id)}>{i.data.statement}</button>
    <p className="text-xs text-stone-400">{human(i.data.category)} · {human(i.data.status)} · Rev {i.revision} · Order {i.data.order}</p>
    {active==="Decision Board"&&<p className="whitespace-pre-wrap break-words text-xs">{i.data.evaluation||"Not evaluated"}</p>}
@@ -103,8 +103,8 @@ function Board({data,output,selected,onSelect,recordLinks}:{data:Ready;output:bo
   <p className="whitespace-pre-wrap break-words text-sm">{data.session.question}</p>
   <p className="whitespace-pre-wrap break-words text-xs text-stone-400">Scope: {data.session.scope||"Not specified"} · Live session revision {data.session.revision}</p>
   <p className="text-xs text-stone-400">Ideas are provisional; retained means prioritized, not true; discarded does not mean disproven. Group containment is not causation or support.</p>
-  {data.session.limitations&&<p className="whitespace-pre-wrap break-words text-xs text-amber-200">Limitations: {data.session.limitations}</p>}
-  {output&&<p className="text-xs text-stone-400">Live output preview only; not a frozen or exported artifact. Filters define the included records.</p>}
+  <p className="whitespace-pre-wrap break-words text-xs text-amber-200">Limitations: {data.session.limitations||"No analyst limitations recorded."}</p>
+  {output&&<p className="text-xs text-stone-400">Live output preview only; not a frozen or exported artifact. Selected scope: {query?"search “"+query+"”":"all idea text"} · {category?human(category):"all categories"} · {status?human(status):"all evaluation states"}.</p>}
   {data.session.archived&&<p className="text-xs text-amber-300">Archived session · Read only</p>}
   <div className="grid gap-2 sm:grid-cols-3">
    <label className="text-xs">Search ideas<input className="field mt-1" value={query} maxLength={100} onChange={e=>{setQuery(e.target.value);resetPage();}}/></label>
@@ -115,18 +115,18 @@ function Board({data,output,selected,onSelect,recordLinks}:{data:Ready;output:bo
   {active==="Quick Idea Board"&&!readOnly&&<form onSubmit={create} className="space-y-2 rounded border border-stone-700 p-3">
    <label className="block text-xs">New speculative idea<input required minLength={3} maxLength={3000} className="field mt-1" value={statement} onChange={e=>setStatement(e.target.value)} disabled={busy}/></label>
    <div className="grid gap-2 sm:grid-cols-2"><label className="text-xs">Initial category<select className="field mt-1" value={initialCategory} onChange={e=>setInitialCategory(e.target.value as IdeaData["category"])}>{ideaCategories.map(x=><option key={x} value={x}>{human(x)}</option>)}</select></label><label className="text-xs">Optional initial group<input className="field mt-1" maxLength={120} value={group} onChange={e=>setGroup(e.target.value)}/></label></div>
-   <button type="submit" className="citem-button" disabled={busy||data.ideas.length>=300}>Add idea</button>
+   <button type="submit" className="citem-button" disabled={busy||conflict||data.ideas.length>=300}>Add idea</button>
   </form>}
-  {message&&<p role={message.error?"alert":"status"} className={message.error?"text-sm text-amber-300":"text-sm text-stone-300"}>{message.text}</p>}
+  {message&&<p role={message.error?"alert":"status"} className={message.error?"text-sm text-amber-300":"text-sm text-stone-300"}>{!message.error&&awaitRevision!==null&&data.session.revision>=awaitRevision?"Saved · Canonical revision "+data.session.revision:message.text}</p>}
   {(uncertain||busy&&!pending)&&<button type="button" className="citem-button-ghost" onClick={()=>window.location.reload()}>Reload and reconcile</button>}
-  {!readOnly&&picked&&<IdeaEditor key={picked.id+":"+picked.revision} idea={picked} busy={busy} save={next=>save(picked,next)} recordHref={recordLinks[picked.id]} conversionHref={recordLinks[picked.id]?.replace("workspace=records","workspace=records&mode=Evaluation")} converted={data.conversions.filter(c=>c.originId===picked.id&&c.targetType===conversionTargets[picked.data.category]).length>0} groups={allGroups.map(g=>g.group)}/>}
+  {!readOnly&&picked&&<IdeaEditor key={picked.id+":"+picked.revision} idea={picked} busy={busy||conflict} save={next=>save(picked,next)} recordHref={recordLinks[picked.id]} conversionHref={recordLinks[picked.id]?.replace("workspace=records","workspace=records&mode=Evaluation")} converted={data.conversions.filter(c=>c.originId===picked.id&&c.targetType===conversionTargets[picked.data.category]).length>0} groups={allGroups.map(g=>g.group)}/>}
   {!ideas.length&&<p className="text-xs text-stone-400">{data.ideas.length?"No ideas match these filters.":"No active ideas recorded."}</p>}
   {active==="Quick Idea Board"&&<><div className="grid gap-2 sm:grid-cols-2">{shown.map(renderCard)}</div>{pager}</>}
   {active==="Affinity Board"&&<><p className="text-xs text-stone-400">Select an idea to move it to a custom group or change its canonical order. Drag a saved card to a group header to move it, or use the keyboard-accessible editor. Group labels exist when at least one idea is saved in them. Order ties are resolved by stable ID. No local board change occurs until the server confirms the save.</p>
    {groups.map(g=><details open key={g.group} className="rounded border border-stone-700 p-2"><summary className="cursor-pointer text-sm font-semibold" onDragOver={e=>{if(dragged.current&&!readOnly&&!busy&&!uncertain){e.preventDefault();e.dataTransfer.dropEffect="move";}}} onDrop={e=>{if(dragged.current){e.preventDefault();moveToGroup(g.group);}}}>{groupName(g.group)} · {g.ideas.length} of {allGroups.find(x=>x.group===g.group)?.ideas.length??0}</summary><div className="mt-2 grid gap-2 sm:grid-cols-2">{shown.filter(i=>i.data.group===g.group).map(renderCard)}</div>{!shown.some(i=>i.data.group===g.group)&&<p className="text-xs text-stone-400">Ideas on another page.</p>}</details>)}{pager}</>}
   {active==="Decision Board"&&<><div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-4">{ideaStatuses.map(state=><section key={state} className="min-w-0 space-y-2 rounded border border-stone-700 p-2"><h4 className="text-sm font-semibold">{human(state)} · {filteredCounts[state]} / {counts[state]}</h4>{shown.filter(i=>i.data.status===state).map(renderCard)}{!shown.some(i=>i.data.status===state)&&<p className="text-xs text-stone-400">{filteredCounts[state]?"Ideas on another page.":"No matching ideas."}</p>}</section>)}</div>{pager}</>}
   {active==="Affinity Map"&&<><div className="flex flex-wrap gap-2"><button className="citem-button-ghost" onClick={()=>{setFocus(null);setMapPage(0);}}>Collapse to groups</button><label className="text-xs">Focus group<select className="field mt-1" value={focus===null?"all":"g:"+focus} onChange={e=>{setFocus(e.target.value==="all"?null:e.target.value.slice(2));setMapPage(0);}}><option value="all">All groups</option>{groups.map(g=><option key={g.group} value={"g:"+g.group}>{groupName(g.group)}</option>)}</select></label><button className="citem-button-ghost" disabled={mapPage===0} onClick={()=>setMapPage(mapPage-1)}>Previous map page</button><button className="citem-button-ghost" disabled={(mapPage+1)*pageSize>=graph.total} onClick={()=>setMapPage(mapPage+1)}>Next map page</button></div>
-   <p className="text-xs text-stone-400">{focus===null?"Group overview; select a group to expand its ideas.":"Expanded group: "+groupName(focus)} · {graph.nodes.length} displayed nodes · {graph.omittedRelated} related references outside this view · {graph.omittedConversions} conversions outside this view.</p>
+   <p className="text-xs text-stone-400">{focus===null?"Group overview; select a group to expand its ideas. Idea links and conversions are hidden at this level.":"Expanded group: "+groupName(focus)+" · "+graph.omittedRelated+" related references and "+graph.omittedConversions+" conversions from displayed ideas outside this view."} · {graph.nodes.length} displayed nodes · Page {mapPage+1} of {Math.max(1,Math.ceil(graph.total/pageSize))}.</p>
    <MapBoundary key={graph.nodes.map(n=>n.id).join("|")}><Suspense fallback={<p role="status">Loading affinity map…</p>}><Graph nodes={graph.nodes} links={graph.edges} onNode={onGraphNode}/></Suspense></MapBoundary>
    <details open><summary className="cursor-pointer text-sm">Accessible map nodes and relationship legend</summary><div className="grid gap-1 sm:grid-cols-2">{graph.nodes.map(n=>n.kind==="question"?<p className="break-words text-xs" key={n.id}>{n.label}</p>:<button className="text-left break-words text-xs text-amber-300 underline" key={n.id} onClick={()=>onGraphNode(n)}>{n.kind} · {n.label}</button>)}</div><ul className="mt-2 max-h-60 overflow-auto space-y-1 text-xs">{graph.edges.map((e,i)=><li className="break-words" key={i}>{graph.nodes.find(n=>n.id===e.from)?.label} → {human(e.role)} → {graph.nodes.find(n=>n.id===e.to)?.label}</li>)}</ul></details></>}
   {active==="Conversion Map"&&<><p className="text-xs text-stone-400">Saved conversion links, not suggested or automatic conversions. Original idea text is read from the pinned journal revision; current revisions are shown separately. Missing targets are not recreated.</p>

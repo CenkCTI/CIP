@@ -36,6 +36,34 @@ describe("brainstorm visual workbench",()=>{
   expect(screen.getByText("RETAINED · 0 / 0")).toBeInTheDocument();
   expect(refresh).not.toHaveBeenCalled();
  });
+ it("moves an idea by drag and drop and only changes the board after a canonical refresh",async()=>{
+  const other:AnalysisEntry={...entry,id:id(4),data:newIdea("Another explanation","Malicious","OTHER",[])};
+  const before=projectBrainstorm(session,[entry,other],new Map(),[]);
+  const fetcher=vi.fn().mockResolvedValue({ok:true,json:async()=>({revision:6,entry_id:id(3)})});vi.stubGlobal("fetch",fetcher);
+  const {rerender}=render(<BrainstormVisual {...props} data={before}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Affinity Board"}));
+  const card=screen.getByRole("button",{name:"A benign explanation"}).closest("article")!;
+  const transfer={setData:vi.fn(),effectAllowed:"",dropEffect:""};
+  fireEvent.dragStart(card,{dataTransfer:transfer});
+  fireEvent.drop(screen.getByText("Malicious · 1 of 1"),{dataTransfer:transfer});
+  await waitFor(()=>expect(refresh).toHaveBeenCalledOnce());
+  expect(JSON.parse(fetcher.mock.calls[0][1].body).change).toMatchObject({entryId:id(3),data:{group:"Malicious",order:1,status:"UNREVIEWED",material:[id(9)]}});
+  expect(screen.getByText("Benign · 1 of 1")).toBeInTheDocument();
+  const after=projectBrainstorm({...session,revision:6},[{...entry,revision:6,data:{...entry.data,group:"Malicious",order:1}},other],new Map(),[]);
+  rerender(<BrainstormVisual {...props} data={after}/>);
+  expect(screen.getByText("Malicious · 2 of 2")).toBeInTheDocument();
+  expect(screen.queryByText("Benign · 1 of 1")).not.toBeInTheDocument();
+ });
+ it("reuses the same request ID when retrying an ambiguous network failure",async()=>{
+  const fetcher=vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce({ok:true,json:async()=>({revision:6,entry_id:id(4)})});vi.stubGlobal("fetch",fetcher);
+  render(<BrainstormVisual {...props} selected={null}/>);
+  fireEvent.change(screen.getByLabelText("New speculative idea"),{target:{value:"A speculative explanation"}});
+  fireEvent.click(screen.getByRole("button",{name:"Add idea"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Connection interrupted");
+  fireEvent.click(screen.getByRole("button",{name:"Add idea"}));
+  await waitFor(()=>expect(refresh).toHaveBeenCalledOnce());
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual(JSON.parse(fetcher.mock.calls[1][1].body));
+ });
  it("requires a rationale before an evaluated idea can be saved",async()=>{
   const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
   render(<BrainstormVisual {...props}/>);

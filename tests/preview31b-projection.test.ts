@@ -50,6 +50,15 @@ describe("brainstorm canonical projections",()=>{
   expect(projectBrainstorm(session,[{...idea(3,"A"),session_id:id(90)}],new Map(),[]).status).toBe("unavailable");
   expect(projectBrainstorm(session,[idea(3,"A"),idea(3,"A")],new Map(),[]).status).toBe("unavailable");
  });
+ it("links each canonical conversion family and disables archived destinations",()=>{
+  const families=["HYPOTHESIS","KAC","INFORMATION_GAP","COLLECTION_REQUIREMENT","ISC","JUDGMENT"] as const;
+  const conversions=families.map((type,i)=>e(i+10,"CONVERSION",{...conversion.data,targetType:type,recordId:id(90+i),targetSession:type==="KAC"||type==="ISC"?id(60):null}));
+  const targets=new Map(families.map((type,i)=>[type+":"+id(90+i),{title:type,status:type==="JUDGMENT"?"ARCHIVED":"OPEN",available:true}]));
+  const p=projectBrainstorm(session,conversions,targets,[]);
+  if(p.status!=="ready")throw Error("not ready");
+  const links=Object.fromEntries(p.conversions.map(c=>[c.targetType,c.href]));
+  expect(links).toEqual({HYPOTHESIS:"/projects/"+id(2)+"/analysis/hypotheses/"+id(90),KAC:"/projects/"+id(2)+"/analysis/"+id(60)+"?workspace=records&record="+id(91)+"#"+id(91),INFORMATION_GAP:"/projects/"+id(2)+"/collection?gap="+id(92)+"#"+id(92),COLLECTION_REQUIREMENT:"/projects/"+id(2)+"/collection?requirement="+id(93)+"#"+id(93),ISC:"/projects/"+id(2)+"/analysis/"+id(60)+"?workspace=records&record="+id(94)+"#"+id(94),JUDGMENT:null});
+ });
  it("bounds maps for 300 ideas and keeps full counts",()=>{
   const p=ready(Array.from({length:300},(_,i)=>idea(i+10,"Same")));
   expect(p.ideas).toHaveLength(300);

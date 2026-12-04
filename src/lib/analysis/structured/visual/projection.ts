@@ -68,7 +68,7 @@ const ids = (v:unknown) => Array.isArray(v)?v.filter((x):x is string=>typeof x==
 // credentials, URLs, source payloads or internal actor identifiers to the visual contract.
 const fields:Partial<Record<VisualKind,readonly string[]>> = {
   IDEA:["statement","category","group","rationale","evaluation"],
-  CONVERSION:["statement","targetType","rationale"],
+  CONVERSION:["originId","originRevision","targetType","targetSession","recordId","reason","scope"],
   ASSUMPTION:["statement","rationale","necessity","criticality","invalidating","impact","plan","reviewOn"],
   QIC_SCOPE:["scope","definition"],
   QIC_DIMENSION:["dimension","rationale","limitations","reviewOn","scopeRevision"],
