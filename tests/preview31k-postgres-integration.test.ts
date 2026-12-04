@@ -17,6 +17,7 @@ function sql(query:string,role="authenticated",user=owner){
 function read(kind:string,id:string,r:number){
  return historyBundleSchema.parse(JSON.parse(sql("select public.structured_history_read_v1("+[literal(project),literal(kind),literal(id),r].join(",")+");")));
 }
+if(process.env.PREVIEW31K_INTEGRATION==="1"&&!enabled)throw Error("Integrated acceptance must use a disposable loopback test database");
 describe.skipIf(!enabled)("3.1K integrated canonical PostgreSQL → renderer → immutable snapshot",()=>{
  it("creates six real full-schema snapshots, changes source data, reloads exact stored packets and checks RLS",()=>{
   const sources=JSON.parse(sql("select jsonb_agg(x) from (select 'SESSION' as kind,id,revision,method from public.structured_analysis_sessions where project_id="+literal(project)+" union all select 'JUDGMENT',judgment_id,revision,'JUDGMENT' from public.structured_judgment_current_v1 where project_id="+literal(project)+") x;")) as {kind:string;id:string;revision:number;method:string}[];

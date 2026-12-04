@@ -1,0 +1,73 @@
+import {describe,it,expect} from "vitest";
+import {performance} from "node:perf_hooks";
+import {initialDemo,demoId} from "@/lib/analysis/structured/visual/preview-demo";
+import {initialKacDemo,kacDemoCurrent,kacDemoExternal,kacDemoWarnings} from "@/lib/analysis/structured/visual/kac-demo";
+import {initialIscDemo,projectIscDemo} from "@/lib/analysis/structured/visual/isc-demo";
+import {initialAchDemo,projectAchDemo} from "@/lib/analysis/structured/visual/ach-demo";
+import {projectBrainstorm,affinityMap,groupIdeas} from "@/lib/analysis/structured/visual/brainstorm-projection";
+import {projectSession,graphNeighborhood} from "@/lib/analysis/structured/visual/projection";
+import {projectKac,dependencyNeighborhood,matrixCounts} from "@/lib/analysis/structured/visual/kac-projection";
+import {comparisonProfile,sensitivity} from "@/lib/analysis/structured/visual/ach-projection";
+import {historyDemoPair,demoFrozenId} from "@/lib/analysis/structured/visual/history-demo";
+import {historicalSource,historyDiff,defaultFreezeConfig,freezePacket,historyBundleSchema} from "@/lib/analysis/structured/visual/history-model";
+import {buildOutput,analyticalOutputSchema} from "@/lib/analysis/structured/visual/output-model";
+import {renderSvg,renderHtml,renderJson} from "@/lib/analysis/structured/visual/output-render";
+import type {AnalysisEntry} from "@/lib/analysis/structured/schema";
+const stamp="2026-12-04T15:00:00.000Z";
+describe("3.1K deterministic performance and security acceptance",()=>{
+ it("300 ideas, 600 total entries, grouped graph bounds and deterministic order",()=>{
+  const base=initialDemo(),idea=base.entries.find(e=>e.kind==="IDEA")!,material=base.entries.find(e=>e.kind==="MATERIAL")!;
+  const ideas:AnalysisEntry[]=Array.from({length:300},(_,i)=>({...idea,id:demoId(20000+i),revision:i+1,data:{...idea.data,statement:"Synthetic idea "+i,group:"Group "+Math.floor(i/30),order:i,material:[],related:[]}}));
+  const materials:AnalysisEntry[]=Array.from({length:300},(_,i)=>({...material,id:demoId(21000+i),revision:i+301}));
+  const session={...base.session,revision:601},entries=[...ideas,...materials];
+  const start=performance.now(),p=projectSession(session,entries,null),b=projectBrainstorm(session,entries,new Map(),[]);
+  expect(p.status).toBe("ready");if(p.status==="unavailable"||b.status!=="ready")throw Error("Near limit projection failed");
+  expect(p.groups.data.records).toHaveLength(600);expect(b.ideas).toHaveLength(300);expect(groupIdeas(b.ideas).reduce((n,g)=>n+g.ideas.length,0)).toBe(300);
+  expect(affinityMap(b,b.ideas,"Group 0",0).nodes.length).toBeLessThanOrEqual(38);
+  expect(graphNeighborhood(p.relationships,new Set(entries.map(e=>e.id)),null).nodes.length).toBeLessThanOrEqual(48);
+  expect(projectSession(session,[...entries].reverse(),null)).toEqual(p);
+  expect(projectSession(session,[...entries,{...idea,id:demoId(29999)}],null).status).toBe("unavailable");
+  expect(projectBrainstorm(session,[...ideas,{...ideas[0],id:demoId(29999)}],new Map(),[]).status).toBe("unavailable");
+  const elapsed=performance.now()-start;console.info("3.1K SB/600-entry projection and assertions ms",elapsed.toFixed(1));expect(elapsed).toBeLessThan(5000);
+ });
+ it("200 assumptions and bounded direct graph; no relationship from mere co-membership",()=>{
+  const k=initialKacDemo(),a=k.entries.find(e=>e.kind==="ASSUMPTION")!,materials=k.entries.filter(e=>e.kind==="MATERIAL");
+  const entries=[...materials,...Array.from({length:200},(_,i)=>({...a,id:demoId(30000+i),revision:i+10,data:{...a.data,statement:"Synthetic assumption "+i,relatedSessionId:null,hypothesisId:null,sessionRevision:null,hypothesisVersion:null}}))],session={...k.session,revision:210};
+  const start=performance.now(),p=projectSession(session,entries,kacDemoCurrent),data=projectKac(session,entries,p,kacDemoExternal({...k,entries}),kacDemoCurrent,"2026-12-04",kacDemoWarnings({...k,entries}),false);
+  if(data.status!=="ready")throw Error("Near-limit KAC unavailable");
+  expect(data.assumptions).toHaveLength(200);
+  expect(JSON.stringify(matrixCounts(data.assumptions))).not.toContain("NaN");
+  const g=dependencyNeighborhood(data,null,new Set(data.assumptions.map(a=>a.id)));expect(g.nodes.length).toBeLessThanOrEqual(48);expect(g.edges.length).toBeLessThanOrEqual(120);
+  expect(data.edges.some(e=>e.from.startsWith("ASSUMPTION:")&&e.to.startsWith("ASSUMPTION:"))).toBe(false);
+  console.info("3.1K KAC/200 projection ms",(performance.now()-start).toFixed(1));
+  expect(performance.now()-start).toBeLessThan(5000);
+ });
+ it("100 signposts, 500 observations within total-entry cap, 8 × 40 ACH intersections",()=>{
+  const i=initialIscDemo(),d=i.entries.find(e=>e.kind==="SIGNPOST")!,o=i.entries.find(e=>e.kind==="OBSERVATION")!;
+  const defs=Array.from({length:100},(_,j)=>({...d,id:demoId(40000+j),revision:j+2,data:{...d.data,title:"Signpost "+j,monitoring:[],hypothesisId:null,assumptionId:null,hypothesisVersion:null,assumptionRevision:null}}));
+  const observations=Array.from({length:500},(_,j)=>({...o,id:demoId(41000+j),revision:j+102,data:{...o.data,signpostId:defs[j%100].id,signpostRevision:defs[j%100].revision,material:[],observedOn:"2026-12-04",from:null,through:null,state:"UNKNOWN",coverage:"UNKNOWN",triggerState:"UNKNOWN"}}));
+  const start=performance.now(),isc=projectIscDemo({...i,session:{...i.session,revision:602},entries:[...defs,...observations],history:[],warnings:defs.map(e=>({id:e.id,overdue:false,review_required:false}))});
+  if(isc.status!=="ready")throw Error("ISC near limit unavailable");expect(isc.signposts).toHaveLength(100);expect(isc.signposts.reduce((n,s)=>n+s.observations.length,0)).toBe(500);
+  const a=projectAchDemo(initialAchDemo(true));if(a.status!=="ready")throw Error("ACH near limit unavailable");expect(a.cells).toHaveLength(320);expect(a.members).toHaveLength(8);expect(a.evidence).toHaveLength(40);
+  expect(comparisonProfile(a,a.evidence).every(p=>Object.values(p.counts).reduce((n,c)=>n+c,0)===40)).toBe(true);
+  expect(sensitivity(a,new Set([a.evidence[0].id])).filtered.every(p=>p.population===39)).toBe(true);
+  console.info("3.1K ISC/600 + ACH/320 projection ms",(performance.now()-start).toFixed(1));expect(performance.now()-start).toBeLessThan(5000);
+ });
+ it("redacts every exported field including type, dangerous URL, paths and common token patterns; bounds bytes",()=>{
+  const [b]=historyDemoPair("SB"),source=historicalSource(b)!,c={...source.candidates[0],title:"https://private.example/secret"},s={...source,candidates:[c]};
+  const config=defaultFreezeConfig(source),settings={...config,excluded:new Set<string>(),reviewOnly:false,caption:"javascript:alert(1) data:text/html,abc /home/analyst/private.txt C:\\Users\\analyst\\notes.txt sb_secret_fakeexample12345 ghp_1234567890123456789012345"};
+  const packet=buildOutput(s,c,settings,stamp,demoFrozenId(8)),json=renderJson(packet);
+  for(const secret of ["private.example","javascript:","data:text/html","/home/analyst","notes.txt","sb_secret_","ghp_"])expect(json).not.toContain(secret);
+  expect(renderHtml(packet)).not.toMatch(/<script|<iframe|<img/i);expect(renderSvg(packet).svg).not.toMatch(/<script|<foreignObject|<image|<a\s/i);
+  const row=packet.rows[0];const huge={...packet,rows:[{...row,dependencies:Array.from({length:100},()=>({label:"bounded",value:"x".repeat(8000)}))}]};expect(analyticalOutputSchema.safeParse(huge).success).toBe(false);
+ });
+ it("rejects foreign comparison and duplicate historical cell, keeps empty projection explicit",()=>{
+  const [old,next]=historyDemoPair("SB");if(old.kind!=="SESSION"||next.kind!=="SESSION")throw Error("fixture");
+  const project=demoId(80000),foreign=historyBundleSchema.parse({...next,session:{...next.session,project_id:project},entries:next.entries.map(e=>({...e,project_id:project}))});
+  expect(()=>historyDiff(old,foreign)).toThrow("Different source");
+  expect(historicalSource({...old,entries:[]})?.candidates).toHaveLength(0);
+  const [a]=historyDemoPair("ACH");if(a.kind!=="SESSION")throw Error("fixture");
+  const cell=a.entries.find(e=>e.kind==="ACH_CELL")!;expect(historicalSource({...a,entries:[...a.entries,{...cell,id:demoId(80001)}]})).toBeNull();
+  const config=defaultFreezeConfig(historicalSource(old)!);expect(()=>freezePacket(old,{...config,excluded:["bogus","bogus"]},stamp,demoFrozenId(9))).toThrow("Invalid output selection");
+ });
+});
