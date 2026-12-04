@@ -36,6 +36,15 @@ describe("brainstorm visual workbench",()=>{
   expect(screen.getByText("RETAINED · 0 / 0")).toBeInTheDocument();
   expect(refresh).not.toHaveBeenCalled();
  });
+ it("requires a rationale before an evaluated idea can be saved",async()=>{
+  const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
+  render(<BrainstormVisual {...props}/>);
+  fireEvent.change(screen.getByLabelText("Evaluation state"),{target:{value:"DISCARDED"}});
+  fireEvent.change(screen.getByLabelText("Evaluation rationale"),{target:{value:"short"}});
+  fireEvent.submit(screen.getByRole("button",{name:"Save idea revision"}).closest("form")!);
+  expect(await screen.findByRole("alert")).toHaveTextContent("at least 10 characters");
+  expect(fetcher).not.toHaveBeenCalled();
+ });
  it("filters and renders the four live output views without writes",()=>{
   const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
   render(<BrainstormVisual {...props} output/>);

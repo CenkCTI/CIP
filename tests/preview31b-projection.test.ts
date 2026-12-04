@@ -36,6 +36,13 @@ describe("brainstorm canonical projections",()=>{
   expect(p.conversions[0]).toMatchObject({originRevision:1,destination:{status:"OPEN"},href:"/projects/"+id(2)+"/analysis/hypotheses/"+id(80)});
   expect(destinationKey(p.conversions[0])).toBe("HYPOTHESIS:"+id(80));
  });
+ it("uses the immutable original statement instead of current edited text",()=>{
+  const origin=idea(3,"A",{statement:"Edited current explanation"});
+  const p=projectBrainstorm(session,[origin,conversion],new Map(),[],new Map([[id(3)+":1","Original explanation at conversion"]]));
+  if(p.status!=="ready")throw Error("not ready");
+  expect(p.conversions[0].originalStatement).toBe("Original explanation at conversion");
+  expect(ready([origin,conversion]).conversions[0].originalStatement).toBeNull();
+ });
  it("does not invent missing destinations or accept cross-session records",()=>{
   const p=projectBrainstorm(session,[conversion],new Map(),[]);
   expect(p.status).toBe("ready");

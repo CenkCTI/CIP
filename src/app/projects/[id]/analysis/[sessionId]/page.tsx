@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { VisualWorkspace, type WorkspaceMode } from "@/components/analysis/structured/visual/visual-workspace";
-import { projectBrainstorm } from "@/lib/analysis/structured/visual/brainstorm-projection";
-import { brainstormTargets } from "@/lib/analysis/structured/visual/brainstorm-targets";
+import { projectBrainstorm, compareIdeaText } from "@/lib/analysis/structured/visual/brainstorm-projection";
+import { brainstormTargets, brainstormOrigins } from "@/lib/analysis/structured/visual/brainstorm-targets";
 import { projectSession } from "@/lib/analysis/structured/visual/projection";
 import { SignpostsWorkspace } from "@/components/analysis/structured/signposts-workspace";
 
@@ -130,8 +130,9 @@ export default async function SessionPage({ params, searchParams }: {
   }
   const projection=projectSession(session,entries,dependencies.error?null:current,reviewIds,
     Boolean(achWarnings.error||signpostWarnings.error||qic.error||(qicScope&&!qic.data)||("error" in assumptionResult&&assumptionResult.error)));
-  const sbData=session.method==="SB"?projectBrainstorm(session,entries,await brainstormTargets(context,entries),projection.status==="unavailable"?[]:projection.groups.data.records.filter(r=>r.kind==="MATERIAL").map(r=>({id:r.id,label:r.title,review:r.review}))):undefined;
-  const sortedIdeas=entries.filter(e=>e.kind==="IDEA").sort((a,b)=>String(a.data.group).localeCompare(String(b.data.group))||Number(a.data.order)-Number(b.data.order)||a.id.localeCompare(b.id));
+  const [sbTargets,sbOrigins]=session.method==="SB"?await Promise.all([brainstormTargets(context,entries),brainstormOrigins(context,session.id,entries)]):[new Map(),new Map()];
+  const sbData=session.method==="SB"?projectBrainstorm(session,entries,sbTargets,projection.status==="unavailable"?[]:projection.groups.data.records.filter(r=>r.kind==="MATERIAL").map(r=>({id:r.id,label:r.title,review:r.review})),sbOrigins):undefined;
+  const sortedIdeas=entries.filter(e=>e.kind==="IDEA").sort((a,b)=>compareIdeaText(String(a.data.group),String(b.data.group))||Number(a.data.order)-Number(b.data.order)||compareIdeaText(a.id,b.id));
   const focused=entries.find(e=>e.id===value(filters.record));
   const originIdea=focused?.kind==="CONVERSION"?sortedIdeas.find(i=>i.id===focused.data.originId):undefined;
   const focusedIdea=focused?.kind==="IDEA"?focused:originIdea;
@@ -141,7 +142,7 @@ export default async function SessionPage({ params, searchParams }: {
     const params=new URLSearchParams({workspace:"records",record:e.id});
     let anchor="#"+e.id;
     if(e.kind==="MATERIAL") {params.set("inspect",e.id);anchor="";}
-    if(e.kind==="CONVERSION") anchor="#"+String(e.data.originId);
+    if(e.kind==="CONVERSION") {params.set("mode","Evaluation");anchor="#"+String(e.data.originId);}
     if(e.kind==="ACH_CELL") {params.set("evidence",String(e.data.evidenceId));params.set("member",String(e.data.memberId));anchor="#ach-cell";}
     return [e.id,root+"?"+params.toString()+anchor];
   }));

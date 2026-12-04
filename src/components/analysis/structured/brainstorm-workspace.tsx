@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { compareIdeaText } from "@/lib/analysis/structured/visual/brainstorm-projection";
 import { assumptionStatuses, conversionTargets, criticalities, ideaCategories, ideaStatuses, necessities } from "@/lib/analysis/structured/brainstorm";
 import { label, type AnalysisEntry } from "@/lib/analysis/structured/schema";
 import { date, many, options, order, prose, select, short } from "./fields";
@@ -25,7 +26,7 @@ function Conversion({ tools, item, sessions, signposts, judgments }: {
   }
   const sessionOptions=sessions.filter(session=>session.method===targetType && session.status!=="ARCHIVED")
     .map(session=>({value:`${session.id}:${session.revision}`,label:`${session.title} · Revision ${session.revision}`}));
-  return <details className="mt-2 border-t border-stone-800 pt-2">
+  return <details open className="mt-2 border-t border-stone-800 pt-2">
     <summary className="cursor-pointer text-sm text-amber-300">Convert to {label(targetType).toLowerCase()}</summary>
     <EntryForm tools={tools} kind="CONVERSION" defaults={{statement:item.data.statement,title:String(item.data.statement).slice(0,100)}}
       data={{originId:item.id,targetType,targetSession:null,targetExpected:null,title:"",test:""}}
@@ -43,8 +44,8 @@ function Conversion({ tools, item, sessions, signposts, judgments }: {
 export function BrainstormWorkspace({ tools, mode, sessions, signposts=false, judgments=false, selected="", page=1 }: {
   tools:SessionTools; mode:string; sessions:SessionChoice[]; signposts?:boolean; judgments?:boolean; selected?:string; page?:number;
 }) {
-  const ideas=tools.entries.filter(e=>e.kind==="IDEA").sort((a,b)=>String(a.data.group).localeCompare(String(b.data.group))
-    || Number(a.data.order)-Number(b.data.order)||a.id.localeCompare(b.id));
+  const ideas=tools.entries.filter(e=>e.kind==="IDEA").sort((a,b)=>compareIdeaText(String(a.data.group),String(b.data.group))
+    || Number(a.data.order)-Number(b.data.order)||compareIdeaText(a.id,b.id));
   const selectedMode=modes.includes(mode)?mode:"Generation";
   const pageSize=20;
   const openIdeas=ideas.slice((page-1)*pageSize,page*pageSize);

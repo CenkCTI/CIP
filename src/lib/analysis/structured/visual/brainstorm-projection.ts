@@ -8,8 +8,9 @@ const destinations=["HYPOTHESIS","KAC","INFORMATION_GAP","COLLECTION_REQUIREMENT
 const conversionRecord=z.object({originId:z.uuid(),originRevision:z.number().int().positive(),targetType:z.enum(destinations),targetSession:z.uuid().nullable(),recordId:z.uuid(),reason:z.string().max(2000),scope:z.string().max(3000)});
 export type ConversionRecord=z.infer<typeof conversionRecord>&{id:string;revision:number};
 export type DestinationState={title:string;status:string;available:boolean};
-export type BrainstormData={status:"ready";session:{id:string;projectId:string;revision:number;title:string;question:string;scope:string;limitations:string;archived:boolean};ideas:Idea[];conversions:(ConversionRecord&{destination:DestinationState;href:string|null})[];materials:{id:string;label:string;review:string}[]}|{status:"unavailable";message:string};
-const cmp=(a:string,b:string)=>a<b?-1:a>b?1:0;
+export type BrainstormData={status:"ready";session:{id:string;projectId:string;revision:number;title:string;question:string;scope:string;limitations:string;archived:boolean};ideas:Idea[];conversions:(ConversionRecord&{destination:DestinationState;href:string|null;originalStatement:string|null})[];materials:{id:string;label:string;review:string}[]}|{status:"unavailable";message:string};
+export const compareIdeaText=(a:string,b:string)=>a<b?-1:a>b?1:0;
+const cmp=compareIdeaText;
 export const sortIdeas=(ideas:readonly Idea[])=>[...ideas].sort((a,b)=>cmp(a.data.group,b.data.group)||a.data.order-b.data.order||cmp(a.id,b.id));
 export function readConversions(entries:readonly AnalysisEntry[]):ConversionRecord[]{
  return entries.filter(e=>e.kind==="CONVERSION"&&!e.archived).flatMap(e=>{
@@ -28,7 +29,7 @@ export function destinationHref(project:string,c:ConversionRecord){
  }
 }
 export const destinationKey=(c:ConversionRecord)=>c.targetType+":"+c.recordId;
-export function projectBrainstorm(session:AnalysisSession,entries:readonly AnalysisEntry[],targets:ReadonlyMap<string,DestinationState>,materials:Extract<BrainstormData,{status:"ready"}>["materials"]):BrainstormData{
+export function projectBrainstorm(session:AnalysisSession,entries:readonly AnalysisEntry[],targets:ReadonlyMap<string,DestinationState>,materials:Extract<BrainstormData,{status:"ready"}>["materials"],origins:ReadonlyMap<string,string>=new Map()):BrainstormData{
  const unavailable:BrainstormData={status:"unavailable",message:"Brainstorming data unavailable. Open canonical records to reconcile."};
  if(session.method!=="SB"||entries.length>600||entries.some(e=>e.session_id!==session.id))return unavailable;
  const active=entries.filter(e=>!e.archived);
@@ -44,7 +45,8 @@ export function projectBrainstorm(session:AnalysisSession,entries:readonly Analy
  return {status:"ready",session:{id:session.id,projectId:session.project_id,revision:session.revision,title:session.title,question:session.question,scope:session.scope,limitations:session.limitations,archived:session.status==="ARCHIVED"},
  ideas:sortIdeas(ideas),conversions:conversions.sort((a,b)=>cmp(a.id,b.id)).map(c=>{
   const destination=targets.get(destinationKey(c))??{title:c.targetType,status:"Unavailable",available:false};
-  return {...c,destination,href:destination.available?destinationHref(session.project_id,c):null};
+  const current=ideas.find(i=>i.id===c.originId&&i.revision===c.originRevision);
+  return {...c,destination,href:destination.available&&destination.status!=="ARCHIVED"?destinationHref(session.project_id,c):null,originalStatement:origins.get(c.originId+":"+c.originRevision)??current?.data.statement??null};
  }),materials:[...materials].sort((a,b)=>cmp(a.id,b.id))};
 }
 export function groupIdeas(ideas:readonly Idea[]){
