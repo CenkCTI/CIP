@@ -22,6 +22,7 @@ export const analyticalOutputSchema=z.strictObject({
 }).superRefine((o,ctx)=>{
  const refs=[...o.rows.map(r=>r.ref),...o.excluded.map(r=>r.ref)];
  if(new Set(refs).size!==refs.length||refs.length!==o.population||o.section.number>o.section.total)ctx.addIssue({code:"custom",message:"Output population does not reconcile."});
+ if(new TextEncoder().encode(JSON.stringify(o)).byteLength>512*1024)ctx.addIssue({code:"custom",message:"Output exceeds bounded payload size."});
 });
 export type AnalyticalOutput=z.infer<typeof analyticalOutputSchema>;
 export type OutputSettings={title:string;appearance:Appearance;caption:string;query:string;group:string;reviewOnly:boolean;excluded:ReadonlySet<string>;exclusionRationale:string;section:number;sectionSize?:1|2|4};
@@ -42,9 +43,11 @@ export function selectOutputRows(c:Candidate,s:OutputSettings){
 export function makeSanitizer(){
  const aliases=new Map<string,string>();let redacted=false;
  const clean=(value:string)=>{
-  let s=value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g," ");
+  let s=value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,()=>{redacted=true;return " ";});
   s=s.replace(/\b(?:https?|s3|gs|file):\/\/[^\s<>"']+/gi,()=>{redacted=true;return "[URL withheld]";});
-  s=s.replace(/(?:\/storage\/v1\/|\/mnt\/data\/|\/private\/)[^\s<>"']+/gi,()=>{redacted=true;return "[path withheld]";});
+  s=s.replace(/(?:\/storage\/v1\/|\/mnt\/data\/|\/private\/|\/home\/|\/root\/|\/var\/lib\/|[A-Za-z]:\\(?:Users|Documents|Temp)\\|\\\\)[^\s<>"']+/gi,()=>{redacted=true;return "[path withheld]";});
+  s=s.replace(/\b(?:javascript|vbscript|data|blob):[^\s<>"']+/gi,()=>{redacted=true;return "[URL withheld]";});
+  s=s.replace(/\b(?:sb_secret_[A-Za-z0-9_-]+|sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})\b/g,()=>{redacted=true;return "[credential withheld]";});
   s=s.replace(/\b(?:Bearer\s+[A-Za-z0-9._~+\/=-]+|(?:api[_ -]?key|password|secret|access[_ -]?token)\s*[:=]\s*[^\s,;]+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b/gi,()=>{redacted=true;return "[credential withheld]";});
   return s.replace(/\b(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{64})\b/gi,v=>{redacted=true;const k=v.toLowerCase();if(!aliases.has(k))aliases.set(k,"V"+String(aliases.size+1).padStart(3,"0"));return "["+aliases.get(k)+"]";});
  };
@@ -58,10 +61,10 @@ export function buildOutput(source:OutputSource,candidate:Candidate,settings:Out
  const {clean,redacted}=makeSanitizer(),field=(f:OutputField)=>({label:clean(f.label),value:clean(f.value)}),strings=(v:string[])=>v.map(clean);
  const rows=included.map(({row:r,ref})=>({ref,title:clean(r.title),group:clean(r.group),review:clean(r.review),fields:r.fields.map(field),dependencies:r.dependencies.map(field),...(r.count!==undefined?{count:r.count}:{}),...(r.matrix?{matrix:r.matrix.map(x=>({label:clean(x.label),state:clean(x.state)}))}:{}),...(r.relation?{relation:{from:clean(r.relation.from),role:clean(r.relation.role),to:clean(r.relation.to)}}:{}),...(r.interval?{interval:r.interval}:{})}));
  const filters=[...candidate.filters,{label:"Search",value:settings.query||"None"},{label:"Group",value:settings.group||"All"},{label:"Review required only",value:settings.reviewOnly?"Yes":"No"},{label:"Manual exclusion rationale",value:settings.exclusionRationale||"None"},{label:"Output section",value:page+" of "+sections}].map(field);
- const title=clean(settings.title.trim()||candidate.title),question=clean(source.question),scope=clean(source.scope||"Not recorded"),caption=clean(settings.caption),sourceTitle=clean(source.title);
+ const type=clean(candidate.title),title=clean(settings.title.trim()||candidate.title),question=clean(source.question),scope=clean(source.scope||"Not recorded"),caption=clean(settings.caption),sourceTitle=clean(source.title);
  const limitations=strings([...source.limitations,...candidate.limitations,captureMode==="FROZEN"?"Frozen saved-revision section. External historical context is included only where captured; local reference aliases are not canonical IDs.":"Portable live-projection section; not a persistent frozen historical output. Reference aliases are local to this output; exact canonical IDs remain in the authorized source workspace."]);
  const legend=strings(candidate.legend);
  const warnings=strings([...source.warnings,...(excluded.length?["Filtered/sectioned output: "+included.length+" of "+candidate.rows.length+" projected records included. Excluded references and reasons are listed."]:[]),...(rows.some(r=>r.review==="REQUIRED")?["Selected records require review; assessment may be stale."]:[]),...(rows.some(r=>r.review==="UNKNOWN")?["Some selected dependency or review states are unavailable."]:[]),"Potentially sensitive analyst-authored information: inspect and distribute only to authorized recipients."]);
  if(redacted())warnings.push("Internal reference identifiers were replaced by local aliases and detected private URLs/paths/credential-like text withheld. Review remaining analyst text for sensitive content.");
- return analyticalOutputSchema.parse({...(captureMode==="FROZEN"?{captureMode}:{}),schemaVersion:1,contract:"citem.analytical-output.v1",outputId,createdAt,type:candidate.title,layout:candidate.layout,appearance:settings.appearance,title,source:{method:source.method,title:sourceTitle,revision:source.revision,updatedAt:clean(source.updatedAt)},question,scope,caption,filters,legend,limitations,warnings,population:candidate.rows.length,section:{number:page,total:sections},excluded,rows,accessibleSummary:title+" — "+source.method+" revision "+source.revision+"; "+included.length+" of "+candidate.rows.length+" records. "+rows.map(r=>r.ref+" "+r.title.slice(0,200)).join("; ")});
+ return analyticalOutputSchema.parse({...(captureMode==="FROZEN"?{captureMode}:{}),schemaVersion:1,contract:"citem.analytical-output.v1",outputId,createdAt,type,layout:candidate.layout,appearance:settings.appearance,title,source:{method:source.method,title:sourceTitle,revision:source.revision,updatedAt:clean(source.updatedAt)},question,scope,caption,filters,legend,limitations,warnings,population:candidate.rows.length,section:{number:page,total:sections},excluded,rows,accessibleSummary:title+" — "+source.method+" revision "+source.revision+"; "+included.length+" of "+candidate.rows.length+" records. "+rows.map(r=>r.ref+" "+r.title.slice(0,200)).join("; ")});
 }

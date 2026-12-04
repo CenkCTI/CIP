@@ -31,6 +31,7 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
   const saved=latest.data as Judgment;
   const old=requested.success&&requested.data!==saved.id?await supabase.from("structured_judgment_revisions").select("id,project_id,judgment_id,revision,title,confidence,status,question_id,data,saved_at,saved_by,reviewed_at")
     .eq("project_id",projectId).eq("judgment_id",judgmentId).eq("id",requested.data).maybeSingle():{data:null,error:null};
+  if(filters.version!==undefined&&(!requested.success||requested.data!==saved.id&&(old.error||!old.data)))return <section className="card space-y-3"><h1 className="font-semibold">Requested judgment revision unavailable</h1><p role="alert" className="text-sm text-amber-300">No current judgment substituted for the requested revision.</p><Link className="text-sm text-amber-300 underline" href={root}>Open current judgment</Link></section>;
   const shown=(old.data??saved) as Judgment;
   const historic=shown.id!==saved.id;
   const basis=await supabase.from(historic?"structured_judgment_basis":"structured_judgment_dependencies_v1").select("*")
@@ -51,7 +52,6 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
       <p className="citem-label mt-2">{label(shown.status)} · Revision {shown.revision} {historic&&"· Historical"}</p>
       <h1 className="mt-1 break-words text-2xl font-semibold">{shown.title}</h1>
       {saved.review_required&&!historic&&<p className="mt-2 font-semibold text-amber-300">Review Required</p>}
-      {requested.success&&!old.data&&requested.data!==saved.id&&<p role="alert" className="text-sm text-amber-200">Requested revision unavailable.</p>}
       {historic&&<Link className="text-sm text-amber-300 underline" href={root}>Open current judgment</Link>}
     </header>
     <Link className="text-sm text-amber-300 underline" href={"/projects/"+projectId+"/analysis/history/judgment/"+judgmentId+"?revision="+shown.revision}>Historical Reconstruction &amp; Frozen Outputs</Link>

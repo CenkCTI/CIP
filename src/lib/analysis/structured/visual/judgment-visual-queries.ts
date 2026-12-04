@@ -8,7 +8,7 @@ type Context=Awaited<ReturnType<typeof requireOwnedProject>>;
 export async function loadJudgmentVisual(context:Context,shown:Judgment,latest:Judgment,rows:JudgmentBasis[]|null,timeline:Judgment[],total:number,compareId:unknown,contextId:unknown){
  const {supabase,projectId}=context,judgmentId=shown.judgment_id;
  const requested=z.uuid().safeParse(compareId),focus=z.uuid().safeParse(contextId);
- const compare=requested.success?requested.data:timeline.filter(j=>j.revision<shown.revision).sort((a,b)=>b.revision-a.revision)[0]?.id;
+ const compare=requested.success?requested.data:compareId!==undefined?undefined:timeline.filter(j=>j.revision<shown.revision).sort((a,b)=>b.revision-a.revision)[0]?.id;
  const sessions=[...new Set((rows??[]).map(r=>r.binding.sessionId).filter((s):s is string=>typeof s==="string"&&z.uuid().safeParse(s).success))];
  const [other,otherBasis,methodRows]=await Promise.all([
   compare?supabase.from("structured_judgment_revisions").select("id,project_id,judgment_id,revision,title,confidence,status,question_id,data,saved_at,saved_by,reviewed_at").eq("project_id",projectId).eq("judgment_id",judgmentId).eq("id",compare).maybeSingle():{data:null,error:null},
@@ -26,7 +26,7 @@ export async function loadJudgmentVisual(context:Context,shown:Judgment,latest:J
  const methods=new Map<string,string>(methodRows.flatMap(r=>(r.data??[]).map(x=>[String(x.id),String(x.method)] as [string,string])));
  const result=projectJudgment(shown,latest,rows,timeline,total,other.data&&!other.error&&!otherBasis.error?{judgment:other.data as Judgment,rows:(otherBasis.data??[]) as JudgmentBasis[]}:null,methods,ctx);
  if(result.status==="ready"){
-  if(compare&&(!other.data||other.error||otherBasis.error))result.warnings.push("Requested comparison revision unavailable.");
+  if(compareId!==undefined&&!requested.success||compare&&(!other.data||other.error||otherBasis.error))result.warnings.push("Requested comparison revision unavailable.");
   if(focus.success&&!ctx)result.warnings.push("Requested linked session context unavailable.");
   if(methodRows.some(r=>r.error))result.warnings.push("Some containing-session method labels could not be retrieved.");
  }

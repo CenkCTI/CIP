@@ -52,6 +52,6 @@ describe("visual workspace",()=>{
     render(<VisualWorkspace {...props} mode="output"/>);
     expect(screen.getByRole("table")).toHaveTextContent("Service account ownership is known");
     expect(screen.getByText("What assumptions are critical?")).toBeInTheDocument();
-    expect(screen.getByText(/Persistent frozen snapshots are not yet available/)).toBeInTheDocument();
+    expect(screen.getByText(/Open History for persistent frozen snapshots/)).toBeInTheDocument();
   });
 });
