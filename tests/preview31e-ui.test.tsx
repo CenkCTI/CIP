@@ -40,7 +40,7 @@ describe("ACH visual workbench",()=>{
   render(<AchPreviewDemo mode="output"/>);
   fireEvent.click(screen.getByRole("button",{name:"Load 8 × 40 matrix"}));
   expect(within(matrix()).getAllByRole("cell")).toHaveLength(320);
-  fireEvent.click(cell(/147 failed logons.*vs Credential guessing/));
+  fireEvent.click(cell(/^147 failed logons for svc_backup vs Credential guessing ·/));
   expect(screen.queryByRole("button",{name:"Save local consistency assessment"})).not.toBeInTheDocument();
   for(const name of ["ACH Evidence Matrix","Hypothesis Comparison Profile","Diagnosticity Summary","Sensitivity Comparison","Unresolved Contradictions and Assessment Gaps Summary"])expect(screen.getByRole("button",{name})).toBeInTheDocument();
  });
