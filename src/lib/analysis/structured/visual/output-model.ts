@@ -8,7 +8,7 @@ export type OutputRow={key:string;title:string;group:string;review:string;fields
 export type Candidate={id:string;title:string;layout:OutputLayout;legend:string[];rows:OutputRow[];limitations:string[];filters:OutputField[]};
 export type OutputSource={method:"SB"|"KAC"|"QIC"|"ACH"|"ISC"|"JUDGMENT";title:string;question:string;scope:string;revision:number;updatedAt:string;limitations:string[];warnings:string[];candidates:Candidate[]};
 export const exportField=z.strictObject({label:z.string().min(1).max(200),value:z.string().max(8000)});
-const exportRow=z.strictObject({ref:z.string().regex(/^R[0-9]{4}$/),title:z.string().min(1).max(4000),group:z.string().max(300),review:z.string().max(120),fields:z.array(exportField).max(40),dependencies:z.array(exportField).max(80),count:z.number().nonnegative().finite().optional(),matrix:z.array(z.strictObject({label:z.string().max(4000),state:z.string().max(300)})).max(8).optional(),relation:z.strictObject({from:z.string().max(4000),role:z.string().max(300),to:z.string().max(4000)}).optional(),interval:z.strictObject({from:z.iso.date(),through:z.iso.date(),eventOnly:z.boolean()}).optional()});
+const exportRow=z.strictObject({ref:z.string().regex(/^R[0-9]{4}$/),title:z.string().min(1).max(4000),group:z.string().max(300),review:z.string().max(120),fields:z.array(exportField).max(40),dependencies:z.array(exportField).max(600),count:z.number().nonnegative().finite().optional(),matrix:z.array(z.strictObject({label:z.string().max(4000),state:z.string().max(300)})).max(8).optional(),relation:z.strictObject({from:z.string().max(4000),role:z.string().max(300),to:z.string().max(4000)}).optional(),interval:z.strictObject({from:z.iso.date(),through:z.iso.date(),eventOnly:z.boolean()}).optional()});
 export const analyticalOutputSchema=z.strictObject({
  schemaVersion:z.literal(1),contract:z.literal("citem.analytical-output.v1"),outputId:z.uuid(),createdAt:z.iso.datetime(),
  type:z.string().min(1).max(160),layout:z.enum(outputLayouts),appearance:z.enum(appearances),title:z.string().min(1).max(160),
@@ -17,21 +17,22 @@ export const analyticalOutputSchema=z.strictObject({
  filters:z.array(exportField).max(20),legend:z.array(z.string().max(2000)).max(20),limitations:z.array(z.string().max(4000)).max(50),warnings:z.array(z.string().max(4000)).max(50),
  population:z.number().int().nonnegative().max(2000),section:z.strictObject({number:z.number().int().positive(),total:z.number().int().positive()}),
  excluded:z.array(z.strictObject({ref:z.string().regex(/^R[0-9]{4}$/),reason:z.enum(["FILTER","ANALYST","OTHER_SECTION"])})).max(2000),
- rows:z.array(exportRow).max(12),
+ rows:z.array(exportRow).max(4),
  accessibleSummary:z.string().max(8000),
 }).superRefine((o,ctx)=>{
  const refs=[...o.rows.map(r=>r.ref),...o.excluded.map(r=>r.ref)];
  if(new Set(refs).size!==refs.length||refs.length!==o.population||o.section.number>o.section.total)ctx.addIssue({code:"custom",message:"Output population does not reconcile."});
 });
 export type AnalyticalOutput=z.infer<typeof analyticalOutputSchema>;
-export type OutputSettings={title:string;appearance:Appearance;caption:string;query:string;group:string;reviewOnly:boolean;excluded:ReadonlySet<string>;exclusionRationale:string;section:number};
+export type OutputSettings={title:string;appearance:Appearance;caption:string;query:string;group:string;reviewOnly:boolean;excluded:ReadonlySet<string>;exclusionRationale:string;section:number;sectionSize?:1|2|4};
 export const sectionSize=4;
 export const rowRef=(index:number)=>"R"+String(index+1).padStart(4,"0");
 export function selectOutputRows(c:Candidate,s:OutputSettings){
  const q=s.query.trim().toLowerCase();
  const all=c.rows.map((r,i)=>({row:r,ref:rowRef(i)}));
  const match=all.filter(({row:r})=>(!s.group||r.group===s.group)&&(!s.reviewOnly||r.review==="REQUIRED")&&(!q||[r.title,r.group,...r.fields.map(f=>f.value)].some(v=>v.toLowerCase().includes(q))));
- const eligible=match.filter(({row:r})=>!s.excluded.has(r.key)),sections=Math.max(1,Math.ceil(eligible.length/sectionSize)),page=Math.min(Math.max(1,s.section),sections),included=eligible.slice((page-1)*sectionSize,page*sectionSize);
+ const size=s.sectionSize??sectionSize;
+ const eligible=match.filter(({row:r})=>!s.excluded.has(r.key)),sections=Math.max(1,Math.ceil(eligible.length/size)),page=Math.min(Math.max(1,s.section),sections),included=eligible.slice((page-1)*size,page*size);
  const shown=new Set(included.map(r=>r.ref)),matching=new Set(match.map(r=>r.ref));
  const excluded=all.filter(r=>!shown.has(r.ref)).map(r=>({ref:r.ref,reason:!matching.has(r.ref)?"FILTER" as const:s.excluded.has(r.row.key)?"ANALYST" as const:"OTHER_SECTION" as const}));
  return {match,eligible,included,excluded,sections,page};
