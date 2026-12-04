@@ -20,7 +20,8 @@ function DemoForm({data,signpost,writer}:{data:IscReady;signpost:IscSignpost;wri
 }
 function Timeline({lanes,coverage,onObservation,onSignpost}:{lanes:IscSignpost[];coverage:boolean;onObservation:(o:IscObservation)=>void;onSignpost:(id:string)=>void}){
  const [page,setPage]=useState(1);
- const all=useMemo(()=>lanes.flatMap(s=>s.observations),[lanes]),domain=useMemo(()=>timelineDomain(all),[all]),overlaps=useMemo(()=>overlapIds(all),[all]);
+ // The parent memoizes filtered lanes; the bounded timeline derivation stays pure.
+ const all=lanes.flatMap(s=>s.observations),domain=timelineDomain(all),overlaps=overlapIds(all);
  // Limit visible records, not the domain or overlap denominator. Empty lanes also occupy one slot.
  const items=lanes.flatMap<{id:string;observation:IscObservation|null}>(s=>s.observations.length?s.observations.map(o=>({id:s.id,observation:o})): [{id:s.id,observation:null}]);
  const pages=Math.max(1,Math.ceil(items.length/40)),current=Math.min(page,pages),selected=items.slice((current-1)*40,current*40);
