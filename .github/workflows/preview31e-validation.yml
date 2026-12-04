@@ -9,6 +9,8 @@ on:
       - 'src/app/preview31-demo/**'
       - 'supabase/migrations/*preview31d*'
       - 'tests/preview31e-*'
+      - 'e2e/preview31e-ach.spec.ts'
+      - 'playwright.preview31e.config.ts'
       - 'scripts/test-preview4b-postgres.sh'
       - '.github/workflows/preview31e-validation.yml'
 permissions:

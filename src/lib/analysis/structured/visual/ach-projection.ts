@@ -73,7 +73,7 @@ export function projectAch(session:AnalysisSession,entries:readonly AnalysisEntr
  if(members.filter(m=>m.current&&m.current.status!=="RETIRED").length<2)messages.push("Comparative analysis needs at least two active alternatives.");
  if(warnings===null||[...members,...evidence,...dependencies].some(r=>r.review==="UNKNOWN"))messages.push("Some canonical dependency review states are unavailable.");
  if(current===null)messages.push("Current material provenance unavailable; pinned basis remains separate.");
- if(members.some(m=>!m.pinned))messages.push("Some assessment-time hypothesis propositions are unavailable.");
+ if(members.some(m=>!m.pinned)||cells.some(c=>!c.assessmentHypothesis))messages.push("Some assessment-time hypothesis propositions are unavailable.");
  return {status:"ready",session,members,evidence,cells,materials,assumptions:dependencies,warnings:messages};
 }
 export function cellMap(data:AchReady){return new Map(data.cells.map(c=>[pairKey(c.evidenceId,c.memberId),c]));}
@@ -81,9 +81,9 @@ export function comparisonProfile(data:AchReady,rows:readonly AchEvidence[]){
  const cells=cellMap(data);
  return data.members.map(m=>{
   const counts:Record<Consistency,number>={CONSISTENT:0,INCONSISTENT:0,NEUTRAL:0,NOT_ASSESSED:0};
-  let stale=0,unknown=0,missing=0,savedNotAssessed=0,highInconsistent=0;
-  for(const r of rows){const c=cells.get(pairKey(r.id,m.id));const state=c?.state??"NOT_ASSESSED";counts[state]++;if(!c)missing++;else{if(state==="NOT_ASSESSED")savedNotAssessed++;if(c.review==="REQUIRED")stale++;if(c.review==="UNKNOWN")unknown++;}if(state==="INCONSISTENT"&&r.diagnosticity==="HIGH")highInconsistent++;}
-  return {memberId:m.id,title:m.title,population:rows.length,counts,stale,unknown,missing,savedNotAssessed,highInconsistent};
+  let stale=0,unknown=0,missing=0,savedNotAssessed=0,highInconsistent=0,highInconsistentStale=0,highInconsistentUnknown=0;
+  for(const r of rows){const c=cells.get(pairKey(r.id,m.id));const state=c?.state??"NOT_ASSESSED";counts[state]++;if(!c)missing++;else{if(state==="NOT_ASSESSED")savedNotAssessed++;if(c.review==="REQUIRED")stale++;if(c.review==="UNKNOWN")unknown++;}if(state==="INCONSISTENT"&&r.diagnosticity==="HIGH"){highInconsistent++;if(c?.review==="REQUIRED")highInconsistentStale++;if(c?.review==="UNKNOWN")highInconsistentUnknown++;}}
+  return {memberId:m.id,title:m.title,population:rows.length,counts,stale,unknown,missing,savedNotAssessed,highInconsistent,highInconsistentStale,highInconsistentUnknown};
  });
 }
 export function filterAch(data:AchReady,f:AchFilters){
@@ -91,7 +91,7 @@ export function filterAch(data:AchReady,f:AchFilters){
  return data.evidence.filter(r=>{
   if(q&&!([r.statement,r.rationale,r.diagnosticRationale].some(v=>v.toLowerCase().includes(q))))return false;
   if(f.diagnosticity&&r.diagnosticity!==f.diagnosticity)return false;
-  if(f.material&&!r.material.includes(f.material))return false;
+  if(f.material&&!r.material.includes(f.material)&&!r.material.some(id=>data.materials.some(m=>m.id===id&&m.kind==="FINDING"&&(m.supporting.includes(f.material)||m.contradicting.includes(f.material)))))return false;
   // Canonical ACH assumption links are session-level, not evidence/cell-level.
   if(f.assumptions==="linked"&&!data.assumptions.length||f.assumptions==="review"&&!data.assumptions.some(a=>a.review==="REQUIRED"))return false;
   if(f.state||f.review)return columns.some(m=>{const c=map.get(pairKey(r.id,m.id));return (!f.state||(c?.state??"NOT_ASSESSED")===f.state)&&(!f.review||c?.review===f.review);});

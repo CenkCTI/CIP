@@ -1,7 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {initialAchDemo,projectAchDemo,editAchDemo} from "@/lib/analysis/structured/visual/ach-demo";
 import {comparisonProfile,filterAch,defaultAchFilters,sensitivity,cellMap,pairKey,projectAch,canEditCell} from "@/lib/analysis/structured/visual/ach-projection";
-import {demoCurrent,demoId} from "@/lib/analysis/structured/visual/preview-demo";
+import {demoId} from "@/lib/analysis/structured/visual/preview-demo";
 function ready(state=initialAchDemo()){const data=projectAchDemo(state);if(data.status!=="ready")throw Error("invalid fixture");return data;}
 describe("ACH canonical visual projection",()=>{
  it("counts all intersections, distinguishes missing and explicitly not assessed",()=>{
@@ -20,6 +20,15 @@ describe("ACH canonical visual projection",()=>{
   expect(filterAch(d,{...defaultAchFilters,member:demoId(1300),review:"REQUIRED"}).map(r=>r.id)).toEqual([demoId(1403),demoId(1405)]);
   expect(filterAch(d,{...defaultAchFilters,assumptions:"review"})).toHaveLength(6);
   expect(filterAch(d,{...defaultAchFilters,material:demoId(13)})).toHaveLength(2);
+ });
+ it("separates stale high diagnosticity inconsistencies and matches explicit finding material",()=>{
+  const d=ready(),row=d.evidence[2],m=d.members[0];
+  const changed={...d,cells:d.cells.map(c=>c.evidenceId===row.id&&c.memberId===m.id?{...c,review:"REQUIRED" as const}:c)};
+  const profile=comparisonProfile(changed,changed.evidence)[0];
+  expect(profile.highInconsistent).toBe(1);expect(profile.highInconsistentStale).toBe(1);
+  const finding={id:demoId(9876),kind:"FINDING" as const,label:"Recorded finding",revision:1,pinned:null,current:null,missing:false,supporting:[demoId(13)],contradicting:[]};
+  const linked={...d,materials:[...d.materials,finding],evidence:d.evidence.map(r=>r.id===d.evidence[0].id?{...r,material:[finding.id]}:r)};
+  expect(filterAch(linked,{...defaultAchFilters,material:demoId(13)}).map(r=>r.id)).toContain(d.evidence[0].id);
  });
  it("excludes reversibly without changing evidence, membership, cells or old counts",()=>{
   const d=ready(),before=JSON.stringify(d),s=sensitivity(d,new Set([demoId(1402),demoId(9999)]));
