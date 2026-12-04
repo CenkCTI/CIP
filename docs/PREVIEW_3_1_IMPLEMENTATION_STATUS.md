@@ -337,3 +337,7 @@ Date: 2026-12-04. Same Draft PR #102. Owner authorized H; no 3.1I implementation
 - [Final PREVIEW-4 PostgreSQL](https://github.com/CenkCTI/CIP/actions/runs/47361463009): postgres passed fresh/upgrade. Fixture creates three sessions and a single explicit relationship, checks question and method population, unrelated session remains without links, creates feedback/requirement-gap link, resolving gap reduces outstanding open feedback count but leaves immutable feedback entries, validates cross-owner isolation.
 - [Full regression](https://github.com/CenkCTI/CIP/actions/runs/47361462985) at cutoff: in_progress. Preview cip-n6wdrx48g-cengo1.vercel.app state BUILDING for final code.
 - Remaining: real authenticated browser flow with live disposable project and PostgREST exact-count query verification, large-investigation latency/DB load profiling, final integration. Existing QIC migration 100 not applied to live database. No new SQL schema, API, collector, production deploy, merge or live Supabase writes. Stop before I.
+
+### 3.1H final observed checkpoint
+
+Targeted test step, TypeScript and lint passed; browser passed; GitHub production build success.  Test Files  17 passed (17);       Tests  86 passed (86); ✖ 45 problems (0 errors, 45 warnings); ✓ Compiled successfully in 12.0s Final code preview cip-n6wdrx48g-cengo1.vercel.app READY. Final PREVIEW-4 verify and PostgreSQL passed. Full regression cancelled, not claimed passed. Authenticated browser and real PostgREST query verification remain open. No 3.1I implementation.
