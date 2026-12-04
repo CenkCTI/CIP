@@ -9,3 +9,7 @@ Open /preview31-demo?method=kac on the preview deployment. The same synthetic au
 
 ## Phase 3.1D
 Open /preview31-demo?method=qic on the PR preview. Five fictional sources, 26 annotations, six assertions, three recorded example lineage relations, all seven dimensions and a prior assessment snapshot. Click distribution bars/counts, inspect all annotation records and page forward, select lineage, compare saved/current quality, and toggle simulated scope change. All drill-down data is a local synthetic fixture; no real source review or database writes. Actual canonical drill-down requires migration 100 in the target database.
+
+
+## Phase 3.1E
+Open /preview31-demo?method=ach. Compare Credential guessing, Misconfigured backup job and Credential rotation against six fictional observations. Inspect cell rationale and source quality; save a local neutral assessment; use Diagnosticity Summary and Sensitivity Comparison to temporarily exclude the matching scheduler observation. Load 8 × 40 matrix to exercise 320 cells, local scroll and keyboard navigation. Reset discards local changes. No real API/database writes.

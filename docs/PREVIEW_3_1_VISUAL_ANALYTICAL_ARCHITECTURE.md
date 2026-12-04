@@ -29,3 +29,7 @@ A dedicated KAC projection validates canonical saved assumption fields, keeps st
 
 ## Phase 3.1D — Quality of Information
 QIC uses the shared workspace optional QicData payload with four view routes. The existing snapshot RPC is still the authoritative population/count/token contract. Migration 100 extracts the unchanged scope-resolution CTE into a private security-invoker resolver and exposes only the narrow, owner-checked, token/revision-bound read RPC. The server validates current snapshot and request scope before retrieving a deterministic 20-row grade page. The client projection reconciles the result before displaying it; no population is reconstructed from Fusion pages. Historical dimension snapshots remain untouched. Demo uses fictional rows and an in-memory response simulator. Graph data comes from the same paginated canonical relationship rows. No production migration applied.
+
+
+## Phase 3.1E — ACH
+The shared workspace renders the ACH projection of canonical active membership/evidence/cell records. Current and pinned M2A versions and assumption dependencies are fetched project-scoped and in bounded batches. The matrix and profiles use the same pair map. Cell writes use the existing revision-aware MutationForm, no new endpoint or SQL. Sensitivity exclusions and rationale are local state; export/freeze is deferred. Demo has an isolated local writer and bounded 8 × 40 case. Chromium acceptance is isolated in playwright.preview31e.config.ts.

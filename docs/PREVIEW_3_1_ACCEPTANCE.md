@@ -57,3 +57,16 @@ Use an isolated authorized disposable database and two test accounts. In the syn
     bash scripts/test-preview4b-postgres.sh upgrade
 
 Both disposable PostgreSQL runs include tests/preview31d-postgres-acceptance.sql and the original 088 snapshot body for exact legacy parity. Authenticated browser acceptance (pending): on a disposable DB with migration 100 installed, create or select canonical sources, annotations and assertions including a repeated source and reviewed citation/independence, assess F/6 and leave distinct unassessed records, modify provenance and archive a source, verify distributions and all grade/stale/unavailable page totals. Confirm annotation grade 1 cannot be assigned. Inspect all seven dimension cards and preserved historical snapshot; change scope and confirm comparison warning. Verify actual lineage edge selection, review timestamps, source claim link and absence of inferred independence. Exercise 20-row pagination, invalid input, changed scope/token, 500-page cap, second-account rejection, four read-only live outputs and responsive keyboard/browser behavior. No live migration or authenticated browser test has been completed.
+
+
+## Phase 3.1E acceptance
+    npm test -- tests/preview31a-projection.test.ts tests/preview31a-workspace.test.tsx tests/preview31b-projection.test.ts tests/preview31b-ui.test.tsx tests/preview31-demo.test.tsx tests/preview31c-projection.test.ts tests/preview31c-ui.test.tsx tests/preview31d-projection.test.ts tests/preview31d-ui.test.tsx tests/preview31e-projection.test.ts tests/preview31e-ui.test.tsx
+    npm run typecheck
+    npm run lint
+    npm run build
+    bash scripts/test-preview4b-postgres.sh fresh
+    bash scripts/test-preview4b-postgres.sh upgrade
+    npx playwright install --with-deps chromium
+    npx playwright test --config=playwright.preview31e.config.ts
+
+Canonical fixture exercises all four cell states, invalid rationale, saved cell update, journal snapshot, stale hypothesis guard, immutable evidence revision and second-account RLS. Synthetic browser checks desktop keyboard/cell edit, sensitivity restoration, all five outputs, no API writes, mobile 390px local scrolling/sticky headers and 320 intersections. Browser job status at report cutoff: in_progress. Authenticated disposable database browser acceptance remains pending: create at least three M2A alternatives, add evidence with quality provenance and assumption link, save all consistency states, revise evidence/hypothesis and confirm warnings without changes, review parents and save new cell, inspect revisions and reject foreign account. Exercise real near-limit data and benchmark performance. No production writes or migration required by ACH.

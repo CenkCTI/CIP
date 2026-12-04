@@ -33,3 +33,10 @@ Method-specific semantics and export/frozen output contracts will be expanded in
 - Counts and drill-down use identical canonical scope/identity rules. Selected-material scope uses the existing saved material-entry references. Server token and scope revision guard comparisons and pagination. If snapshot or drill-down is unavailable, show unknown/unavailable, not an invented zero.
 - Lineage edges show documented directional relations only. Context changed is a warning based on recorded provenance/timestamps; eligible independent-observation relationship count uses the original canonical predicate. Missing edges, source count and publication count are not independent corroboration. Do not infer independence transitively.
 - Historical comparison uses immutable saved dimension snapshot and assessment-time scope metadata. Matching scope definition/revision does not guarantee unchanged population. Scope changes suppress direct comparable-change interpretation. Outputs are live previews, not confidence scores or frozen artifacts.
+
+
+## Analysis of Competing Hypotheses (3.1E)
+- C/I/N/? represent saved categorical assessments; missing is distinguishable from explicitly saved NOT_ASSESSED and NEUTRAL. Count every included evidence intersection once per hypothesis. Stale/unknown are overlapping warnings; high-diagnosticity inconsistencies use the current evidence diagnosticity, with stale/unknown subsets disclosed. No probability, ranking or winner.
+- Pinned hypothesis and current proposition remain separate; current observation/material context must not be presented as historical cell text. Canonical revision and material-token mismatches flag review, not automatic changes.
+- Cell filters select rows containing matching intersections; other cells in those rows remain visible. Material filters follow direct or one explicit finding reference; assumption links remain session-level. No inferred dependencies.
+- Sensitivity exclusion is a reversible scenario, not a write. Full/filtered distributions and excluded observations, rationale/limitations must accompany any future export.
