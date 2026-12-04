@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { filterRecords,graphNeighborhood,type VisualRecord,type VisualState } from "@/lib/analysis/structured/visual/projection";
 
@@ -24,12 +24,18 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
   const [right,setRight]=useState(true);
   const [expanded,setExpanded]=useState(false);
   const [legend,setLegend]=useState(true);
-  const records=projection.status==="unavailable"?[]:projection.groups.data.records;
-  const filtered=filterRecords(records,query,kind);
+  const records=useMemo(()=>projection.status==="unavailable"?[]:projection.groups.data.records,[projection]);
+  const filtered=useMemo(()=>filterRecords(records,query,kind),[records,query,kind]);
+  // Compatibility for old hash-only links from saved notes, reports or earlier builds.
+  useEffect(()=>{
+    if(mode!=="visual"||window.location.search) return;
+    const id=window.location.hash.slice(1);
+    if(Object.hasOwn(recordLinks,id)) window.location.replace(recordLinks[id]);
+  },[mode,recordLinks]);
   const selected=records.find(r=>r.id===selectedId);
   const actualPage=Math.min(page,Math.max(1,Math.ceil(filtered.length/pageSize)));
   const shown=filtered.slice((actualPage-1)*pageSize,actualPage*pageSize);
-  const scope=projection.status==="unavailable"?null:graphNeighborhood(projection.relationships,new Set(filtered.map(r=>r.id)),selected?.id??null);
+  const scope=useMemo(()=>!graph||projection.status==="unavailable"?null:graphNeighborhood(projection.relationships,new Set(filtered.map(r=>r.id)),selected?.id??null),[graph,projection,filtered,selected?.id]);
   const selectRecord=(id:string)=>{setSelectedId(id);setRight(true);setExpanded(false);};
   const reset=()=>{setQuery("");setKind("");setPage(1);setSelectedId(null);};
   const recordButton=(r:VisualRecord)=><button type="button" className="w-full rounded border border-stone-700 p-3 text-left hover:border-amber-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 aria-pressed:border-amber-400 aria-pressed:bg-amber-900/20" key={r.id} aria-pressed={selected?.id===r.id} onClick={()=>selectRecord(r.id)}>
@@ -54,7 +60,7 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
     </nav>
     <div className="flex min-w-0 flex-col items-stretch gap-3 xl:flex-row xl:items-start">
       {left&&!expanded&&<aside aria-label="Intelligence materials" className="min-w-0 shrink-0 space-y-3 xl:w-[255px]">{materialPanel}</aside>}
-      <main className="min-w-0 flex-1 space-y-3">
+      <div className="min-w-0 flex-1 space-y-3" role="region" aria-label="Analytical workbench">
         {mode==="records"?recordsPanel:mode==="history"?historyPanel:<section className="card min-w-0 space-y-3">
           <h2 className="font-semibold">{mode==="output"?"Analytical output preview":"Visual analytical workbench"}</h2>
           {projection.status==="unavailable"?<p role="alert" className="text-sm text-amber-300">{projection.message} <Link href={modeLinks.records} className="underline">Open records</Link></p>:<>
@@ -91,7 +97,7 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
                 <h3 className="text-sm font-semibold">Limitations</h3><ul className="list-disc space-y-1 pl-5 text-xs text-stone-300">{projection.groups.limitations.map((l,i)=><li key={i}>{l}</li>)}</ul>
                 <p className="text-xs text-stone-400">Portable export and frozen snapshots are not yet available in this phase.</p>
               </>:graph&&scope?<>
-                <p className="text-xs text-stone-400">{scope.nodes.length} of {scope.visibleCount} matching records shown · {scope.edges.length} explicit links{scope.focused?" · Selected record and direct neighbors":""}. {scope.omitted?scope.omitted+" matching records outside this graph scope.":""} {projection.relationships.data.unresolvedLinks?projection.relationships.data.unresolvedLinks+" unresolved stored references across the session.":""}</p>
+                <p className="text-xs text-stone-400">{scope.nodes.length} of {scope.visibleCount} matching records shown · {scope.edges.length} explicit links{scope.focused?" · Selected record and direct neighbors":""}. {scope.omitted?scope.omitted+" matching records outside this graph scope.":""} {scope.omittedEdges?scope.omittedEdges+" additional links omitted from this bounded graph.":""} {projection.relationships.data.unresolvedLinks?projection.relationships.data.unresolvedLinks+" unresolved stored references across the session.":""}</p>
                 {scope.focused&&<button type="button" className="citem-button-ghost" onClick={()=>setSelectedId(null)}>Clear graph focus</button>}
                 <Suspense fallback={<p role="status">Loading relationship graph…</p>}><RelationshipGraph key={scope.nodes.map(n=>n.id).join(":")} records={scope.nodes} links={scope.edges} selected={selected?.id??null} onSelect={selectRecord}/></Suspense>
                 <details open><summary className="cursor-pointer text-sm font-medium">Accessible graph records and links</summary>
@@ -112,13 +118,14 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
               </>}
           </>}
         </section>}
-      </main>
+      </div>
       {right&&!expanded&&<aside aria-label="Analytical inspector" className="min-w-0 shrink-0 space-y-3 xl:w-[300px]">
         {mode==="records"||mode==="history"?materialInspector:<section className="card min-w-0 space-y-3">
           <h2 className="font-semibold">Analytical inspector</h2>
           {!selected?<p className="text-sm text-stone-400">Select a record to inspect its saved revision and explicit references.</p>:<>
             <p className="break-words font-medium">{selected.title}</p>
             <p className="text-xs text-stone-400">{human(selected.kind)} · Saved revision {selected.revision}</p>
+            {!filtered.some(r=>r.id===selected.id)&&<p className="text-xs text-stone-400">Selected record is outside the current presentation filters.</p>}
             {selected.state&&<p className="text-sm">{human(selected.state)}</p>}
             {selected.review==="REQUIRED"&&<p className="text-sm font-semibold text-amber-300">Review Required</p>}
             {selected.review==="UNKNOWN"&&<p className="text-xs text-amber-300">Current review status unavailable</p>}

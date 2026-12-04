@@ -37,5 +37,5 @@ export function basisLink(projectId:string,binding:Binding) {
   const root=`/projects/${projectId}`;
   if(binding.type==="INFORMATION_GAP") return `${root}/collection?gap=${binding.id}`;
   if(binding.type==="HYPOTHESIS") return `${root}/analysis/hypotheses/${binding.id}`;
-  return binding.sessionId?`${root}/analysis/${binding.sessionId}${binding.type==="SESSION"?"":`#${binding.id}`}`:root;
+  return binding.sessionId?`${root}/analysis/${binding.sessionId}${binding.type==="SESSION"?"":`?workspace=records&record=${binding.id}#${binding.id}`}`:root;
 }

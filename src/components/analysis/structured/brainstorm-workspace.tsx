@@ -19,7 +19,7 @@ function Conversion({ tools, item, sessions, signposts, judgments }: {
     const id=String(converted.data.recordId);
     const href=targetType==="HYPOTHESIS" ? `${root}/analysis/hypotheses/${id}`
       : targetType==="JUDGMENT" ? `${root}/judgments/${id}`
-      : targetType==="KAC" || targetType==="ISC" ? `${root}/analysis/${String(converted.data.targetSession)}#${id}`
+      : targetType==="KAC" || targetType==="ISC" ? `${root}/analysis/${String(converted.data.targetSession)}?workspace=records&record=${id}#${id}`
       : `${root}/collection?${targetType==="INFORMATION_GAP"?"gap":"requirement"}=${id}`;
     return <Link className="text-sm text-amber-300 underline" href={href}>Open converted record</Link>;
   }

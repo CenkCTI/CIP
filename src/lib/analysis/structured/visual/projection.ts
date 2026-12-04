@@ -11,7 +11,7 @@ const record = z.strictObject({
 });
 const group = z.strictObject({ kind:recordKind, recordIds:z.array(z.uuid()).max(600) });
 const edge = z.strictObject({
-  from:z.uuid(), to:z.uuid(), role:z.enum(["LINKED_MATERIAL","RELATED_IDEA","SUPPORTING","CONTRADICTING","RELATED_OBJECT","CONVERTED_FROM","ACH_EVIDENCE","ACH_MEMBERSHIP","OBSERVES_SIGNPOST","MONITORING_MATERIAL","FEEDBACK_ORIGIN","SCOPE_MATERIAL"]),
+  from:z.uuid(), to:z.uuid(), role:z.enum(["LINKED_MATERIAL","EVIDENCE_BASIS","RELATED_IDEA","SUPPORTING","CONTRADICTING","RELATED_OBJECT","CONVERTED_FROM","ACH_EVIDENCE","ACH_MEMBERSHIP","OBSERVES_SIGNPOST","MONITORING_MATERIAL","FEEDBACK_ORIGIN","SCOPE_MATERIAL"]),
 });
 const common = {
   schemaVersion:z.literal(1), method:z.enum(methodCodes), projectId:z.uuid(), sessionId:z.uuid(),
@@ -104,6 +104,12 @@ function projectRecord(e:AnalysisEntry,kind:VisualKind,current:ReadonlyMap<strin
     const live=current?.get(e.id);
     add("Current availability",live?.availability??"Unavailable");
     add("Current version",live?.version??"Not available");
+    if(live) {
+      for(const [label,quality] of [["Current source reliability",live.source],["Current annotation credibility",live.annotation],["Current assertion credibility",live.assertion]] as const) {
+        if(quality) add(label,(quality.status&&quality.status!=="ACTIVE"?"Unavailable":String(quality.grade??"Not evaluated"))+(quality.stale?" · Stale":""));
+      }
+      if(live.type==="BEHAVIOR_ASSESSMENT") add("Current assessment revision",live.attack?.assessmentRevision);
+    }
     if(basis?.attack?.reviewRequired||live?.attack?.reviewRequired||warnings.has(e.id)) review="REQUIRED";
     else if(!basis||!live||live.availability!=="AVAILABLE") review="UNKNOWN";
     else review=canonicalJson(basis)!==canonicalJson(live)?"REQUIRED":"NO_CHANGE_RECORDED";
@@ -120,7 +126,8 @@ function storedLinks(e:AnalysisEntry):EdgeSpec[] {
     case "CONVERSION": return [["CONVERTED_FROM",[d.originId]]];
     case "FINDING": return [["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting],["RELATED_OBJECT",d.objects]];
     case "QIC_SCOPE": return [["SCOPE_MATERIAL",d.material]];
-    case "QIC_DIMENSION": case "ACH_EVIDENCE": return [["LINKED_MATERIAL",d.material]];
+    case "QIC_DIMENSION": return [["LINKED_MATERIAL",d.material]];
+    case "ACH_EVIDENCE": return [["EVIDENCE_BASIS",d.material]];
     case "ACH_CELL": return [["ACH_EVIDENCE",[d.evidenceId]],["ACH_MEMBERSHIP",[d.memberId]]];
     case "SIGNPOST": return [["MONITORING_MATERIAL",d.monitoring]];
     case "OBSERVATION": return [["OBSERVES_SIGNPOST",[d.signpostId]],["LINKED_MATERIAL",d.material]];
@@ -131,6 +138,7 @@ function storedLinks(e:AnalysisEntry):EdgeSpec[] {
 function allowedTarget(role:VisualEdge["role"],target:VisualKind) {
   switch(role) {
     case "LINKED_MATERIAL":case "SCOPE_MATERIAL":case "MONITORING_MATERIAL":case "SUPPORTING":case "CONTRADICTING":return target==="MATERIAL";
+    case "EVIDENCE_BASIS":return target==="MATERIAL"||target==="FINDING";
     case "RELATED_IDEA":case "CONVERTED_FROM":return target==="IDEA";
     case "ACH_EVIDENCE":return target==="ACH_EVIDENCE";
     case "ACH_MEMBERSHIP":return target==="ACH_HYPOTHESIS";
@@ -208,5 +216,7 @@ export function graphNeighborhood(graph:RelationshipProjection,visibleIds:Readon
   const ordered=focus?[...visible.filter(n=>n.id===focus),...visible.filter(n=>neighbors.has(n.id)&&n.id!==focus)]:visible;
   const nodes=ordered.slice(0,bound);
   const shown=new Set(nodes.map(n=>n.id));
-  return {nodes,edges:edges.filter(e=>shown.has(e.from)&&shown.has(e.to)),visibleCount:visible.length,omitted:visible.length-nodes.length,focused:Boolean(focus)};
+  const scopedEdges=edges.filter(e=>shown.has(e.from)&&shown.has(e.to));
+  // Bound rendered edges independently of node count. Keep the full validated projection.
+  return {nodes,edges:scopedEdges.slice(0,120),omittedEdges:Math.max(0,scopedEdges.length-120),visibleCount:visible.length,omitted:visible.length-nodes.length,focused:Boolean(focus)};
 }

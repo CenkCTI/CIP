@@ -21,7 +21,7 @@ export default function RelationshipGraph({records,links,selected,onSelect}:{rec
     <ReactFlow nodes={nodes} edges={edges} fitView fitViewOptions={{padding:.2,maxZoom:1}} colorMode="dark"
       minZoom={.12} maxZoom={2} nodesDraggable={false} nodesConnectable={false} edgesFocusable={false}
       deleteKeyCode={null} onNodeClick={(_,node)=>onSelect(node.id)}
-      onNodeDoubleClick={(_,node)=>onSelect(node.id)} onSelectionChange={({nodes:chosen})=>{if(chosen.length===1&&chosen[0].id!==selected)onSelect(chosen[0].id);}}>
+      >
       <Background/><Controls showInteractive={false}/>
     </ReactFlow>
   </div>;

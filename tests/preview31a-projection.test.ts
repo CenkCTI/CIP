@@ -44,6 +44,22 @@ describe("shared visual projection",()=>{
     expect(changed.groups.data.records[0].details).toContainEqual({label:"Pinned version",value:id(91)});
     expect(changed.groups.data.records[0].details).toContainEqual({label:"Current version",value:id(92)});
   });
+  it("retains explicit ACH evidence-to-finding basis links",()=>{
+    const finding=entry(5,"FINDING",{title:"Analyst finding"});
+    const evidence=entry(6,"ACH_EVIDENCE",{statement:"Observation",material:[finding.id]});
+    const result=projectSession({...session,method:"ACH"},[finding,evidence],new Map());
+    if(result.status!=="ready")throw new Error("expected ready");
+    expect(result.relationships.data.edges).toEqual([{from:evidence.id,to:finding.id,role:"EVIDENCE_BASIS"}]);
+  });
+  it("bounds dense graph edges without deleting the canonical links",()=>{
+    const dense=Array.from({length:20},(_,i)=>entry(100+i,"IDEA",{statement:"Idea "+i,related:Array.from({length:20},(_,j)=>id(100+j)).filter(v=>v!==id(100+i))}));
+    const result=projectSession(session,dense,new Map());
+    if(result.status!=="ready")throw new Error("expected ready");
+    const graph=graphNeighborhood(result.relationships,new Set(dense.map(e=>e.id)),null);
+    expect(result.relationships.data.edges).toHaveLength(380);
+    expect(graph.edges).toHaveLength(120);
+    expect(graph.omittedEdges).toBe(260);
+  });
   it("keeps local filters and bounded graph neighborhoods separate from the canonical projection",()=>{
     const entries=Array.from({length:300},(_,i)=>entry(i+100,"IDEA",{statement:"Idea "+i,status:"UNREVIEWED"}));
     const result=projectSession(session,entries,new Map());
