@@ -101,4 +101,9 @@ sed -n '/^create function public.structured_qic_snapshot_v1(/,/^\$\$;/p' "$ROOT/
   | sed 's/create function public.structured_qic_snapshot_v1(/create function public.test_qic_legacy_snapshot_v1(/' \
   | "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB"
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview31d-postgres-acceptance.sql"
+if [[ "${PREVIEW31K_INTEGRATION:-0}" == 1 ]]; then
+  [[ "${PGHOST:-}" == 127.0.0.1 ]] || { echo "3.1K integrated acceptance requires isolated local PostgreSQL" >&2; exit 2; }
+  "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview31k-integrated-fixture.sql"
+  (cd "$ROOT" && PREVIEW31K_TEST_DB="$DB" PREVIEW31K_ARTIFACT_DIR="${PREVIEW31K_ARTIFACT_DIR:-$ROOT/test-results/preview31k}/$MODE" npx vitest run tests/preview31k-postgres-integration.test.ts)
+fi
 echo "PASS: PREVIEW-4B/4C/4D/4E/4F/4G/3.1D/3.1E/3.1F/3.1G/3.1H/3.1J $MODE migrations, provenance, Fusion, assessments, SAT dependencies and RLS"
