@@ -1,0 +1,27 @@
+import {test,expect} from "@playwright/test";
+import {readFile,mkdir} from "node:fs/promises";
+import {join} from "node:path";
+for(const method of ["SB","KAC","ACH","JUDGMENT"])test(method+" immutable historical export after source change",async({page},info)=>{
+ const writes:string[]=[];page.on("request",r=>{if(r.method()==="POST"&&r.url().includes("/api/"))writes.push(r.url());});
+ await page.goto("/preview31-demo?method=history");await page.getByLabel("Demo analytical method").selectOption(method);
+ const work=page.getByRole("region",{name:"Historical visual workbench"});
+ await work.getByRole("button",{name:"Generate frozen preview"}).click();
+ const preview=work.getByRole("region",{name:"Frozen output preview"});await expect(preview.getByRole("img")).toBeVisible();
+ await expect(work.getByRole("button",{name:"Save frozen output"})).toBeDisabled();
+ await work.getByLabel("I inspected the exact frozen content and authorize saving this immutable output.").check();
+ await work.getByRole("button",{name:"Save frozen output"}).click();
+ const frozen=page.getByRole("region",{name:"Frozen output content"});await expect(frozen.getByRole("img")).toBeVisible();
+ const original=await frozen.getByRole("img").getAttribute("src");
+ const dir=info.outputPath("exports");await mkdir(dir,{recursive:true});
+ const download=async(ext:string,name:string)=>{await frozen.getByLabel("I inspected this output and am authorized to distribute its contents.").check();const wait=page.waitForEvent("download");await frozen.getByRole("button",{name:"Download "+ext.toUpperCase()}).click();const d=await wait,p=join(dir,name+"."+ext);await d.saveAs(p);return readFile(p);};
+ const before=await download("json",method+"-before");
+ const j=JSON.parse(before.toString("utf8"));expect(j.captureMode).toBe("FROZEN");expect(j.source.method).toBe(method);
+ await page.getByRole("button",{name:"Simulate newer source revision"}).click();
+ await expect(page.getByText(/Historical · Newer relevant revision available/)).toBeVisible();await expect(page.getByRole("region",{name:"Frozen output freshness"})).toContainText("Review Required");
+ await expect(frozen.getByRole("img")).toHaveAttribute("src",original!);
+ const after=await download("json",method+"-after");expect(after.equals(before)).toBe(true);
+ const svg=await download("svg",method+"-frozen");expect(svg.toString()).toContain(j.outputId);
+ const png=await download("png",method+"-frozen");expect(png.subarray(0,8).toString("hex")).toBe("89504e470d0a1a0a");
+ await page.getByRole("button",{name:"Inspect original revision"}).click();await expect(work).toContainText("Exact saved revision "+j.source.revision);
+ expect(writes).toEqual([]);
+});

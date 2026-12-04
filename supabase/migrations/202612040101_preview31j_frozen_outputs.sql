@@ -98,7 +98,7 @@ begin
  if b->>'token' is distinct from token then raise exception 'SOURCE_CHANGED' using errcode='40001';end if;
  method:=case when k='SESSION' then b->'session'->>'method' else 'JUDGMENT' end;
  if jsonb_typeof(packet) is distinct from 'object' or octet_length(packet::text)>524288
-  or not coalesce(packet->>'contract'='citem.analytical-output.v1' and packet->>'schemaVersion'='1'
+  or not coalesce(packet->>'contract'='citem.analytical-output.v1' and packet->>'schemaVersion'='1' and packet->>'captureMode'='FROZEN'
   and packet->'source'->>'method'=method and packet->'source'->>'revision'=r::text
   and packet->>'type' is not null and char_length(packet->>'type') between 1 and 160
   and jsonb_typeof(packet->'rows')='array' and jsonb_array_length(packet->'rows') between 1 and 4,false)
