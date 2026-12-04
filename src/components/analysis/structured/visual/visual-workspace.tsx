@@ -3,7 +3,7 @@
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { QicVisual } from "./qic-visual";
-import type { QicData } from "@/lib/analysis/structured/visual/qic-projection";
+import type { QicData, QualitySelection } from "@/lib/analysis/structured/visual/qic-projection";
 import { KacVisual } from "./kac-visual";
 import type { KacData } from "@/lib/analysis/structured/visual/kac-projection";
 import { BrainstormVisual, type DemoIdeaWriter } from "./brainstorm-visual";
@@ -24,9 +24,9 @@ export class GraphBoundary extends Component<{children:ReactNode},{failed:boolea
   render(){return this.state.failed?<p role="alert" className="text-sm text-amber-300">Relationship graph rendering unavailable. Use the accessible records and links below.</p>:this.props.children;}
 }
 
-export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialPanel,recordsPanel,historyPanel,materialInspector,brainstorm,demoWriter,kac,kacFeedbackLinks={},qic,qicBase=""}:{
+export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialPanel,recordsPanel,historyPanel,materialInspector,brainstorm,demoWriter,kac,kacFeedbackLinks={},qic,qicBase="",qicDemoNavigate}:{
   projection:VisualState;mode:WorkspaceMode;modeLinks:Record<WorkspaceMode,string>;recordLinks:Record<string,string>;
-  materialPanel:ReactNode;recordsPanel:ReactNode;historyPanel:ReactNode;materialInspector:ReactNode;brainstorm?:BrainstormData;demoWriter?:DemoIdeaWriter;kac?:KacData;kacFeedbackLinks?:Record<string,string>;qic?:QicData;qicBase?:string;
+  materialPanel:ReactNode;recordsPanel:ReactNode;historyPanel:ReactNode;materialInspector:ReactNode;brainstorm?:BrainstormData;demoWriter?:DemoIdeaWriter;kac?:KacData;kacFeedbackLinks?:Record<string,string>;qic?:QicData;qicBase?:string;qicDemoNavigate?:(selection:QualitySelection)=>void;
 }) {
   const [query,setQuery]=useState("");
   const [kind,setKind]=useState("");
@@ -74,7 +74,7 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
     <div className="flex min-w-0 flex-col items-stretch gap-3 xl:flex-row xl:items-start">
       {left&&!expanded&&<aside aria-label="Intelligence materials" className="min-w-0 shrink-0 space-y-3 xl:w-[255px]">{materialPanel}</aside>}
       <div className="min-w-0 flex-1 space-y-3" role="region" aria-label="Analytical workbench">
-        {mode==="records"?recordsPanel:mode==="history"?historyPanel:brainstorm?<BrainstormVisual data={brainstorm} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} demoWriter={demoWriter}/>:kac?<KacVisual data={kac} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} feedbackLinks={kacFeedbackLinks}/>:qic?<QicVisual data={qic} base={qicBase} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks}/>:<section className="card min-w-0 space-y-3">
+        {mode==="records"?recordsPanel:mode==="history"?historyPanel:brainstorm?<BrainstormVisual data={brainstorm} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} demoWriter={demoWriter}/>:kac?<KacVisual data={kac} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} feedbackLinks={kacFeedbackLinks}/>:qic?<QicVisual data={qic} demoNavigate={qicDemoNavigate} base={qicBase} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks}/>:<section className="card min-w-0 space-y-3">
           <h2 className="font-semibold">{mode==="output"?"Analytical output preview":"Visual analytical workbench"}</h2>
           {projection.status==="unavailable"?<p role="alert" className="text-sm text-amber-300">{projection.message} <Link href={modeLinks.records} className="underline">Open records</Link></p>:<>
             <p className="text-xs text-stone-400">Live session revision {projection.groups.sourceRevision} · {records.length} active session records. This is not a measure of analytical quality.</p>

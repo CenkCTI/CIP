@@ -55,7 +55,7 @@ export function reconcileDrill(raw:unknown,snapshot:QualitySnapshot,revision:num
 export type Scope={id:string;revision:number;mode:"SELECTED"|"INVESTIGATION";definition:string;material:string[]};
 export type Dimension={key:QicDimension;id:string|null;revision:number|null;state:string|null;rationale:string;limitations:string;material:{id:string;label:string;review:string}[];reviewOn:string|null;savedAt:string|null;snapshot:QualitySnapshot|null;scope:Scope|null;review:"REQUIRED"|"UNKNOWN"|"NO_CHANGE_RECORDED"|"NOT_ASSESSED"};
 export type QicData={status:"ready";projectId:string;sessionId:string;revision:number;question:string;limitations:string;scope:Scope|null;snapshot:QualitySnapshot|null;readAt:string;dimensions:Dimension[];warnings:string[];drill:DrillState;selection:QualitySelection}|{status:"unavailable";message:string};
-const scopeSchema=z.object({id:z.uuid(),revision:z.number().int().positive(),mode:z.enum(["SELECTED","INVESTIGATION"]),definition:z.string().max(2000),material:z.array(z.uuid()).max(60)});
+const scopeSchema=z.object({id:z.uuid(),revision:z.number().int().positive(),mode:z.enum(["SELECTED","INVESTIGATION"]),definition:z.string().max(2000),material:z.array(z.uuid()).max(100)});
 const str=(v:unknown)=>typeof v==="string"?v:"";
 export function sameScope(a:Scope|null,b:Scope|null){
  return Boolean(a&&b&&a.id===b.id&&a.revision===b.revision&&a.mode===b.mode&&a.definition===b.definition&&JSON.stringify([...a.material].sort())===JSON.stringify([...b.material].sort()));
@@ -86,7 +86,7 @@ export function projectQic(session:AnalysisSession,entries:readonly AnalysisEntr
   const reviewOn=typeof d?.reviewOn==="string"?d.reviewOn:null;
   const historical=oldScope.success?oldScope.data:null;
   const review:Dimension["review"]=!item?"NOT_ASSESSED":!snapshot||!scope||!old.success||!historical||!state?"UNKNOWN":!sameScope(scope,historical)||old.data.token!==snapshot.token||Boolean(reviewOn&&reviewOn<=readAt.slice(0,10))?"REQUIRED":"NO_CHANGE_RECORDED";
-  const material=Array.isArray(d?.material)?d.material.filter((x):x is string=>typeof x==="string").slice(0,60).map(id=>{const r=records.find(r=>r.id===id&&r.kind==="MATERIAL");return {id,label:r?.title??"Referenced material unavailable",review:r?.review??"UNKNOWN"};}):[];
+  const material=Array.isArray(d?.material)?d.material.filter((x):x is string=>typeof x==="string").slice(0,100).map(id=>{const r=records.find(r=>r.id===id&&r.kind==="MATERIAL");return {id,label:r?.title??"Referenced material unavailable",review:r?.review??"UNKNOWN"};}):[];
   dimensions.push({key,id:item?.id??null,revision:item?.revision??null,state,rationale:str(d?.rationale),limitations:str(d?.limitations),material,reviewOn,savedAt:item?.updated_at??null,snapshot:old.success?old.data:null,scope:historical,review});
  }
  let drill:DrillState={status:"none"};
