@@ -10,7 +10,7 @@ const [b]=historyDemoPair("SB");if(b.kind!=="SESSION")throw Error("fixture");
 const config=defaultFreezeConfig(historicalSource(b)!);
 const data={kind:b.kind,sourceId:b.session.id,revision:b.revision,sourceToken:b.token,config};
 const project=b.session.project_id;
-const request=(body:unknown)=>new Request("https://citem.example/api/projects/"+project+"/analysis/frozen",{method:"POST",headers:{"Content-Type":"application/json","Origin":"https://citem.example","Host":"citem.example"},body:JSON.stringify(body)});
+const request=(body:unknown)=>new Request("https://citem.example/api/projects/"+project+"/analysis/frozen",{method:"POST",headers:{"Content-Type":"application/json","Origin":"https://citem.example","Host":"citem.example","X-Forwarded-Proto":"https"},body:JSON.stringify(body)});
 beforeEach(()=>{vi.clearAllMocks();mocks.owned.mockResolvedValue({projectId:project,user:{id:"00000000-0000-4000-8000-000000000033"},supabase:{rpc:mocks.read}});mocks.read.mockResolvedValue({data:b,error:null});mocks.commit.mockImplementation(async(_name,args)=>({data:args.packet.outputId,error:null}));});
 describe("3.1J server-resolved frozen output API",()=>{
  it("previews, re-resolves and persists only server-generated matching payload and canonical selection",async()=>{
