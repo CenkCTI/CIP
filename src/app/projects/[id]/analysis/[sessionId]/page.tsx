@@ -174,7 +174,7 @@ export default async function SessionPage({ params, searchParams }: {
   }));
   return <section className="mx-auto max-w-[1650px] space-y-4 pb-10">
     <header className="card">
-      <Link href={base} className="text-sm text-amber-300 underline">Structured Analysis</Link>
+      <div className="flex flex-wrap gap-3"><Link href={base} className="text-sm text-amber-300 underline">Structured Analysis</Link><Link className="text-sm text-amber-300 underline" href={base+"/history/session/"+sessionId}>Historical Reconstruction &amp; Frozen Outputs</Link></div>
       <p className="citem-label mt-2">{methods[session.method].title} · {label(session.status)} · Revision {session.revision}</p>
       <h1 className="mt-1 break-words text-2xl font-semibold">{session.title}</h1>
       <p className="mt-2 whitespace-pre-wrap break-words text-sm text-stone-300">{session.question}</p>
@@ -234,7 +234,7 @@ export default async function SessionPage({ params, searchParams }: {
         <SessionRelations tools={tools} candidates={candidates}/>
       </div>}
       historyPanel={<section className="card">
-          <h2 className="font-semibold">Revision history</h2>
+          <h2 className="font-semibold">Revision history</h2><Link className="text-sm text-amber-300 underline" href={base+"/history/session/"+sessionId}>Historical Reconstruction &amp; Frozen Outputs</Link>
           <ol className="mt-2 space-y-2">{(revisions.data ?? []).map(row=><li key={row.id}>
             <details><summary className="cursor-pointer text-sm text-amber-300">Revision {row.revision} · {row.saved_at.slice(0,10)} · {row.change.entry?.kind ?? row.change.op}</summary>
               <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded bg-black/40 p-2 text-xs">{JSON.stringify(row.change,null,2)}</pre>

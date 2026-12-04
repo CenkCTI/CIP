@@ -54,6 +54,7 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
       {requested.success&&!old.data&&requested.data!==saved.id&&<p role="alert" className="text-sm text-amber-200">Requested revision unavailable.</p>}
       {historic&&<Link className="text-sm text-amber-300 underline" href={root}>Open current judgment</Link>}
     </header>
+    <Link className="text-sm text-amber-300 underline" href={"/projects/"+projectId+"/analysis/history/judgment/"+judgmentId+"?revision="+shown.revision}>Historical Reconstruction &amp; Frozen Outputs</Link>
     <nav aria-label="Judgment workspace modes" className="card flex flex-wrap gap-2">{([["visual","Visual"],["records","Table / Records"],["output","Output"],["history","History"]] as const).map(([m,title])=><Link className="citem-button-ghost" aria-current={mode===m?"page":undefined} key={m} href={root+"?"+new URLSearchParams({workspace:m,...(historic?{version:shown.id}:{}),page:String(page)}).toString()}>{title}</Link>)}</nav>
     {visual?<JudgmentVisual data={visual} nav={nav}/>:<div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,1fr)]">
       <div className="min-w-0 space-y-3">
