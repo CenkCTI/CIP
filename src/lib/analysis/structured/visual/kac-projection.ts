@@ -43,7 +43,7 @@ export function projectKac(session:AnalysisSession,entries:readonly AnalysisEntr
  const nodes=new Map<string,DependencyNode>(),edges=new Map<string,DependencyEdge>();
  const add=(node:DependencyNode)=>{if(!nodes.has(node.id))nodes.set(node.id,node);return node.id;};
  const edge=(from:string,to:string,role:DependencyRole)=>{if(from!==to&&nodes.has(from)&&nodes.has(to))edges.set(from+"|"+role+"|"+to,{from,to,role});};
- const sessionKey=add({id:key("SESSION",session.id),kind:"SESSION",title:session.title,href:root+"/analysis/"+session.id,revision:session.revision,status:session.status,review:session.review_required?"REQUIRED":"NO_CHANGE_RECORDED"});
+ const sessionKey=add({id:key("SESSION",session.id),kind:"SESSION",title:session.title,href:root+"/analysis/"+session.id,revision:session.revision,status:session.status,review:session.review_required===true?"REQUIRED":session.review_required===false?"NO_CHANGE_RECORDED":"UNKNOWN"});
  const extNodes=[...external.hypotheses,...external.sessions];
  const resolve=(kind:DependencyKind,id:string)=>add(extNodes.find(n=>n.id===key(kind,id)&&n.kind===kind)??{id:key(kind,id),kind,title:"Referenced "+kind.toLowerCase()+" unavailable",href:null,review:"UNKNOWN"});
  const assumptionIds=new Set(assumptions.map(a=>a.id));
@@ -84,7 +84,7 @@ export function projectKac(session:AnalysisSession,entries:readonly AnalysisEntr
   const href=live?.availability==="AVAILABLE"?root+"/collection?"+(type==="INFORMATION_GAP"?"gap":"requirement")+"="+target+"#"+target:null;
   const status=live?.availability==="AVAILABLE"?str(live.status,"Status unavailable"):"Current target unavailable";
   feedback.push({id:e.id,originId:d.originId,type,title,status,reason:str(d.reason),href});
-  edge(key("ASSUMPTION",d.originId),add({id:key("FEEDBACK",e.id),kind:"FEEDBACK",title,href,status,revision:e.revision,review:live?.availability==="AVAILABLE"?"NO_CHANGE_RECORDED":"UNKNOWN"}),"COLLECTION_FEEDBACK");
+  edge(key("ASSUMPTION",d.originId),add({id:key("FEEDBACK",e.id),kind:"FEEDBACK",title,href,status,revision:e.revision,review:"UNKNOWN"}),"COLLECTION_FEEDBACK");
  }
  return {status:"ready",session:{id:session.id,title:session.title,question:session.question,scope:session.scope,limitations:session.limitations,revision:session.revision},asOf,assumptions,nodes:[...nodes.values()].sort((a,b)=>cmp(a.id,b.id)),edges:[...edges.values()].sort((a,b)=>cmp(a.from+"|"+a.role+"|"+a.to,b.from+"|"+b.role+"|"+b.to)),warnings:[...external.warnings,...(warningsUnavailable?["Canonical assumption review status unavailable."]:[]),...(shared.status==="unavailable"?["Shared material projection unavailable."]:[])],feedback:feedback.sort((a,b)=>cmp(a.id,b.id))};
 }

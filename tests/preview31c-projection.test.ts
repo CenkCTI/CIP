@@ -44,6 +44,17 @@ describe("KAC canonical projections",()=>{
   expect(graph.nodes.some(n=>n.id===kacNodeKey("ASSUMPTION",b.id))).toBe(false);
   expect(graph.edges.some(e=>e.from.startsWith("JUDGMENT:")&&e.to.startsWith("ASSUMPTION:"))).toBe(false);
  });
+ it("preserves feedback origin, current status and unavailable targets without inferring completion",()=>{
+  const a=item(3),b=item(4);
+  const target=id(90);
+  const feedback:AnalysisEntry={...a,id:id(50),kind:"FEEDBACK",data:{originId:a.id,type:"INFORMATION_GAP",recordId:target,reason:"Validate actual source ownership",basis:{label:"Unknown source ownership"}}};
+  const unrelated:AnalysisEntry={...feedback,id:id(51),data:{...feedback.data,originId:id(99)}};
+  const p=projectKac(session,[a,b,feedback,unrelated],projectSession(session,[a,b],new Map()),ext,null,"2026-12-04",new Set(),true);
+  if(p.status!=="ready")throw Error("not ready");
+  expect(p.feedback).toEqual([{id:id(50),originId:a.id,type:"INFORMATION_GAP",title:"Unknown source ownership",status:"Current target unavailable",reason:"Validate actual source ownership",href:null}]);
+  expect(p.assumptions.every(a=>a.review==="UNKNOWN")).toBe(true);
+  expect(p.edges.filter(e=>e.role==="COLLECTION_FEEDBACK")).toEqual([{from:kacNodeKey("ASSUMPTION",a.id),to:kacNodeKey("FEEDBACK",id(50)),role:"COLLECTION_FEEDBACK"}]);
+ });
  it("rejects malformed, cross-session and duplicate assumptions; bounds 200 record overview",()=>{
   const a=item(3);
   expect(projectKac(session,[{...a,session_id:id(99)}],{status:"unavailable",message:""},ext,null,"2026-12-04",new Set(),false).status).toBe("unavailable");

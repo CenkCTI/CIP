@@ -134,7 +134,9 @@ export default async function SessionPage({ params, searchParams }: {
     Boolean(achWarnings.error||signpostWarnings.error||qic.error||(qicScope&&!qic.data)||("error" in assumptionResult&&assumptionResult.error)));
   const [sbTargets,sbOrigins]=session.method==="SB"?await Promise.all([brainstormTargets(context,entries),brainstormOrigins(context,session.id,entries)]):[new Map(),new Map()];
   const sbData=session.method==="SB"?projectBrainstorm(session,entries,sbTargets,projection.status==="unavailable"?[]:projection.groups.data.records.filter(r=>r.kind==="MATERIAL").map(r=>({id:r.id,label:r.title,review:r.review})),sbOrigins):undefined;
-  const kacData=session.method==="KAC"?projectKac(session,entries,projection,await loadKacDependencies(context,session,entries),dependencies.error?null:current,new Date().toISOString().slice(0,10),assumptionWarnings,Boolean("error" in assumptionResult&&assumptionResult.error)):undefined;
+  const knownAssumptionReviews=new Set((assumptionResult.data??[]).filter(row=>typeof row.review_required==="boolean").map(row=>String(row.id)));
+  const kacReviewIncomplete=Boolean("error" in assumptionResult&&assumptionResult.error)||entries.some(e=>e.kind==="ASSUMPTION"&&!knownAssumptionReviews.has(e.id));
+  const kacData=session.method==="KAC"?projectKac(session,entries,projection,await loadKacDependencies(context,session,entries),dependencies.error?null:current,new Date().toISOString().slice(0,10),assumptionWarnings,kacReviewIncomplete):undefined;
   const kacFeedbackLinks=Object.fromEntries(entries.filter(e=>e.kind==="ASSUMPTION").map(e=>[e.id,root+"?workspace=records&record="+e.id+"&feedback="+e.id+"#collection-feedback"]));
   const sortedIdeas=entries.filter(e=>e.kind==="IDEA").sort((a,b)=>compareIdeaText(String(a.data.group),String(b.data.group))||Number(a.data.order)-Number(b.data.order)||compareIdeaText(a.id,b.id));
   const focused=entries.find(e=>e.id===value(filters.record));

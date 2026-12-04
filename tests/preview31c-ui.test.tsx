@@ -1,5 +1,6 @@
 import {describe,it,expect,vi,afterEach} from "vitest";
 import {cleanup,fireEvent,render,screen} from "@testing-library/react";
+import {KacPreviewDemo} from "@/components/analysis/structured/visual/kac-preview-demo";
 import {KacVisual} from "@/components/analysis/structured/visual/kac-visual";
 import {projectKac} from "@/lib/analysis/structured/visual/kac-projection";
 import {projectSession} from "@/lib/analysis/structured/visual/projection";
@@ -27,6 +28,17 @@ describe("KAC visual workspace",()=>{
   expect(screen.getByRole("region",{name:"Impact inspector"})).toHaveTextContent("REQUIRED");
   expect(screen.getByRole("link",{name:"Open canonical editor"})).toHaveAttribute("href",props.recordLinks[id(3)]);
   expect(screen.getAllByRole("link",{name:"Create or link collection feedback"})[0]).toHaveAttribute("href",props.feedbackLinks[id(3)]);
+ });
+ it("demonstrates local invalidation and changed matrix counts without a network write",()=>{
+  const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
+  try{
+   render(<KacPreviewDemo mode="visual"/>);
+   expect(screen.getByRole("button",{name:"CRITICAL UNTESTED 1 assumptions"})).toBeInTheDocument();
+   fireEvent.click(screen.getByRole("button",{name:"Save local assessment"}));
+   expect(screen.getByRole("button",{name:"CRITICAL UNTESTED 0 assumptions"})).toBeInTheDocument();
+   expect(screen.getByRole("button",{name:"CRITICAL INVALIDATED 2 assumptions"})).toBeInTheDocument();
+   expect(fetcher).not.toHaveBeenCalled();
+  }finally{vi.unstubAllGlobals();}
  });
  it("has four read-only output views",()=>{
   render(<KacVisual {...props} output selected={id(3)}/>);

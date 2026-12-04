@@ -1,12 +1,14 @@
 import {notFound} from "next/navigation";
+import {KacPreviewDemo} from "@/components/analysis/structured/visual/kac-preview-demo";
 import {PreviewDemo} from "@/components/analysis/structured/visual/preview-demo";
 import type {WorkspaceMode} from "@/components/analysis/structured/visual/visual-workspace";
 
 // No production demo route, no production data, no build-time prerender of preview content.
 export const dynamic="force-dynamic";
-export default async function DemoPage({searchParams}:{searchParams:Promise<{workspace?:string;generic?:string}>}){
+export default async function DemoPage({searchParams}:{searchParams:Promise<{workspace?:string;generic?:string;method?:string}>}){
  if(process.env.VERCEL_ENV!=="preview"&&process.env.NODE_ENV!=="development")notFound();
  const q=await searchParams;
  const mode:WorkspaceMode=q.workspace==="records"||q.workspace==="history"||q.workspace==="output"?q.workspace:"visual";
+ if(q.method==="kac")return <KacPreviewDemo mode={mode}/>;
  return <PreviewDemo mode={mode} generic={q.generic==="1"}/>;
 }

@@ -32,7 +32,7 @@ export async function loadKacDependencies({supabase,projectId}:Awaited<ReturnTyp
   batches(ids(ach.map(e=>e.id)),part=>supabase.from("structured_ach_dependencies_v1").select("id,review_required").eq("project_id",projectId).eq("kind","ACH_ASSUMPTION").in("id",part),"ACH review warnings",out.warnings),
   batches(ids([session.id,...relatedIds,...ach.map(e=>e.session_id)]),part=>supabase.from("structured_judgment_sessions_v1").select("judgment_id,title,status,session_id").eq("project_id",projectId).in("session_id",part).order("judgment_id").limit(600),"Judgment session basis",out.warnings),
  ]);
- const judgments=await batches(ids(judgmentLinks.map(j=>j.judgment_id)),part=>supabase.from("structured_judgment_current_v1").select("judgment_id,title,status,revision,review_required").eq("project_id",projectId).in("judgment_id",part),"Judgment review warnings",out.warnings);
+ const judgments=await batches(ids(judgmentLinks.map(j=>j.judgment_id)),part=>supabase.from("structured_judgment_current_v1").select("judgment_id,title,status,revision,review_required,data").eq("project_id",projectId).in("judgment_id",part),"Judgment review warnings",out.warnings);
  out.hypotheses=hypotheses.map(h=>({id:kacNodeKey("HYPOTHESIS",h.hypothesis_id),kind:"HYPOTHESIS",title:h.title,href:root+"/analysis/hypotheses/"+h.hypothesis_id,revision:h.revision,status:h.status,review:"UNKNOWN"}));
  out.sessions=sessions.map(s=>({id:kacNodeKey("SESSION",s.id),kind:"SESSION",title:s.title,href:root+"/analysis/"+s.id,revision:s.revision,status:s.status,review:review(s.review_required)}));
  const achWarning=new Map(achReviews.map(a=>[a.id,review(a.review_required)]));
@@ -46,6 +46,7 @@ export async function loadKacDependencies({supabase,projectId}:Awaited<ReturnTyp
  const byJudgment=new Map(judgments.map(j=>[j.judgment_id,j]));
  for(const link of judgmentLinks){
   const j=byJudgment.get(link.judgment_id);
+  if(j&&(!Array.isArray(j.data?.sessions)||!j.data.sessions.includes(link.session_id))){out.warnings.push("A judgment basis changed during retrieval; reload to reconcile.");continue;}
   out.judgments.push({sessionId:link.session_id,node:{id:kacNodeKey("JUDGMENT",link.judgment_id),kind:"JUDGMENT",title:j?.title??link.title,href:root+"/judgments/"+link.judgment_id,revision:j?.revision,status:j?.status??link.status,review:review(j?.review_required)}});
  }
  out.warnings=[...new Set(out.warnings)].sort();
