@@ -12,7 +12,8 @@ describe("ISC visual workbench",()=>{
   fireEvent.click(within(lanes).getByRole("button",{name:/Inspect observation 12/}));
   expect(screen.getByRole("region",{name:"Signpost inspector"})).toHaveTextContent("Another recorded failed login burst");
   fireEvent.change(screen.getByLabelText("Observation state"),{target:{value:"NOT_OBSERVED"}});
-  expect(within(lanes).getAllByRole("button",{name:/^Inspect observation/})).toHaveLength(1);
+  // The timeline is remounted to reset its page when filters change; query the mounted region.
+  expect(within(screen.getByRole("region",{name:"Observation swimlanes"})).getAllByRole("button",{name:/^Inspect observation/})).toHaveLength(1);
  });
  it("separates trigger and coverage, lists missing observation and collection feedback",()=>{
   render(<IscPreviewDemo mode="visual"/>);
