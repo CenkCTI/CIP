@@ -77,6 +77,7 @@ function rowsFor(j:Judgment,rows:readonly ScopedBasis[],compareLive:boolean,meth
 function makeContext(ctx:SessionContext,basis:DirectBasis[],project:string):JudgmentContext|null{
  const s=ctx.session,root=basis.find(b=>b.role==="SESSION"&&b.recordId===s.id);
  if(!root||s.project_id!==project||ctx.entries.some(e=>e.session_id!==s.id))return null;
+ if(ctx.unavailable)return {sessionId:s.id,revision:s.revision,title:s.title,method:s.method,nodes:[],edges:[],total:ctx.total,omitted:ctx.total,unavailable:true};
  const p=projectSession(s,ctx.entries,null);
  if(p.status==="unavailable")return {sessionId:s.id,revision:s.revision,title:s.title,method:s.method,nodes:[],edges:[],total:ctx.total,omitted:ctx.total,unavailable:true};
  const rows=p.groups.data.records.filter(r=>["MATERIAL","FINDING","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION","IDEA","ACH_HYPOTHESIS","ACH_ASSUMPTION"].includes(r.kind));
