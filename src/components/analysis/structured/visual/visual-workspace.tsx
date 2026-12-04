@@ -2,6 +2,8 @@
 
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { OutputStudio } from "./output-studio";
+import { sessionOutputs } from "@/lib/analysis/structured/visual/output-adapters";
 import { IscVisual } from "./isc-visual";
 import type { IscData, ObservationInput } from "@/lib/analysis/structured/visual/isc-projection";
 import { AchVisual } from "./ach-visual";
@@ -49,6 +51,7 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
     const id=window.location.hash.slice(1);
     if(Object.hasOwn(recordLinks,id)) window.location.replace(recordLinks[id]);
   },[mode,recordLinks]);
+  const outputSource=useMemo(()=>mode==="output"?sessionOutputs(projection,{brainstorm,kac,qic,ach,isc}):null,[mode,projection,brainstorm,kac,qic,ach,isc]);
   const selected=records.find(r=>r.id===selectedId);
   const actualPage=Math.min(page,Math.max(1,Math.ceil(filtered.length/pageSize)));
   const shown=filtered.slice((actualPage-1)*pageSize,actualPage*pageSize);
@@ -78,6 +81,7 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
     <div className="flex min-w-0 flex-col items-stretch gap-3 xl:flex-row xl:items-start">
       {left&&!expanded&&<aside aria-label="Intelligence materials" className="min-w-0 shrink-0 space-y-3 xl:w-[255px]">{materialPanel}</aside>}
       <div className="min-w-0 flex-1 space-y-3" role="region" aria-label="Analytical workbench">
+        {mode==="output"&&<OutputStudio source={outputSource}/>}
         {mode==="records"?recordsPanel:mode==="history"?historyPanel:brainstorm?<BrainstormVisual data={brainstorm} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} demoWriter={demoWriter}/>:kac?<KacVisual data={kac} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} feedbackLinks={kacFeedbackLinks}/>:qic?<QicVisual data={qic} demoNavigate={qicDemoNavigate} base={qicBase} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks}/>:ach?<AchVisual data={ach} output={mode==="output"} onSelect={selectRecord} recordLinks={recordLinks} endpoint={achEndpoint} demoWriter={achDemoWriter}/>:isc?<IscVisual data={isc} output={mode==="output"} base={iscBase} endpoint={iscEndpoint} onSelect={selectRecord} recordLinks={recordLinks} feedbackLinks={iscFeedbackLinks} demoWriter={iscDemoWriter}/>:<section className="card min-w-0 space-y-3">
           <h2 className="font-semibold">{mode==="output"?"Analytical output preview":"Visual analytical workbench"}</h2>
           {projection.status==="unavailable"?<p role="alert" className="text-sm text-amber-300">{projection.message} <Link href={modeLinks.records} className="underline">Open records</Link></p>:<>
@@ -112,7 +116,7 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
                   <tbody>{shown.map(r=><tr key={r.id} className="border-b border-stone-800"><td className="min-w-40 break-words p-2"><button type="button" className="text-left text-amber-300 underline" onClick={()=>selectRecord(r.id)}>{r.title}</button></td><td className="p-2">{human(r.kind)}</td><td className="p-2">{r.revision}</td><td className="p-2">{r.state?human(r.state):"Not applicable"}</td></tr>)}</tbody>
                 </table></div>{pager}
                 <h3 className="text-sm font-semibold">Limitations</h3><ul className="list-disc space-y-1 pl-5 text-xs text-stone-300">{projection.groups.limitations.map((l,i)=><li key={i}>{l}</li>)}</ul>
-                <p className="text-xs text-stone-400">Portable export and frozen snapshots are not yet available in this phase.</p>
+                <p className="text-xs text-stone-400">Use Create Analytical Output above for portable files. Persistent frozen snapshots are not yet available.</p>
               </>:graph&&scope?<>
                 <p className="text-xs text-stone-400">{scope.nodes.length} of {scope.visibleCount} matching records shown · {scope.edges.length} explicit links{scope.focused?" · Selected record and direct neighbors":""}. {scope.omitted?scope.omitted+" matching records outside this graph scope.":""} {scope.omittedEdges?scope.omittedEdges+" additional links omitted from this bounded graph.":""} {projection.relationships.data.omittedLinks?projection.relationships.data.omittedLinks+" links outside the bounded session projection; inspect original records.":""} {projection.relationships.data.unresolvedLinks?projection.relationships.data.unresolvedLinks+" unresolved stored references across the session.":""}</p>
                 {scope.focused&&<button type="button" className="citem-button-ghost" onClick={()=>setSelectedId(null)}>Clear graph focus</button>}
