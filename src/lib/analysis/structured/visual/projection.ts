@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { materialTypes, methodCodes, type AnalysisEntry, type AnalysisSession, type Material } from "../schema";
 import {methodAllowsEntry,methods} from "../../registry";
+import {diamondStoredEvent,diamondStoredFeature} from "../diamond";
 
-const kinds = ["MATERIAL","IDEA","CONVERSION","ASSUMPTION","QIC_SCOPE","QIC_DIMENSION","ACH_HYPOTHESIS","ACH_EVIDENCE","ACH_CELL","ACH_ASSUMPTION","SIGNPOST","OBSERVATION","FINDING","FEEDBACK","RELATION"] as const;
+const kinds = ["MATERIAL","IDEA","CONVERSION","ASSUMPTION","QIC_SCOPE","QIC_DIMENSION","ACH_HYPOTHESIS","ACH_EVIDENCE","ACH_CELL","ACH_ASSUMPTION","SIGNPOST","OBSERVATION","FINDING","FEEDBACK","RELATION","DM_EVENT","DM_FEATURE"] as const;
 const recordKind = z.enum(kinds);
 const detail = z.strictObject({ label:z.string().min(1).max(80), value:z.string().max(4000) });
 const record = z.strictObject({
@@ -13,7 +14,7 @@ const record = z.strictObject({
 const graphNode = record.omit({details:true});
 const group = z.strictObject({ kind:recordKind, recordIds:z.array(z.uuid()).max(600) });
 const edge = z.strictObject({
-  from:z.uuid(), to:z.uuid(), role:z.enum(["LINKED_MATERIAL","EVIDENCE_BASIS","RELATED_IDEA","SUPPORTING","CONTRADICTING","RELATED_OBJECT","CONVERTED_FROM","ACH_EVIDENCE","ACH_MEMBERSHIP","OBSERVES_SIGNPOST","MONITORING_MATERIAL","FEEDBACK_ORIGIN","SCOPE_MATERIAL"]),
+  from:z.uuid(), to:z.uuid(), role:z.enum(["LINKED_MATERIAL","EVIDENCE_BASIS","RELATED_IDEA","SUPPORTING","CONTRADICTING","RELATED_OBJECT","CONVERTED_FROM","ACH_EVIDENCE","ACH_MEMBERSHIP","OBSERVES_SIGNPOST","MONITORING_MATERIAL","FEEDBACK_ORIGIN","SCOPE_MATERIAL","DM_EVENT_MEMBER"]),
 });
 const common = {
   schemaVersion:z.literal(1), method:z.enum(methodCodes), projectId:z.uuid(), sessionId:z.uuid(),
@@ -83,10 +84,12 @@ const fields:Partial<Record<VisualKind,readonly string[]>> = {
   FEEDBACK:["type","description","reason"],
   RELATION:["type","reason"],
   MATERIAL:["role","reason"],
+  DM_EVENT:["from","through","phase","result","direction","methodology","resources","technology","socioPolitical","confidence","rationale","limitations"],
+  DM_FEATURE:["corner","assessment","confidence","rationale","firstSeen","lastSeen","notes"],
 };
 const stateKey:Partial<Record<VisualKind,string>> = {
   IDEA:"status",ASSUMPTION:"status",QIC_DIMENSION:"state",ACH_EVIDENCE:"diagnosticity",ACH_CELL:"state",OBSERVATION:"state",
-  MATERIAL:"role",RELATION:"type",CONVERSION:"targetType",FEEDBACK:"type",QIC_SCOPE:"scope",
+  DM_EVENT:"status",DM_FEATURE:"assessment",MATERIAL:"role",RELATION:"type",CONVERSION:"targetType",FEEDBACK:"type",QIC_SCOPE:"scope",
 };
 const materialBasis = (value:unknown):Material|null => {
   if (!value||typeof value!=="object") return null;
@@ -141,6 +144,12 @@ function projectRecord(e:AnalysisEntry,kind:VisualKind,current:ReadonlyMap<strin
     else if(!basis||!live||live.availability!=="AVAILABLE") review="UNKNOWN";
     else review=canonicalJson(basis)!==canonicalJson(live)?"REQUIRED":"NO_CHANGE_RECORDED";
   }
+  if(kind==="DM_EVENT"||kind==="DM_FEATURE") {
+    const parsed=kind==="DM_EVENT"?diamondStoredEvent.safeParse(e.data):diamondStoredFeature.safeParse(e.data);
+    if(parsed.success){for(const p of parsed.data.pins) add("Pinned material",p.label+" · "+p.type+" · r"+p.revision+" · "+(p.version??"No version")+" · "+(p.sourceGrade??"Unrated"));}
+    const feature=kind==="DM_FEATURE"?diamondStoredFeature.safeParse(e.data):null;
+    if(feature?.success&&feature.data.hypothesis) add("Pinned hypothesis",feature.data.hypothesis.title+" · r"+feature.data.hypothesis.revision);
+  }
   return {id:e.id,kind,title:getTitle(e,kind,basis),revision:e.revision,state:stringOrNull(e.data[stateKey[kind]??""]),details,review};
 }
 
@@ -158,6 +167,8 @@ function storedLinks(e:AnalysisEntry):EdgeSpec[] {
     case "ACH_CELL": return [["ACH_EVIDENCE",[d.evidenceId]],["ACH_MEMBERSHIP",[d.memberId]]];
     case "SIGNPOST": return [["MONITORING_MATERIAL",d.monitoring]];
     case "OBSERVATION": return [["OBSERVES_SIGNPOST",[d.signpostId]],["LINKED_MATERIAL",d.material]];
+    case "DM_EVENT": return [["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting],["LINKED_MATERIAL",d.gaps]];
+    case "DM_FEATURE": return [["DM_EVENT_MEMBER",[d.eventId]],["LINKED_MATERIAL",[d.canonicalId,...ids(d.gaps)]],["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting]];
     case "FEEDBACK": return [["FEEDBACK_ORIGIN",[d.originId]]];
     default:return [];
   }
@@ -170,8 +181,9 @@ function allowedTarget(role:VisualEdge["role"],target:VisualKind) {
     case "ACH_EVIDENCE":return target==="ACH_EVIDENCE";
     case "ACH_MEMBERSHIP":return target==="ACH_HYPOTHESIS";
     case "OBSERVES_SIGNPOST":return target==="SIGNPOST";
+    case "DM_EVENT_MEMBER":return target==="DM_EVENT";
     case "RELATED_OBJECT":return ["IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION"].includes(target);
-    case "FEEDBACK_ORIGIN":return ["FINDING","IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION"].includes(target);
+    case "FEEDBACK_ORIGIN":return ["FINDING","IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION","DM_EVENT","DM_FEATURE"].includes(target);
   }
 }
 
@@ -192,10 +204,20 @@ export function projectSession(session:AnalysisSession,entries:readonly Analysis
   const records:VisualRecord[]=[];
   for(const e of active) {
     const kind=recordKind.safeParse(e.kind);
-    if(!kind.success || (methods[session.method]?.foundationOnly && !methodAllowsEntry(session.method,e.kind))) return unavailable;
+    if(!kind.success || ((methods[session.method]?.foundationOnly||session.method==="DM"||e.kind.startsWith("DM_")) && !methodAllowsEntry(session.method,e.kind))) return unavailable;
+    if(e.kind==="DM_EVENT"&&!diamondStoredEvent.safeParse(e.data).success||e.kind==="DM_FEATURE"&&!diamondStoredFeature.safeParse(e.data).success)return unavailable;
     records.push(projectRecord(e,kind.data,current,warnings,methodWarningsUnavailable));
   }
   const byId=new Map(records.map(r=>[r.id,r]));
+  for(const e of active.filter(e=>e.kind==="DM_EVENT"||e.kind==="DM_FEATURE")){
+    const row=byId.get(e.id)!;
+    const parsed=e.kind==="DM_EVENT"?diamondStoredEvent.safeParse(e.data):diamondStoredFeature.safeParse(e.data);
+    if(!parsed.success)return unavailable;
+    const pins=parsed.data.pins;
+    if(pins.some(p=>unique.get(p.id)?.revision!==p.revision||byId.get(p.id)?.review==="REQUIRED"))row.review="REQUIRED";
+    else if(pins.some(p=>byId.get(p.id)?.review==="UNKNOWN")||e.kind==="DM_FEATURE"&&e.data.hypothesisId)row.review="UNKNOWN";
+    else if(pins.length&&row.review==="NOT_APPLICABLE")row.review="NO_CHANGE_RECORDED";
+  }
   const edges=new Map<string,VisualEdge>();
   const unresolved=new Set<string>();
   for(const e of active) for(const [role,targets] of storedLinks(e)) for(const to of ids(targets)) {

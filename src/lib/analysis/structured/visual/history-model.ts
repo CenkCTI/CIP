@@ -54,6 +54,13 @@ function historicalSourceUnsafe(input:HistoryBundle):OutputSource|null{
   const x=e.archived?projected.groups.data.records[0]:activeProjection.get(e.id);if(!x)throw Error("Historical record missing");
   const extra=fields({"Saved lifecycle":e.archived?"ARCHIVED":"ACTIVE","Saved entry revision":e.revision,"Saved at":e.updated_at,State:x.state});
   const deps=[...["hypothesisVersion","assumptionRevision","sessionRevision","targetRevision","originRevision","scopeRevision","signpostRevision","evidenceRevision","materialToken","monitoringToken"].filter(k=>e.data[k]!==undefined).map(k=>field("Pinned "+k,e.data[k])),...(e.data.basis?pin(e.data.basis):[]),...depRefs(e.data.material),...depRefs(e.data.supporting),...depRefs(e.data.contradicting),...depRefs(e.data.monitoring)];
+  // Diamond assessments carry their own compact, immutable material-version pins.
+  // Do not substitute newer material data for a saved assessment's basis.
+  if(e.kind==="DM_EVENT"||e.kind==="DM_FEATURE") {
+    deps.length=0;
+    for(const v of Array.isArray(e.data.pins)?e.data.pins:[]){const d=object(v);if(d)deps.push(...fields({"Pinned label":d.label,"Pinned type":d.type,"Pinned entry revision":d.revision,"Pinned version":d.version,"Pinned source grade":d.sourceGrade,"Pinned source review":d.sourceReview,"Pinned annotation grade":d.annotationGrade,"Pinned annotation review":d.annotationReview,"Pinned assertion grade":d.assertionGrade,"Pinned assertion review":d.assertionReview}));}
+    const h=object(e.data.hypothesis);if(h)deps.push(...fields({"Pinned hypothesis":h.title,"Pinned hypothesis revision":h.revision}));
+  }
   return row(e.id,x.title,e.kind,extra.concat(x.details.filter(d=>!d.label.startsWith("Current")&&!["originId","targetSession","recordId"].includes(d.label))),deps);
  });
  const find=(kind:string)=>active.filter(e=>e.kind===kind);

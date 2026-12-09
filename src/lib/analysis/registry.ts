@@ -27,7 +27,7 @@ export const methods = {
  QIC:define("QIC","STRUCTURED_ANALYSIS",legacy.QIC,["QIC_SCOPE","QIC_DIMENSION"]),
  ACH:define("ACH","STRUCTURED_ANALYSIS",legacy.ACH,["ACH_HYPOTHESIS","ACH_EVIDENCE","ACH_CELL","ACH_ASSUMPTION"]),
  ISC:define("ISC","STRUCTURED_ANALYSIS",legacy.ISC,["SIGNPOST","OBSERVATION"]),
- DM:define("DM","INTRUSION_ANALYSIS",{title:"Diamond Model",purpose:"Examine adversary, infrastructure, capability and victim relationships.",output:"Shared saved records; event diagrams and pivoting are not yet available."},[],true),
+ DM:define("DM","INTRUSION_ANALYSIS",{title:"Diamond Model",purpose:"Examine adversary, infrastructure, capability and victim relationships.",output:"Diamond event board, evidence inspector, event directory and exact-reference comparison."},["DM_EVENT","DM_FEATURE"]),
  CKC:define("CKC","INTRUSION_ANALYSIS",{title:"Cyber Kill Chain",purpose:"Assess attack phases and opportunities for defensive intervention.",output:"Shared saved records; phase assessment and defensive matrices are not yet available."},[],true),
  POP:define("POP","INTRUSION_ANALYSIS",{title:"Pyramid of Pain",purpose:"Evaluate detection targets and adversary disruption opportunities.",output:"Shared saved records; detection tiers and coverage boards are not yet available."},[],true),
 } as const;

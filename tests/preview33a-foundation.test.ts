@@ -11,12 +11,14 @@ describe("PREVIEW-3.3A shared framework",()=>{
  it("exposes exactly eight unique methods, distinct categories and actual capabilities",()=>{
   expect(Object.keys(methods)).toEqual(methodCodes);
   expect(methodCategories.flatMap(c=>Array.from(c.methods))).toEqual(methodCodes);
-  for(const m of intrusionMethodCodes){
+  for(const m of intrusionMethodCodes.filter(m=>m!=="DM")){
    expect(methods[m].foundationOnly).toBe(true);
    expect(methods[m].supportedEntryKinds).toEqual(sharedEntryKinds);
    expect(methodAllowsEntry(m,"DM_EVENT")).toBe(false);
    expect(methodAllowsEntry(m,"IDEA")).toBe(false);
   }
+  expect(methodAllowsEntry("DM","DM_EVENT")).toBe(true);
+  expect(methodAllowsEntry("DM","DM_FEATURE")).toBe(true);
   expect(methodAllowsEntry("SB","IDEA")).toBe(true);
   expect(methodAllowsEntry("KAC","ASSUMPTION")).toBe(true);
  });

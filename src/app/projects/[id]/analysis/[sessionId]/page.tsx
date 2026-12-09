@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { DiamondRecords } from "@/components/analysis/structured/diamond-records";
+import { DiamondBoard } from "@/components/analysis/structured/visual/diamond-board";
+import { projectDiamond } from "@/lib/analysis/structured/visual/diamond-projection";
 import { VisualWorkspace, type WorkspaceMode } from "@/components/analysis/structured/visual/visual-workspace";
 import { projectBrainstorm, compareIdeaText } from "@/lib/analysis/structured/visual/brainstorm-projection";
 import { brainstormTargets, brainstormOrigins } from "@/lib/analysis/structured/visual/brainstorm-targets";
@@ -101,6 +104,8 @@ export default async function SessionPage({ params, searchParams }: {
     supabase.from("analytic_hypothesis_current_v1").select("*").eq("project_id",projectId).order("title").limit(100),
     supabase.from("structured_assumption_dependencies_v1").select("id,review_required").eq("project_id",projectId).eq("session_id",sessionId).limit(600),
   ]) : [{data:[]},{data:[]}];
+  const diamondHypotheses=session.method==="DM"?await supabase.from("analytic_hypothesis_current_v1").select("id,hypothesis_id,title,status").eq("project_id",projectId).neq("status","RETIRED").order("title").limit(100):{data:[],error:null};
+  const diamondHypothesisOptions=(diamondHypotheses.data??[]).map(h=>({value:h.hypothesis_id,label:h.title}));
   const hypothesisOptions=(hypothesisResult.data??[]).map(h=>({value:h.hypothesis_id,label:h.title}));
   const assumptionWarnings=new Set((assumptionResult.data??[]).filter(row=>row.review_required).map(row=>row.id as string));
   const linkedSessions=(related.data??[]) as SessionChoice[];
@@ -137,6 +142,7 @@ export default async function SessionPage({ params, searchParams }: {
   }
   const projection=projectSession(session,entries,dependencies.error?null:current,reviewIds,
     Boolean(achWarnings.error||signpostWarnings.error||qic.error||(qicScope&&!qic.data)||("error" in assumptionResult&&assumptionResult.error)));
+  const diamondData=session.method==="DM"?projectDiamond(session,entries,projection,diamondHypotheses.error?null:new Map((diamondHypotheses.data??[]).map(h=>[h.hypothesis_id,h.id]))):undefined;
   const [sbTargets,sbOrigins]=session.method==="SB"?await Promise.all([brainstormTargets(context,entries),brainstormOrigins(context,session.id,entries)]):[new Map(),new Map()];
   const sbData=session.method==="SB"?projectBrainstorm(session,entries,sbTargets,projection.status==="unavailable"?[]:projection.groups.data.records.filter(r=>r.kind==="MATERIAL").map(r=>({id:r.id,label:r.title,review:r.review})),sbOrigins):undefined;
   const knownAssumptionReviews=new Set((assumptionResult.data??[]).filter(row=>typeof row.review_required==="boolean").map(row=>String(row.id)));
@@ -195,7 +201,7 @@ export default async function SessionPage({ params, searchParams }: {
           envelope={envelope(session)} fixed={{op:"METADATA"}} />
       </details>
     </header>
-    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} brainstorm={sbData} kac={kacData} kacFeedbackLinks={kacFeedbackLinks} qic={qicData} qicBase={root} ach={achData} achEndpoint={endpoint} isc={iscData} iscBase={root} iscEndpoint={endpoint} iscFeedbackLinks={iscFeedbackLinks}
+    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} diamondPanel={diamondData?<DiamondBoard data={diamondData} links={recordLinks} recordsHref={modeLinks.records}/>:undefined} brainstorm={sbData} kac={kacData} kacFeedbackLinks={kacFeedbackLinks} qic={qicData} qicBase={root} ach={achData} achEndpoint={endpoint} isc={iscData} iscBase={root} iscEndpoint={endpoint} iscFeedbackLinks={iscFeedbackLinks}
       materialPanel={<div className="min-w-0 space-y-3">
         <section className="card">
           <h2 className="font-semibold">Session material</h2>
@@ -215,6 +221,7 @@ export default async function SessionPage({ params, searchParams }: {
         {chosen.error && <p className="text-sm text-amber-300" role="alert">Selected material unavailable.</p>}
       </div>}
       recordsPanel={<div className="min-w-0 space-y-3">
+        {session.method==="DM" && <DiamondRecords tools={tools} hypotheses={diamondHypothesisOptions} selected={focused?.id}/>}
         {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions}
           selected={selectedIdea} page={ideaPage} signposts judgments/>}
         {session.method==="KAC" && <AssumptionsWorkspace tools={tools} criticality={focused?.kind==="ASSUMPTION"?"":value(filters.criticality)} status={focused?.kind==="ASSUMPTION"?"":value(filters.assumptionStatus)}

@@ -107,4 +107,5 @@ if [[ "${PREVIEW31K_INTEGRATION:-0}" == 1 ]]; then
   (cd "$ROOT" && PREVIEW31K_TEST_DB="$DB" PREVIEW31K_ARTIFACT_DIR="${PREVIEW31K_ARTIFACT_DIR:-$ROOT/test-results/preview31k}/$MODE" npx vitest run tests/preview31k-postgres-integration.test.ts)
 fi
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview33a-postgres-acceptance.sql"
-echo "PASS: PREVIEW-3.3A and PREVIEW-4B/4C/4D/4E/4F/4G/3.1D/3.1E/3.1F/3.1G/3.1H/3.1J $MODE migrations, provenance, Fusion, assessments, SAT dependencies and RLS"
+"${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview33b-postgres-acceptance.sql"
+echo "PASS: PREVIEW-3.3B/3.3A and PREVIEW-4B/4C/4D/4E/4F/4G/3.1D/3.1E/3.1F/3.1G/3.1H/3.1J $MODE migrations, provenance, Fusion, assessments, SAT dependencies and RLS"

@@ -4,6 +4,7 @@ import { brainstormSchemas } from "./brainstorm";
 import { qicSchemas } from "./qic";
 import { achSchemas } from "./ach";
 import { signpostSchemas } from "./signposts";
+import { diamondSchemas } from "./diamond";
 
 import { methodCodes, methods } from "../registry";
 export { methodCodes, methods } from "../registry";
@@ -29,6 +30,7 @@ export const entrySchemas = {
   ...qicSchemas,
   ...achSchemas,
   ...signpostSchemas,
+  ...diamondSchemas,
   MATERIAL: z.strictObject({ type: z.enum(materialTypes), recordId: z.uuid(), role: z.enum(materialRoles), reason: text(0, 2000) }),
   FINDING: z.strictObject({ type: z.enum(findingTypes), title: text(3, 160), statement: text(10, 3000), rationale: text(10, 2000), limitations: text(0, 2000),
     supporting: referenceIds, contradicting: referenceIds, objects: referenceIds }),
