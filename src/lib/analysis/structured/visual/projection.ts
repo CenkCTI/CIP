@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { materialTypes, methodCodes, type AnalysisEntry, type AnalysisSession, type Material } from "../schema";
+import {methodAllowsEntry,methods} from "../../registry";
 
 const kinds = ["MATERIAL","IDEA","CONVERSION","ASSUMPTION","QIC_SCOPE","QIC_DIMENSION","ACH_HYPOTHESIS","ACH_EVIDENCE","ACH_CELL","ACH_ASSUMPTION","SIGNPOST","OBSERVATION","FINDING","FEEDBACK","RELATION"] as const;
 const recordKind = z.enum(kinds);
@@ -191,7 +192,7 @@ export function projectSession(session:AnalysisSession,entries:readonly Analysis
   const records:VisualRecord[]=[];
   for(const e of active) {
     const kind=recordKind.safeParse(e.kind);
-    if(!kind.success) return unavailable;
+    if(!kind.success || (methods[session.method]?.foundationOnly && !methodAllowsEntry(session.method,e.kind))) return unavailable;
     records.push(projectRecord(e,kind.data,current,warnings,methodWarningsUnavailable));
   }
   const byId=new Map(records.map(r=>[r.id,r]));

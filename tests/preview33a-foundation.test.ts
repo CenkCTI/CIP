@@ -28,6 +28,10 @@ describe("PREVIEW-3.3A shared framework",()=>{
   expect(sessionOutputs(projection,{} )?.method).toBe(method);
   expect(sessionFields([],session)[0].options?.map(x=>x.value)).toEqual([method]);
  });
+ it("fails closed if a foundation session is given an incompatible saved record",()=>{
+  const session:AnalysisSession={id,project_id:p,method:"DM",title:metadata.title,question:metadata.question,question_id:null,objective:"",scope:"",limitations:"",status:"DRAFT",review_on:null,revision:1,updated_at:"2026-12-09T00:00:00Z"};
+  expect(projectSession(session,[{id:p,session_id:id,kind:"IDEA",data:{},archived:false,revision:1,updated_at:session.updated_at}],new Map()).status).toBe("unavailable");
+ });
  it("rejects unknown method codes and premature model entry kinds",()=>{
   expect(saveSchema.safeParse({sessionId:null,expected:null,requestId:id,change:{op:"CREATE",data:{...metadata,method:"UNKNOWN"}}}).success).toBe(false);
   for(const kind of ["DM_EVENT","CKC_PHASE_ASSESSMENT","POP_DETECTION"])
