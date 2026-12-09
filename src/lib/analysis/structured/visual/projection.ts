@@ -146,7 +146,7 @@ function projectRecord(e:AnalysisEntry,kind:VisualKind,current:ReadonlyMap<strin
   }
   if(kind==="DM_EVENT"||kind==="DM_FEATURE") {
     const parsed=kind==="DM_EVENT"?diamondStoredEvent.safeParse(e.data):diamondStoredFeature.safeParse(e.data);
-    if(parsed.success){for(const p of parsed.data.pins) add("Pinned material",p.label+" · "+p.type+" · r"+p.revision+" · "+(p.version??"No version")+" · "+(p.sourceGrade??"Unrated"));}
+    if(parsed.success){for(const p of parsed.data.pins) {const roles=[parsed.data.supporting.includes(p.id)?"Supporting":"",parsed.data.contradicting.includes(p.id)?"Contradicting":"",parsed.data.gaps.includes(p.id)?"Gap":"",e.data.canonicalId===p.id?"Canonical component":""].filter(Boolean).join(" / ");add("Pinned "+roles,p.label+" · "+p.type+" · r"+p.revision+" · "+(p.version??"No version")+" · Source "+(p.sourceGrade??"Unrated")+" · Annotation "+(p.annotationGrade??"Unrated")+" · Assertion "+(p.assertionGrade??"Unrated"));}}
     const feature=kind==="DM_FEATURE"?diamondStoredFeature.safeParse(e.data):null;
     if(feature?.success&&feature.data.hypothesis) add("Pinned hypothesis",feature.data.hypothesis.title+" · r"+feature.data.hypothesis.revision);
   }
@@ -214,7 +214,7 @@ export function projectSession(session:AnalysisSession,entries:readonly Analysis
     const parsed=e.kind==="DM_EVENT"?diamondStoredEvent.safeParse(e.data):diamondStoredFeature.safeParse(e.data);
     if(!parsed.success)return unavailable;
     const pins=parsed.data.pins;
-    if(pins.some(p=>unique.get(p.id)?.revision!==p.revision||byId.get(p.id)?.review==="REQUIRED"))row.review="REQUIRED";
+    if(pins.some(p=>unique.get(p.id)?.revision!==p.revision||byId.get(p.id)?.review==="REQUIRED"||Boolean(current?.get(p.id)&&current.get(p.id)?.availability!=="AVAILABLE")))row.review="REQUIRED";
     else if(pins.some(p=>byId.get(p.id)?.review==="UNKNOWN")||e.kind==="DM_FEATURE"&&e.data.hypothesisId)row.review="UNKNOWN";
     else if(pins.length&&row.review==="NOT_APPLICABLE")row.review="NO_CHANGE_RECORDED";
   }

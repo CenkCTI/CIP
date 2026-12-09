@@ -8,7 +8,10 @@ export type DiamondProjection={status:"ready";events:DiamondEvent[];revision:num
 export function projectDiamond(session:AnalysisSession,entries:readonly AnalysisEntry[],shared:VisualState,hypotheses:ReadonlyMap<string,string>|null):DiamondProjection{
  const unavailable={status:"unavailable" as const,message:"Diamond records or their identity are unavailable. Use canonical Records."};
  if(session.method!=="DM"||shared.status==="unavailable"||entries.length>600)return unavailable;
+ if(shared.groups.projectId!==session.project_id||shared.groups.sessionId!==session.id||shared.groups.sourceRevision!==session.revision||shared.groups.method!=="DM")return unavailable;
  const active=entries.filter(e=>!e.archived);if(active.some(e=>e.session_id!==session.id)||new Set(active.map(e=>e.id)).size!==active.length)return unavailable;
+ const activeById=new Map(active.map(e=>[e.id,e]));
+ if(shared.groups.data.records.length!==active.length||shared.groups.data.records.some(r=>{const e=activeById.get(r.id);return !e||e.kind!==r.kind||e.revision!==r.revision;}))return unavailable;
  const states=Object.fromEntries(shared.groups.data.records.filter(r=>r.kind==="MATERIAL").map(r=>[r.id,{revision:r.revision,review:r.review}]));
  const review=(pins:DiamondPin[],hypothesis?:DiamondFeatureData["hypothesis"]):DiamondReview=>{
   if(pins.some(p=>!states[p.id]||states[p.id].revision!==p.revision||states[p.id].review==="REQUIRED")||hypothesis&&hypotheses?.has(hypothesis.id)&&hypotheses.get(hypothesis.id)!==hypothesis.version)return "REQUIRED";

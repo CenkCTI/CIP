@@ -1,0 +1,12 @@
+// Explicitly synthetic fixture, no live intelligence or database calls.
+import {projectDiamond} from "./diamond-projection";
+import {projectSession} from "./projection";
+import type {AnalysisSession,AnalysisEntry,Material} from "../schema";
+export const id=(n:number)=>"33000000-0000-4000-8000-"+String(n).padStart(12,"0");
+export const session:AnalysisSession={id:id(1),project_id:id(2),method:"DM",title:"Night Owl synthetic investigation",question:"What can we establish?",question_id:null,objective:"",scope:"",limitations:"",status:"IN_PROGRESS",review_on:null,revision:8,updated_at:"2026-12-09T00:00:00Z"};
+export const event={title:"Unknown attacker event",status:"DRAFT",confidence:null,rationale:"",supporting:[],contradicting:[],gaps:[],from:null,through:null,phase:"UNKNOWN",result:"UNKNOWN",direction:"",methodology:"",resources:"",technology:"",socioPolitical:"",limitations:""};
+export const feature={title:"Shared relay domain",eventId:id(3),corner:"INFRASTRUCTURE",assessment:"OBSERVED",confidence:"LOW",rationale:"Synthetic evidence describes the relay domain.",supporting:[id(6)],contradicting:[],gaps:[],canonicalId:id(6),hypothesisId:null,firstSeen:null,lastSeen:null,notes:"No actor attribution."};
+const material={type:"INDICATOR",id:id(7),label:"relay.example.invalid",version:"2026-12-09",status:null,availability:"AVAILABLE",source:null,annotation:null,assertion:null,lineage:null};
+export const pin={id:id(6),revision:2,type:"INDICATOR",recordId:id(7),label:material.label,version:material.version,availability:"AVAILABLE",fingerprint:"a".repeat(64),sourceGrade:null,sourceReview:null,annotationGrade:null,annotationReview:null,assertionGrade:null,assertionReview:null,behaviorReview:null};
+const entry=(n:number,kind:string,data:Record<string,unknown>,revision:number):AnalysisEntry=>({id:id(n),session_id:session.id,kind,data,archived:false,revision,updated_at:session.updated_at});
+export function fixture(){const entries=[entry(3,"DM_EVENT",{...event,pins:[]},3),entry(4,"DM_EVENT",{...event,title:"Second synthetic event",pins:[]},4),entry(6,"MATERIAL",{type:"INDICATOR",recordId:id(7),role:"SUPPORTING",reason:"",basis:material},2),entry(5,"DM_FEATURE",{...feature,pins:[pin],hypothesis:null},5),entry(8,"DM_FEATURE",{...feature,eventId:id(4),pins:[pin],hypothesis:null},6)];const shared=projectSession(session,entries,new Map([[id(6),material as Material]]));return {entries,shared,data:projectDiamond(session,entries,shared,new Map())};}

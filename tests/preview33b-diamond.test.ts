@@ -2,15 +2,9 @@ import {describe,it,expect} from "vitest";
 import {diamondSchemas,diamondStoredFeature} from "@/lib/analysis/structured/diamond";
 import {projectDiamond,compareDiamond} from "@/lib/analysis/structured/visual/diamond-projection";
 import {projectSession} from "@/lib/analysis/structured/visual/projection";
-import {saveSchema,type AnalysisSession,type AnalysisEntry} from "@/lib/analysis/structured/schema";
-const id=(n:number)=>"33000000-0000-4000-8000-"+String(n).padStart(12,"0");
-export const session:AnalysisSession={id:id(1),project_id:id(2),method:"DM",title:"Night Owl synthetic investigation",question:"What can we establish?",question_id:null,objective:"",scope:"",limitations:"",status:"IN_PROGRESS",review_on:null,revision:8,updated_at:"2026-12-09T00:00:00Z"};
-export const event={title:"Unknown attacker event",status:"DRAFT",confidence:null,rationale:"",supporting:[],contradicting:[],gaps:[],from:null,through:null,phase:"UNKNOWN",result:"UNKNOWN",direction:"",methodology:"",resources:"",technology:"",socioPolitical:"",limitations:""};
-export const feature={title:"Shared relay domain",eventId:id(3),corner:"INFRASTRUCTURE",assessment:"OBSERVED",confidence:"LOW",rationale:"Synthetic evidence describes the relay domain.",supporting:[id(6)],contradicting:[],gaps:[],canonicalId:id(6),hypothesisId:null,firstSeen:null,lastSeen:null,notes:"No actor attribution."};
-const material={type:"INDICATOR",id:id(7),label:"relay.example.invalid",version:"2026-12-09",status:null,availability:"AVAILABLE",source:null,annotation:null,assertion:null,lineage:null};
-export const pin={id:id(6),revision:2,type:"INDICATOR",recordId:id(7),label:material.label,version:material.version,availability:"AVAILABLE",fingerprint:"a".repeat(64),sourceGrade:null,sourceReview:null,annotationGrade:null,annotationReview:null,assertionGrade:null,assertionReview:null,behaviorReview:null};
-const entry=(n:number,kind:string,data:Record<string,unknown>,revision:number):AnalysisEntry=>({id:id(n),session_id:session.id,kind,data,archived:false,revision,updated_at:session.updated_at});
-export function fixture(){const entries=[entry(3,"DM_EVENT",{...event,pins:[]},3),entry(4,"DM_EVENT",{...event,title:"Second synthetic event",pins:[]},4),entry(6,"MATERIAL",{type:"INDICATOR",recordId:id(7),role:"SUPPORTING",reason:"",basis:material},2),entry(5,"DM_FEATURE",{...feature,pins:[pin],hypothesis:null},5),entry(8,"DM_FEATURE",{...feature,eventId:id(4),pins:[pin],hypothesis:null},6)];const shared=projectSession(session,entries,new Map([[id(6),material as never]]));return {entries,shared,data:projectDiamond(session,entries,shared,new Map())};}
+import {saveSchema} from "@/lib/analysis/structured/schema";
+import {id,session,event,feature,pin,fixture} from "@/lib/analysis/structured/visual/diamond-demo";
+import {historicalSource,historyBundleSchema} from "@/lib/analysis/structured/visual/history-model";
 describe("PREVIEW-3.3B Diamond",()=>{
  it("allows unknown attacker, unknown time and no components",()=>{expect(diamondSchemas.DM_EVENT.safeParse(event).success).toBe(true);expect(saveSchema.safeParse({sessionId:session.id,expected:1,requestId:id(2),change:{op:"ENTRY",kind:"DM_EVENT",data:event}}).success).toBe(true);});
  it("rejects invented confidence, reversed time, duplicate references and wrong canonical corner",()=>{
@@ -27,6 +21,16 @@ describe("PREVIEW-3.3B Diamond",()=>{
   expect(comparison.find(x=>x.corner==="INFRASTRUCTURE")?.shared).toHaveLength(1);
   expect(comparison.find(x=>x.corner==="ADVERSARY")?.shared).toHaveLength(0);
   expect(data.events.every(e=>e.features.length===1)).toBe(true);
+ });
+ it("reconstructs a historical component from its own material pin, not the current material revision",()=>{
+  const {entries}=fixture();
+  const updated=entries.map(e=>({...e,project_id:session.project_id,...(e.kind==="MATERIAL"?{revision:7,data:{...e.data,basis:{...(e.data.basis as Record<string,unknown>),label:"Changed current material"}}}:{})}));
+  const bundle=historyBundleSchema.parse({kind:"SESSION",schemaVersion:1,revision:session.revision,savedAt:session.updated_at,token:"a".repeat(64),session,entries:updated});
+  const output=historicalSource(bundle);
+  const component=output?.candidates.find(c=>c.id==="records")?.rows.find(r=>r.key===id(5));
+  expect(component?.dependencies).toContainEqual({label:"Pinned entry revision",value:"2"});
+  expect(component?.dependencies).toContainEqual({label:"Pinned label",value:"relay.example.invalid"});
+  expect(component?.dependencies.some(d=>d.value==="Changed current material")).toBe(false);
  });
  it("flags changed pinned material revisions without rewriting feature and rejects foreign parent",()=>{
   const {entries}=fixture();const updated=entries.map(e=>e.kind==="MATERIAL"?{...e,revision:7}:e);
