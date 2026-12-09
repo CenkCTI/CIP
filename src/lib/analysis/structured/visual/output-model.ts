@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {methodCodes,type AnalyticalMethod} from "../../registry";
 export const appearances=["LIGHT","FOREST","NIGHT"] as const;
 export type Appearance=typeof appearances[number];
 export const outputLayouts=["CARDS","BARS","MATRIX","RELATIONSHIPS","TIMELINE"] as const;
@@ -6,13 +7,13 @@ export type OutputLayout=typeof outputLayouts[number];
 export type OutputField={label:string;value:string};
 export type OutputRow={key:string;title:string;group:string;review:string;fields:OutputField[];dependencies:OutputField[];count?:number;matrix?:{label:string;state:string}[];relation?:{from:string;role:string;to:string};interval?:{from:string;through:string;eventOnly:boolean}};
 export type Candidate={id:string;title:string;layout:OutputLayout;legend:string[];rows:OutputRow[];limitations:string[];filters:OutputField[]};
-export type OutputSource={method:"SB"|"KAC"|"QIC"|"ACH"|"ISC"|"JUDGMENT";title:string;question:string;scope:string;revision:number;updatedAt:string;limitations:string[];warnings:string[];candidates:Candidate[]};
+export type OutputSource={method:AnalyticalMethod|"JUDGMENT";title:string;question:string;scope:string;revision:number;updatedAt:string;limitations:string[];warnings:string[];candidates:Candidate[]};
 export const exportField=z.strictObject({label:z.string().min(1).max(200),value:z.string().max(8000)});
 const exportRow=z.strictObject({ref:z.string().regex(/^R[0-9]{4}$/),title:z.string().min(1).max(4000),group:z.string().max(300),review:z.string().max(120),fields:z.array(exportField).max(40),dependencies:z.array(exportField).max(600),count:z.number().nonnegative().finite().optional(),matrix:z.array(z.strictObject({label:z.string().max(4000),state:z.string().max(300)})).max(8).optional(),relation:z.strictObject({from:z.string().max(4000),role:z.string().max(300),to:z.string().max(4000)}).optional(),interval:z.strictObject({from:z.iso.date(),through:z.iso.date(),eventOnly:z.boolean()}).optional()});
 export const analyticalOutputSchema=z.strictObject({
  captureMode:z.enum(["LIVE","FROZEN"]).optional(),schemaVersion:z.literal(1),contract:z.literal("citem.analytical-output.v1"),outputId:z.uuid(),createdAt:z.iso.datetime(),
  type:z.string().min(1).max(160),layout:z.enum(outputLayouts),appearance:z.enum(appearances),title:z.string().min(1).max(160),
- source:z.strictObject({method:z.enum(["SB","KAC","QIC","ACH","ISC","JUDGMENT"]),title:z.string().max(4000),revision:z.number().int().positive(),updatedAt:z.string().max(100)}),
+ source:z.strictObject({method:z.enum([...methodCodes,"JUDGMENT"] as const),title:z.string().max(4000),revision:z.number().int().positive(),updatedAt:z.string().max(100)}),
  question:z.string().max(4000),scope:z.string().max(6000),caption:z.string().max(1500),
  filters:z.array(exportField).max(20),legend:z.array(z.string().max(2000)).max(20),limitations:z.array(z.string().max(4000)).max(50),warnings:z.array(z.string().max(4000)).max(50),
  population:z.number().int().nonnegative().max(2000),section:z.strictObject({number:z.number().int().positive(),total:z.number().int().positive()}),

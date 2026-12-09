@@ -174,8 +174,9 @@ export default async function SessionPage({ params, searchParams }: {
   }));
   return <section className="mx-auto max-w-[1650px] space-y-4 pb-10">
     <header className="card">
-      <div className="flex flex-wrap gap-3"><Link href={base} className="text-sm text-amber-300 underline">Structured Analysis</Link><Link className="text-sm text-amber-300 underline" href={base+"/history/session/"+sessionId}>Historical Reconstruction &amp; Frozen Outputs</Link></div>
+      <div className="flex flex-wrap gap-3"><Link href={base} className="text-sm text-amber-300 underline">Analytical Workbench</Link><Link className="text-sm text-amber-300 underline" href={base+"/history/session/"+sessionId}>Historical Reconstruction &amp; Frozen Outputs</Link></div>
       <p className="citem-label mt-2">{methods[session.method].title} · {label(session.status)} · Revision {session.revision}</p>
+      {methods[session.method].foundationOnly && <p className="mt-2 text-sm text-amber-200">Shared framework foundation: real session records, evidence references, findings, collection feedback and revision history are available. Dedicated model assessments and diagrams are not implemented yet.</p>}
       <h1 className="mt-1 break-words text-2xl font-semibold">{session.title}</h1>
       <p className="mt-2 whitespace-pre-wrap break-words text-sm text-stone-300">{session.question}</p>
       <Link className="mt-2 inline-block text-sm text-amber-300 underline" href={`/projects/${projectId}/judgments?session=${sessionId}`}>

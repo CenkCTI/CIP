@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireOwnedProject } from "@/lib/projects/ownership";
+import { methodCategories } from "@/lib/analysis/registry";
 import { label, materialRoles, materialTypes, methodCodes, methods, statuses, type AnalysisSession } from "@/lib/analysis/structured/schema";
 import { pageOf, searchTerm, value, type Search } from "@/lib/analysis/structured/queries";
 import { InvestigationOverview, MethodSelector } from "@/components/analysis/structured/visual/overview";
@@ -46,7 +47,7 @@ export default async function StructuredAnalysisPage({ params, searchParams }: {
   return <section className="mx-auto max-w-[1550px] space-y-4 pb-10">
     <header className="card">
       <p className="citem-label">Analysis &amp; Reporting · {project.data.name}</p>
-      <h1 className="mt-1 text-2xl font-semibold text-stone-100">Structured Analysis</h1>
+      <h1 className="mt-1 text-2xl font-semibold text-stone-100">Analytical Workbench</h1>
       <p className="mt-2 text-sm text-stone-400">Open an analytical session whenever the question calls for it.</p>
       <Link className="mt-2 inline-block text-sm text-amber-300 underline" href={root + "/hypotheses"}>Working hypotheses</Link>
     </header>
@@ -66,7 +67,7 @@ export default async function StructuredAnalysisPage({ params, searchParams }: {
         {incoming && <><input type="hidden" name="materialType" value={incoming.type}/><input type="hidden" name="materialId" value={incoming.recordId}/></>}
         <label className="text-xs">Session search<input className="field mt-1" name="q" maxLength={100} defaultValue={value(filters.q)}/></label>
         <label className="text-xs">Method<select name="method" className="field mt-1" defaultValue={value(filters.method)}><option value="">All methods</option>
-          {methodCodes.map(code => <option value={code} key={code}>{methods[code].title}</option>)}</select></label>
+          {methodCategories.map(category=><optgroup key={category.code} label={category.title}>{category.methods.map(code=><option value={code} key={code}>{methods[code].title}</option>)}</optgroup>)}</select></label>
         <label className="text-xs">Lifecycle<select name="status" className="field mt-1" defaultValue={value(filters.status)}><option value="">All statuses</option>
           {statuses.map(code => <option value={code} key={code}>{label(code)}</option>)}</select></label>
         <label className="text-xs">Review<select name="review" className="field mt-1" defaultValue={value(filters.review)}><option value="">All review states</option><option value="required">Review Required</option></select></label>
