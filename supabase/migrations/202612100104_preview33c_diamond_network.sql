@@ -11,7 +11,7 @@ end $$;
 
 create function public.structured_diamond_network_entry_v1(p uuid,s uuid,m text,k text,d jsonb,old_data jsonb) returns jsonb
 language plpgsql set search_path='' as $$
-declare refs jsonb; pins jsonb; rp jsonb:='[]'; v text; a text; b text; t text; source text; anchor text; container text; ep jsonb; cp jsonb; ca text; corner text; ct text; anchor_data jsonb; existing uuid;
+declare refs jsonb; pins jsonb; rp jsonb:='[]'; v text; a text; b text; t text; source text; anchor text; container text; ep jsonb; cp jsonb; corner text; anchor_data jsonb; w1 text; w2 text; witness jsonb:='[]';
  common text[]:=array['title','confidence','rationale','supporting','contradicting','gaps'];
 begin
  if m is distinct from 'DM' or k not in ('DM_RELATION','DM_THREAD','DM_GROUP','DM_MEMBERSHIP') then raise exception 'INVALID_METHOD_ENTRY' using errcode='22023';end if;
@@ -61,15 +61,16 @@ begin
    if not found then raise exception 'DIAMOND_ANCHOR_UNAVAILABLE' using errcode='42501';end if;
    if source='EXACT_MATCH' then
     -- Exact identity must be recorded on both events, same corner and same saved canonical material.
-    select x.data->>'corner' into corner from public.structured_analysis_entries x
+    select x.data->>'corner',x.id::text,y.id::text into corner,w1,w2 from public.structured_analysis_entries x
      join public.structured_analysis_entries y on y.project_id=x.project_id and y.session_id=x.session_id and y.kind='DM_FEATURE' and not y.archived and y.data->>'eventId'=b and y.data->>'canonicalId'=anchor and y.data->>'corner'=x.data->>'corner' and y.data->>'assessment'<>'UNKNOWN'
-     where x.project_id=p and x.session_id=s and x.kind='DM_FEATURE' and not x.archived and x.data->>'eventId'=a and x.data->>'canonicalId'=anchor and x.data->>'assessment'<>'UNKNOWN' limit 1;
+     where x.project_id=p and x.session_id=s and x.kind='DM_FEATURE' and not x.archived and x.data->>'eventId'=a and x.data->>'canonicalId'=anchor and x.data->>'assessment'<>'UNKNOWN' order by x.id,y.id limit 1;
     if not found or (t='SHARES_INFRASTRUCTURE' and corner<>'INFRASTRUCTURE') or (t='SHARES_CAPABILITY' and corner<>'CAPABILITY') or t in ('PRECEDES','ENABLES') then raise exception 'DIAMOND_EXACT_MATCH_UNSUPPORTED' using errcode='22023';end if;
    elsif source='SHARED_MATERIAL' then
-    if not exists(select 1 from public.structured_analysis_entries e where e.project_id=p and e.session_id=s and not e.archived and ((e.kind='DM_EVENT' and e.id::text=a) or (e.kind='DM_FEATURE' and e.data->>'eventId'=a)) and e.data->'supporting' ? anchor)
-     or not exists(select 1 from public.structured_analysis_entries e where e.project_id=p and e.session_id=s and not e.archived and ((e.kind='DM_EVENT' and e.id::text=b) or (e.kind='DM_FEATURE' and e.data->>'eventId'=b)) and e.data->'supporting' ? anchor)
-     then raise exception 'DIAMOND_SHARED_MATERIAL_UNSUPPORTED' using errcode='22023';end if;
+    select e.id::text into w1 from public.structured_analysis_entries e where e.project_id=p and e.session_id=s and not e.archived and ((e.kind='DM_EVENT' and e.id::text=a) or (e.kind='DM_FEATURE' and e.data->>'eventId'=a)) and e.data->'supporting' ? anchor order by e.kind,e.id limit 1;
+    select e.id::text into w2 from public.structured_analysis_entries e where e.project_id=p and e.session_id=s and not e.archived and ((e.kind='DM_EVENT' and e.id::text=b) or (e.kind='DM_FEATURE' and e.data->>'eventId'=b)) and e.data->'supporting' ? anchor order by e.kind,e.id limit 1;
+    if w1 is null or w2 is null then raise exception 'DIAMOND_SHARED_MATERIAL_UNSUPPORTED' using errcode='22023';end if;
    end if;
+   witness:=jsonb_build_array(public.structured_diamond_record_pin_v1(p,s,w1,array['DM_EVENT','DM_FEATURE'])||jsonb_build_object('eventId',a),public.structured_diamond_record_pin_v1(p,s,w2,array['DM_EVENT','DM_FEATURE'])||jsonb_build_object('eventId',b));
    refs:=refs||jsonb_build_array(anchor);
   end if;
   if container is not null then
@@ -87,7 +88,7 @@ begin
   end if;
  end if;
  pins:=public.structured_diamond_pins_v1(p,s,refs);
- return d||jsonb_build_object('pins',pins,'recordPins',rp);
+ return d||jsonb_build_object('pins',pins,'recordPins',rp)||case when k='DM_RELATION' then jsonb_build_object('witnessPins',witness) else '{}'::jsonb end;
 end $$;
 revoke all on function public.structured_diamond_record_pin_v1(uuid,uuid,text,text[]),public.structured_diamond_network_entry_v1(uuid,uuid,text,text,jsonb,jsonb) from public,anon,authenticated;
 

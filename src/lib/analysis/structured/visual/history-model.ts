@@ -60,6 +60,7 @@ function historicalSourceUnsafe(input:HistoryBundle):OutputSource|null{
     deps.length=0;
     for(const v of Array.isArray(e.data.pins)?e.data.pins:[]){const d=object(v);if(d)deps.push(...fields({"Pinned label":d.label,"Pinned type":d.type,"Pinned entry revision":d.revision,"Pinned version":d.version,"Pinned source grade":d.sourceGrade,"Pinned source review":d.sourceReview,"Pinned annotation grade":d.annotationGrade,"Pinned annotation review":d.annotationReview,"Pinned assertion grade":d.assertionGrade,"Pinned assertion review":d.assertionReview}));}
     for(const v of Array.isArray(e.data.recordPins)?e.data.recordPins:[]){const d=object(v);if(d)deps.push(...fields({"Pinned record title":d.title,"Pinned record kind":d.kind,"Pinned record revision":d.revision}));}
+    for(const v of Array.isArray(e.data.witnessPins)?e.data.witnessPins:[]){const d=object(v);if(d)deps.push(...fields({"Pinned witness title":d.title,"Pinned witness kind":d.kind,"Pinned witness revision":d.revision}));}
     const h=object(e.data.hypothesis);if(h)deps.push(...fields({"Pinned hypothesis":h.title,"Pinned hypothesis revision":h.revision}));
   }
   return row(e.id,x.title,e.kind,extra.concat(x.details.filter(d=>!d.label.startsWith("Current")&&!["originId","targetSession","recordId"].includes(d.label))),deps);

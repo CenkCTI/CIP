@@ -52,6 +52,14 @@ begin
  begin perform public.structured_save_v1(p,s,rv,gen_random_uuid(),jsonb_build_object('op','ARCHIVE','kind','DM_THREAD','entryId',th));raise exception 'orphan thread';exception when invalid_parameter_value then null;end;
  select session_id into s2 from public.structured_save_v1(p,null,null,gen_random_uuid(),jsonb_build_object('op','CREATE','data',meta||'{"title":"PREVIEW33C other session"}'::jsonb));
  select entry_id into other from public.structured_save_v1(p,s2,1,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','DM_EVENT','data',ev));
+ declare mi2 uuid; ms2 uuid; begin
+ select entry_id into mi2 from public.structured_save_v1(p,s2,2,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','MATERIAL','data',jsonb_build_object('type','INDICATOR','recordId','c3321000-0000-4000-8000-000000000001','role','CONTEXT','reason','')));
+ select entry_id into ms2 from public.structured_save_v1(p,s2,3,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','MATERIAL','data',jsonb_build_object('type','SOURCE','recordId','c3320000-0000-4000-8000-000000000001','role','SUPPORTING','reason','')));
+ perform public.structured_save_v1(p,s2,4,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','DM_FEATURE','data',ft||jsonb_build_object('eventId',other,'supporting',jsonb_build_array(ms2),'canonicalId',mi2)));
+ end;
+ assert (select count(*) from public.structured_diamond_pivot_inventory_v1 where project_id=p and canonical_record_id='c3321000-0000-4000-8000-000000000001')=3;
+ assert (select count(*) from public.structured_diamond_pivot_inventory_v1 where project_id=p and canonical_record_id='c3321000-0000-4000-8000-000000000001' and session_id<>s)=1;
+ assert (select jsonb_array_length(data->'witnessPins') from public.structured_analysis_entries where id=cand)=2;
  begin perform public.structured_save_v1(p,s,rv,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','DM_RELATION','data',rd||jsonb_build_object('toEventId',other)));raise exception 'foreign session relation accepted';exception when insufficient_privilege then null;end;
  begin perform public.structured_save_v1(p,s,rv,gen_random_uuid(),jsonb_build_object('op','ENTRY','kind','DM_MEMBERSHIP','data',md||jsonb_build_object('eventId',other)));raise exception 'foreign membership accepted';exception when insufficient_privilege then null;end;
  begin perform public.structured_diamond_network_entry_v1(p,s,'DM','DM_RELATION',rd,null);raise exception 'direct helper accepted';exception when insufficient_privilege then null;end;

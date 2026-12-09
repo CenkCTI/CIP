@@ -155,7 +155,8 @@ function projectRecord(e:AnalysisEntry,kind:VisualKind,current:ReadonlyMap<strin
   if(isNetworkKind(kind)){
     const parsed=parseNetwork(kind,e.data);
     if(parsed){for(const p of parsed.data.pins){const roles=[parsed.data.supporting.includes(p.id)?"Supporting":"",parsed.data.contradicting.includes(p.id)?"Contradicting":"",parsed.data.gaps.includes(p.id)?"Gap":"",parsed.kind==="DM_RELATION"&&parsed.data.anchorId===p.id?"Pivot anchor":""].filter(Boolean).join(" / ");add("Pinned "+roles,p.label+" · "+p.type+" · r"+p.revision+" · "+(p.version??"No version"));}
-      for(const p of parsed.data.recordPins)add("Pinned "+p.kind,p.title+" · r"+p.revision);}
+      for(const p of parsed.data.recordPins)add("Pinned "+p.kind,p.title+" · r"+p.revision);
+      if(parsed.kind==="DM_RELATION")for(const p of parsed.data.witnessPins)add("Pinned correlation witness",p.title+" · "+p.kind+" · r"+p.revision);}
   }
   return {id:e.id,kind,title:getTitle(e,kind,basis),revision:e.revision,state:stringOrNull(e.data[stateKey[kind]??""]),details,review};
 }
@@ -231,7 +232,7 @@ export function projectSession(session:AnalysisSession,entries:readonly Analysis
     else if(pins.some(p=>byId.get(p.id)?.review==="UNKNOWN")||e.kind==="DM_FEATURE"&&e.data.hypothesisId)row.review="UNKNOWN";
     else if(pins.length&&row.review==="NOT_APPLICABLE")row.review="NO_CHANGE_RECORDED";
   }
-  for(const e of active.filter(e=>isNetworkKind(e.kind))){const parsed=parseNetwork(e.kind,e.data);if(!parsed)return unavailable;const row=byId.get(e.id)!;const {pins,recordPins}=parsed.data;
+  for(const e of active.filter(e=>isNetworkKind(e.kind))){const parsed=parseNetwork(e.kind,e.data);if(!parsed)return unavailable;const row=byId.get(e.id)!;const pins=parsed.data.pins,recordPins=[...parsed.data.recordPins,...(parsed.kind==="DM_RELATION"?parsed.data.witnessPins:[])];
     if(pins.some(p=>unique.get(p.id)?.revision!==p.revision||byId.get(p.id)?.review==="REQUIRED"||Boolean(current?.get(p.id)&&current.get(p.id)?.availability!=="AVAILABLE"))||recordPins.some(p=>unique.get(p.id)?.revision!==p.revision||byId.get(p.id)?.review==="REQUIRED"))row.review="REQUIRED";
     else if(pins.some(p=>byId.get(p.id)?.review==="UNKNOWN")||recordPins.some(p=>byId.get(p.id)?.review==="UNKNOWN"))row.review="UNKNOWN";
     else if((pins.length||recordPins.length)&&row.review==="NOT_APPLICABLE")row.review="NO_CHANGE_RECORDED";

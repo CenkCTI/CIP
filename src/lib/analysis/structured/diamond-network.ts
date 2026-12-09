@@ -25,8 +25,10 @@ export const diamondNetworkSchemas={
 const recordPin=z.strictObject({id:z.uuid(),kind:z.enum(["DM_EVENT","DM_THREAD","DM_GROUP"]),revision:z.number().int().positive(),title:z.string().min(1).max(160)});
 const recordPins=z.array(recordPin).max(3);
 const pinned={pins:diamondPinSet,recordPins};
+const witnessPin=z.strictObject({id:z.uuid(),kind:z.enum(["DM_EVENT","DM_FEATURE"]),revision:z.number().int().positive(),title:z.string().min(1).max(160),eventId:z.uuid()});
+const witnessPins=z.array(witnessPin).max(2);
 const validRecordPins=(v:{recordPins:z.infer<typeof recordPins>},expected:Record<string,readonly string[]>)=>v.recordPins.length===Object.keys(expected).length&&new Set(v.recordPins.map(p=>p.id)).size===v.recordPins.length&&v.recordPins.every(p=>expected[p.id]?.includes(p.kind));
-export const storedNetworkRelation=relation.extend(pinned).refine(v=>validRelation(v)&&pinsMatch({...v,canonicalId:v.anchorId})&&validRecordPins(v,{[v.fromEventId]:["DM_EVENT"],[v.toEventId]:["DM_EVENT"],...(v.threadId?{[v.threadId]:["DM_THREAD"]}:{})}));
+export const storedNetworkRelation=relation.extend({...pinned,witnessPins}).refine(v=>validRelation(v)&&pinsMatch({...v,canonicalId:v.anchorId})&&validRecordPins(v,{[v.fromEventId]:["DM_EVENT"],[v.toEventId]:["DM_EVENT"],...(v.threadId?{[v.threadId]:["DM_THREAD"]}:{})})&&(v.source==="MANUAL"?v.witnessPins.length===0:v.witnessPins.length===2&&new Set(v.witnessPins.map(p=>p.eventId)).size===2&&v.witnessPins.every(p=>[v.fromEventId,v.toEventId].includes(p.eventId)&&(p.kind!=="DM_EVENT"||p.id===p.eventId)&&(v.source!=="EXACT_MATCH"||p.kind==="DM_FEATURE"))));
 export const storedNetworkContainer=container.extend(pinned).refine(v=>validBasis(v)&&pinsMatch(v)&&v.recordPins.length===0);
 export const storedNetworkMembership=membership.extend(pinned).refine(v=>validBasis(v)&&pinsMatch(v)&&validRecordPins(v,{[v.containerId]:["DM_THREAD","DM_GROUP"],[v.eventId]:["DM_EVENT"]})&&(!v.recordPins.some(p=>p.kind==="DM_THREAD")||v.state==="INCLUDED"));
 export type NetworkRelation=z.infer<typeof storedNetworkRelation>;

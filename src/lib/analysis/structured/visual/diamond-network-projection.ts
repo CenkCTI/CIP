@@ -39,7 +39,7 @@ export function pivotResults(data:NetworkReady,eventId:string,anchorId:string){
  const external=anchor?data.external.rows.filter(r=>r.corner===anchor.corner&&r.canonical_type===anchor.type&&r.canonical_record_id===anchor.recordId):[];
  const related=data.relations.filter(r=>r.data.fromEventId===event.id||r.data.toEventId===event.id);
  const findDecision=(other:string,source:string,anchor:string,type:string)=>related.find(r=>[r.data.fromEventId,r.data.toEventId].includes(other)&&r.data.source===source&&r.data.anchorId===anchor&&r.data.type===type);
- const candidates=data.events.filter(e=>e.id!==event.id).flatMap(e=>event.supporting.filter(id=>e.supporting.includes(id)).map(id=>({event:e,anchorId:id,label:data.materialLabels[id]??"Linked material",existing:findDecision(e.id,"SHARED_MATERIAL",id,"POSSIBLY_RELATED")})));
+ const candidates=data.events.filter(e=>e.id!==event.id).flatMap(e=>event.supporting.filter(id=>e.supporting.includes(id)).map(id=>({event:e,anchorId:id,label:data.materialLabels[id]??"Linked material",existing:findDecision(e.id,"SHARED_MATERIAL",id,"POSSIBLY_RELATED")}))).filter(c=>!c.existing);
  return {event,anchor,exact:matches.map(m=>({...m,existing:findDecision(m.event.id,"EXACT_MATCH",m.anchor.anchorId,m.type)})),external,recorded:related.filter(r=>r.data.decision==="ACCEPTED"),reviewed:related.filter(r=>r.data.decision!=="ACCEPTED"),candidates};
 }
 export function threadGraph(data:NetworkReady,threadId:string,focus:string=""){
