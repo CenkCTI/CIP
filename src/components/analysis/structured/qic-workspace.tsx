@@ -24,13 +24,13 @@ function Distribution({ snapshot }: { snapshot:QicSnapshot }) {
   </div>;
 }
 
-export function QicWorkspace({ tools, snapshot, unavailable }: {tools:SessionTools;snapshot:QicSnapshot|null;unavailable:boolean}) {
+export function QicWorkspace({ tools, snapshot, unavailable, selected }: {tools:SessionTools;snapshot:QicSnapshot|null;unavailable:boolean;selected?:string}) {
   const scope=tools.entries.find(e=>e.kind==="QIC_SCOPE");
   const material=entryOptions(tools.entries,["MATERIAL"]);
   return <section className="card space-y-3">
     <h2 className="font-semibold">Quality of Information Check</h2>
     <p className="text-xs text-stone-400">Distributions are descriptive. Stale reviews overlap the grade counts. Recorded lineage represents analyst-reviewed reporting relationships.</p>
-    <details open={!scope}><summary className="cursor-pointer text-amber-300">Evaluation scope {scope && `· ${label(String(scope.data.scope))}`}</summary>
+    <details id={scope?.id} open={!scope||scope.id===selected}><summary className="cursor-pointer text-amber-300">Evaluation scope {scope && `· ${label(String(scope.data.scope))}`}</summary>
       {scope && <p className="my-2 text-sm text-stone-300">{String(scope.data.definition)}</p>}
       <EntryForm tools={tools} kind="QIC_SCOPE" entry={scope}
         defaults={scope?.data??{scope:"SELECTED",material:[]}}
@@ -45,7 +45,7 @@ export function QicWorkspace({ tools, snapshot, unavailable }: {tools:SessionToo
       const old=entry?.data.snapshot as QicSnapshot | undefined;
       const changed=Boolean(entry && (!snapshot || old?.token!==snapshot.token || entry.data.scopeRevision!==scope.revision
         || (typeof entry.data.reviewOn==="string" && entry.data.reviewOn<=new Date().toISOString().slice(0,10))));
-      return <details className="rounded border border-stone-800 p-3" key={dimension}>
+      return <details className="rounded border border-stone-800 p-3" key={dimension} id={entry?.id} open={Boolean(entry&&entry.id===selected)}>
         <summary className="cursor-pointer text-sm">{label(dimension)} · {entry?label(String(entry.data.state)):"Not assessed"}</summary>
         {changed && <p className="text-sm text-amber-300">{unavailable?"Current quality unavailable":"Review Required · Scope, date or inputs changed"}</p>}
         {entry && <p className="my-2 whitespace-pre-wrap text-sm text-stone-300">{String(entry.data.rationale)}</p>}

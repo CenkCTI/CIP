@@ -1,4 +1,15 @@
 import Link from "next/link";
+import { VisualWorkspace, type WorkspaceMode } from "@/components/analysis/structured/visual/visual-workspace";
+import { projectBrainstorm, compareIdeaText } from "@/lib/analysis/structured/visual/brainstorm-projection";
+import { brainstormTargets, brainstormOrigins } from "@/lib/analysis/structured/visual/brainstorm-targets";
+import { projectKac } from "@/lib/analysis/structured/visual/kac-projection";
+import { loadKacDependencies } from "@/lib/analysis/structured/visual/kac-dependencies";
+import { projectQic, qualitySelection } from "@/lib/analysis/structured/visual/qic-projection";
+import { loadQicDrilldown } from "@/lib/analysis/structured/visual/qic-drilldown";
+import { projectAch, type AssumptionLookup } from "@/lib/analysis/structured/visual/ach-projection";
+import { projectSession } from "@/lib/analysis/structured/visual/projection";
+import { projectIsc } from "@/lib/analysis/structured/visual/isc-projection";
+import { iscContext } from "@/lib/analysis/structured/visual/isc-queries";
 import { SignpostsWorkspace } from "@/components/analysis/structured/signposts-workspace";
 
 import { AchWorkspace, type AchRole } from "@/components/analysis/structured/ach-workspace";
@@ -73,11 +84,11 @@ export default async function SessionPage({ params, searchParams }: {
   const linkedType=z.enum(materialTypes).safeParse(filters.linkedType);
   const visibleMaterials=materials.filter(e=>(!linkedType.success || e.data.type===linkedType.data)
     && (!linkedTerm || (e.data.basis as Material).label.toLocaleLowerCase().includes(linkedTerm)));
-  const selected=materials.find(entry=>entry.id===filters.inspect) ?? materials[0];
+  const selected=materials.find(entry=>entry.id===(filters.inspect??filters.record)) ?? materials[0];
   const baseline=selected?.data.basis as Material | undefined;
   const current=new Map((dependencies.data??[]).map(row=>[row.id,row.current_basis as Material|null]));
   const live=selected ? current.get(selected.id) : null;
-  const changed=Boolean(baseline && JSON.stringify(baseline)!==JSON.stringify(live));
+  const changed=Boolean(!dependencies.error && baseline && live && JSON.stringify(baseline)!==JSON.stringify(live));
   const [judgmentLinks, provenance]=await Promise.all([
     supabase.from("structured_judgment_sessions_v1").select("judgment_id,title,status").eq("project_id",projectId)
       .eq("session_id",sessionId).limit(30),
@@ -98,9 +109,72 @@ export default async function SessionPage({ params, searchParams }: {
     ...(gapResult.data??[]).map(g=>({value:g.id,label:`INFORMATION_GAP · ${g.description}`})),
     ...(requirementResult.data??[]).map(r=>({value:r.id,label:`COLLECTION_REQUIREMENT · ${r.requirement}`})),
   ];
+  // Legacy form links use their existing query keys and remain in Records mode.
+  // Use a separate "workspace" parameter so SB's Generation/Organization/Evaluation mode is unchanged.
+  const requestedMode=value(filters.workspace);
+  const workspace:WorkspaceMode=requestedMode==="visual"||requestedMode==="records"||requestedMode==="output"||requestedMode==="history"
+    ?requestedMode:filters.history?"history":Object.keys(filters).some(key=>key!=="workspace")?"records":"visual";
+  const workspaceLink=(mode:WorkspaceMode,overrides:Record<string,string>={})=>{
+    const params=new URLSearchParams();
+    for(const [key,val] of Object.entries(filters)) {
+      if(typeof val==="string") params.set(key,val);
+      else if(Array.isArray(val)) for(const item of val) params.append(key,item);
+    }
+    params.set("workspace",mode);
+    for(const [key,val] of Object.entries(overrides))params.set(key,val);
+    return root+"?"+params.toString();
+  };
+  const modeLinks={visual:workspaceLink("visual"),records:workspaceLink("records"),output:workspaceLink("output"),history:workspaceLink("history")};
+  const reviewIds=new Set([...assumptionWarnings,...(achWarnings.data??[]).filter(r=>r.review_required).map(r=>String(r.id)),
+    ...(signpostWarnings.data??[]).filter(r=>r.overdue||r.review_required).map(r=>String(r.id))]);
+  if(qicScope&&qic.data&&!qic.error) {
+    const snapshot=qic.data as QicSnapshot;
+    const today=new Date().toISOString().slice(0,10);
+    for(const entry of entries.filter(e=>e.kind==="QIC_DIMENSION")) {
+      if((entry.data.snapshot as QicSnapshot|undefined)?.token!==snapshot.token||entry.data.scopeRevision!==qicScope.revision||
+        (typeof entry.data.reviewOn==="string"&&entry.data.reviewOn<=today)) reviewIds.add(entry.id);
+    }
+  }
+  const projection=projectSession(session,entries,dependencies.error?null:current,reviewIds,
+    Boolean(achWarnings.error||signpostWarnings.error||qic.error||(qicScope&&!qic.data)||("error" in assumptionResult&&assumptionResult.error)));
+  const [sbTargets,sbOrigins]=session.method==="SB"?await Promise.all([brainstormTargets(context,entries),brainstormOrigins(context,session.id,entries)]):[new Map(),new Map()];
+  const sbData=session.method==="SB"?projectBrainstorm(session,entries,sbTargets,projection.status==="unavailable"?[]:projection.groups.data.records.filter(r=>r.kind==="MATERIAL").map(r=>({id:r.id,label:r.title,review:r.review})),sbOrigins):undefined;
+  const knownAssumptionReviews=new Set((assumptionResult.data??[]).filter(row=>typeof row.review_required==="boolean").map(row=>String(row.id)));
+  const kacReviewIncomplete=Boolean("error" in assumptionResult&&assumptionResult.error)||entries.some(e=>e.kind==="ASSUMPTION"&&!knownAssumptionReviews.has(e.id));
+  const kacData=session.method==="KAC"?projectKac(session,entries,projection,await loadKacDependencies(context,session,entries),dependencies.error?null:current,new Date().toISOString().slice(0,10),assumptionWarnings,kacReviewIncomplete):undefined;
+  const kacFeedbackLinks=Object.fromEntries(entries.filter(e=>e.kind==="ASSUMPTION").map(e=>[e.id,root+"?workspace=records&record="+e.id+"&feedback="+e.id+"#collection-feedback"]));
+  const qicSelection=qualitySelection(filters.qicFamily,filters.qicGrade,filters.qicPage,filters.qicView,filters.qicToken,filters.qicScopeRevision);
+  const qicData=session.method==="QIC"?projectQic(session,entries,projection,qic.error?null:qic.data,new Date().toISOString(),qicSelection,
+    workspace==="visual"||workspace==="output"?await loadQicDrilldown(context,session,qicScope,qic.error?null:qic.data,qicSelection):null):undefined;
+  const achVersionIds=[...new Set(entries.filter(e=>e.kind==="ACH_HYPOTHESIS"||e.kind==="ACH_CELL").map(e=>String(e.data.hypothesisVersion)))].filter(id=>z.uuid().safeParse(id).success);
+  const achAssumptionIds=entries.filter(e=>e.kind==="ACH_ASSUMPTION").map(e=>String(e.data.assumptionId)).filter(id=>z.uuid().safeParse(id).success);
+  // Bounded IN batches also cover historical cell versions without exceeding URL limits.
+  const chunks=(ids:string[])=>Array.from({length:Math.ceil(ids.length/80)},(_,i)=>ids.slice(i*80,i*80+80));
+  const [achVersions,achLinkedAssumptions]=session.method==="ACH"?await Promise.all([
+    Promise.all(chunks(achVersionIds).map(ids=>supabase.from("analytic_hypothesis_versions").select("*").eq("project_id",projectId).in("id",ids))),
+    Promise.all(chunks([...new Set(achAssumptionIds)]).map(ids=>supabase.from("structured_analysis_entries").select("id,session_id,revision,data").eq("project_id",projectId).eq("kind","ASSUMPTION").eq("archived",false).in("id",ids))),
+  ]):[[],[]];
+  const achData=session.method==="ACH"?projectAch(session,entries,(achMembers.data??[]) as HypothesisVersion[],achVersions.flatMap(r=>r.error?[]:r.data??[]) as HypothesisVersion[],achWarnings.error?null:achWarnings.data??[],achLinkedAssumptions.some(r=>r.error)?null:achLinkedAssumptions.flatMap(r=>r.data??[]) as AssumptionLookup[],dependencies.error?null:current):undefined;
+  const iscExtra=session.method==="ISC"?await iscContext(context,session,entries):null;
+  const iscData=iscExtra?projectIsc(session,iscExtra.entries,iscExtra.history,iscExtra.historyIncomplete,signpostWarnings.error?null:signpostWarnings.data??[],iscExtra.hypotheses,iscExtra.assumptions,dependencies.error?null:current):undefined;
+  const iscFeedbackLinks=Object.fromEntries(entries.filter(e=>e.kind==="SIGNPOST"||e.kind==="OBSERVATION").map(e=>[e.id,root+"?workspace=records&record="+e.id+"&feedback="+e.id+"#collection-feedback"]));
+  const sortedIdeas=entries.filter(e=>e.kind==="IDEA").sort((a,b)=>compareIdeaText(String(a.data.group),String(b.data.group))||Number(a.data.order)-Number(b.data.order)||compareIdeaText(a.id,b.id));
+  const focused=entries.find(e=>e.id===value(filters.record));
+  const originIdea=focused?.kind==="CONVERSION"?sortedIdeas.find(i=>i.id===focused.data.originId):undefined;
+  const focusedIdea=focused?.kind==="IDEA"?focused:originIdea;
+  const selectedIdea=focusedIdea?.id??value(filters.idea);
+  const ideaPage=focusedIdea?Math.floor(sortedIdeas.findIndex(i=>i.id===focusedIdea.id)/20)+1:pageOf(filters.ideaPage);
+  const recordLinks=Object.fromEntries(entries.map(e=>{
+    const params=new URLSearchParams({workspace:"records",record:e.id});
+    let anchor="#"+e.id;
+    if(e.kind==="MATERIAL") {params.set("inspect",e.id);anchor="";}
+    if(e.kind==="CONVERSION") {params.set("mode","Evaluation");anchor="#"+String(e.data.originId);}
+    if(e.kind==="ACH_CELL") {params.set("evidence",String(e.data.evidenceId));params.set("member",String(e.data.memberId));anchor="#ach-cell";}
+    return [e.id,root+"?"+params.toString()+anchor];
+  }));
   return <section className="mx-auto max-w-[1650px] space-y-4 pb-10">
     <header className="card">
-      <Link href={base} className="text-sm text-amber-300 underline">Structured Analysis</Link>
+      <div className="flex flex-wrap gap-3"><Link href={base} className="text-sm text-amber-300 underline">Structured Analysis</Link><Link className="text-sm text-amber-300 underline" href={base+"/history/session/"+sessionId}>Historical Reconstruction &amp; Frozen Outputs</Link></div>
       <p className="citem-label mt-2">{methods[session.method].title} · {label(session.status)} · Revision {session.revision}</p>
       <h1 className="mt-1 break-words text-2xl font-semibold">{session.title}</h1>
       <p className="mt-2 whitespace-pre-wrap break-words text-sm text-stone-300">{session.question}</p>
@@ -120,8 +194,8 @@ export default async function SessionPage({ params, searchParams }: {
           envelope={envelope(session)} fixed={{op:"METADATA"}} />
       </details>
     </header>
-    <div className="grid items-start gap-3 xl:grid-cols-[minmax(230px,0.8fr)_minmax(0,2fr)_minmax(245px,0.9fr)]">
-      <aside className="min-w-0 space-y-3">
+    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} brainstorm={sbData} kac={kacData} kacFeedbackLinks={kacFeedbackLinks} qic={qicData} qicBase={root} ach={achData} achEndpoint={endpoint} isc={iscData} iscBase={root} iscEndpoint={endpoint} iscFeedbackLinks={iscFeedbackLinks}
+      materialPanel={<div className="min-w-0 space-y-3">
         <section className="card">
           <h2 className="font-semibold">Session material</h2>
           {!materials.length && <p className="text-xs text-stone-400">No material linked.</p>}
@@ -138,13 +212,13 @@ export default async function SessionPage({ params, searchParams }: {
         </section>
         <Picker tools={tools} filters={filters} choices={choices} picked={chosen.data as Material|null} />
         {chosen.error && <p className="text-sm text-amber-300" role="alert">Selected material unavailable.</p>}
-      </aside>
-      <div className="min-w-0 space-y-3">
+      </div>}
+      recordsPanel={<div className="min-w-0 space-y-3">
         {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions}
-          selected={value(filters.idea)} page={pageOf(filters.ideaPage)} signposts judgments/>}
-        {session.method==="KAC" && <AssumptionsWorkspace tools={tools} criticality={value(filters.criticality)} status={value(filters.assumptionStatus)}
-          sessions={linkedSessions} hypotheses={hypothesisOptions} requiresReview={assumptionWarnings} selected={value(filters.assumption)}/>}
-        {session.method==="QIC" && <QicWorkspace tools={tools} snapshot={qic.data as QicSnapshot|null} unavailable={Boolean(qic.error)}/>}
+          selected={selectedIdea} page={ideaPage} signposts judgments/>}
+        {session.method==="KAC" && <AssumptionsWorkspace tools={tools} criticality={focused?.kind==="ASSUMPTION"?"":value(filters.criticality)} status={focused?.kind==="ASSUMPTION"?"":value(filters.assumptionStatus)}
+          sessions={linkedSessions} hypotheses={hypothesisOptions} requiresReview={assumptionWarnings} selected={focused?.kind==="ASSUMPTION"?focused.id:value(filters.assumption)}/>}
+        {session.method==="QIC" && <QicWorkspace tools={tools} snapshot={qic.data as QicSnapshot|null} unavailable={Boolean(qic.error)} selected={focused?.id}/> }
         {session.method==="ACH" && <AchWorkspace tools={tools} filters={filters}
           hypotheses={[...new Map(([...(hypothesisResult.data??[]),...(achMembers.data??[])] as HypothesisVersion[])
             .map(h=>[h.hypothesis_id,h])).values()]}
@@ -154,12 +228,13 @@ export default async function SessionPage({ params, searchParams }: {
         {session.method==="ISC" && <SignpostsWorkspace tools={tools} hypotheses={hypothesisOptions}
           assumptions={(iscAssumptions.data??[]).map(row=>({value:row.id,label:String(row.data.statement)}))}
           warnings={new Map((signpostWarnings.data??[]).map(row=>[row.id,{overdue:row.overdue,review_required:row.review_required}]))}
-          unavailable={Boolean(signpostWarnings.error||iscAssumptions.error)}/>}
-        <SessionFindings tools={tools}/>
+          unavailable={Boolean(signpostWarnings.error||iscAssumptions.error)} selected={focused?.id}/>}
+        <SessionFindings tools={tools} selected={focused?.id}/>
         <SessionFeedback tools={tools} targets={feedbackTargets} current={current} initialOrigin={value(filters.feedback)}/>
         <SessionRelations tools={tools} candidates={candidates}/>
-        <section className="card">
-          <h2 className="font-semibold">Revision history</h2>
+      </div>}
+      historyPanel={<section className="card">
+          <h2 className="font-semibold">Revision history</h2><Link className="text-sm text-amber-300 underline" href={base+"/history/session/"+sessionId}>Historical Reconstruction &amp; Frozen Outputs</Link>
           <ol className="mt-2 space-y-2">{(revisions.data ?? []).map(row=><li key={row.id}>
             <details><summary className="cursor-pointer text-sm text-amber-300">Revision {row.revision} · {row.saved_at.slice(0,10)} · {row.change.entry?.kind ?? row.change.op}</summary>
               <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded bg-black/40 p-2 text-xs">{JSON.stringify(row.change,null,2)}</pre>
@@ -168,13 +243,13 @@ export default async function SessionPage({ params, searchParams }: {
             {page>1 && <Link href={`${root}?history=${page-1}`}>Newer revisions</Link>}
             {(revisions.count??0)>page*15 && <Link href={`${root}?history=${page+1}`}>Older revisions</Link>}
           </div>
-        </section>
-      </div>
-      <aside className="card min-w-0 space-y-3">
+        </section>}
+      materialInspector={<div className="card min-w-0 space-y-3">
         <h2 className="font-semibold">Material inspector</h2>
         {baseline && selected ? <>
           <Link className="break-words text-sm text-amber-300 underline" href={materialLink(projectId,baseline)}>{baseline.label} · Original record</Link>
           {changed && <p className="text-sm font-semibold text-amber-300">Review Required</p>}
+          {(dependencies.error||!live)&&<p className="text-sm text-amber-300">Current provenance unavailable.</p>}
           {provenance.data?.preview_text && <p className="break-words text-xs text-stone-400">{provenance.data.preview_text.slice(0,320)}</p>}
           {(provenance.data?.gap_ids ?? []).slice(0,10).map((id:string)=><Link className="block text-xs text-amber-300 underline"
             key={id} href={`/projects/${projectId}/collection?gap=${id}#${id}`}>Linked gap · {id.slice(0,8)}</Link>)}
@@ -190,7 +265,6 @@ export default async function SessionPage({ params, searchParams }: {
             ]} defaults={{role:selected.data.role}} submit="Save reviewed basis" />}
           <ArchiveEntry tools={tools} entry={selected} submit="Remove session reference"/>
         </> : <p className="text-sm text-stone-400">Choose a linked material record to inspect its provenance.</p>}
-      </aside>
-    </div>
+      </div>}/>
   </section>;
 }

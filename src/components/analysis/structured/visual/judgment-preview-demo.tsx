@@ -1,0 +1,15 @@
+"use client";
+import {useState} from "react";
+import Link from "next/link";
+import {JudgmentVisual} from "./judgment-visual";
+import {judgmentDemoVersions,projectJudgmentDemo} from "@/lib/analysis/structured/visual/judgment-demo";
+import type {WorkspaceMode} from "./visual-workspace";
+export function JudgmentPreviewDemo({mode}:{mode:WorkspaceMode}){
+ const [version,setVersion]=useState(judgmentDemoVersions[2].id),[compare,setCompare]=useState(judgmentDemoVersions[0].id),[context,setContext]=useState(""),[changed,setChanged]=useState(false);
+ const data=projectJudgmentDemo(version,compare,context,changed);
+ const base="/preview31-demo?method=judgment";
+ return <section className="mx-auto max-w-[1550px] space-y-3 p-3 sm:p-5"><header className="card space-y-3"><p className="citem-label">CİTEM · BAYKUSH · PREVIEW-3.1G · SYNTHETIC DEMO</p><h1 className="font-semibold text-2xl">Analytical Judgment Argument Mapping</h1><p className="text-sm text-amber-200">Fictional saved revisions and local dependency-change simulation. No database/API writes, no automatic changes to statement or confidence.</p><div className="flex flex-wrap gap-2"><Link className="citem-button-ghost" href="/preview31-demo">3.1B Brainstorming</Link><Link className="citem-button-ghost" href="/preview31-demo?method=kac">3.1C Key Assumptions</Link><Link className="citem-button-ghost" href="/preview31-demo?method=qic">3.1D Information Quality</Link><Link className="citem-button-ghost" href="/preview31-demo?method=ach">3.1E Competing Hypotheses</Link><Link className="citem-button-ghost" href="/preview31-demo?method=isc">3.1F Indicators &amp; Signposts</Link><button className="citem-button" onClick={()=>setChanged(v=>!v)}>{changed?"Restore original dependencies":"Simulate dependency changes"}</button><button className="citem-button-ghost" onClick={()=>{setChanged(false);setVersion(judgmentDemoVersions[2].id);setCompare(judgmentDemoVersions[0].id);setContext("");}}>Reset judgment demo</button></div></header>
+ <nav className="card flex flex-wrap gap-2" aria-label="Judgment workspace modes">{(["visual","records","output","history"] as const).map(m=><Link className="citem-button-ghost" key={m} href={base+"&workspace="+m} aria-current={mode===m?"page":undefined}>{m==="records"?"Table / Records":m[0].toUpperCase()+m.slice(1)}</Link>)}</nav>
+ {mode==="records"?<section className="card space-y-2"><h2 className="font-semibold">Synthetic saved judgment records</h2>{judgmentDemoVersions.map(v=><details key={v.id}><summary className="cursor-pointer">Revision {v.revision} · {v.status}</summary><pre className="whitespace-pre-wrap break-words overflow-auto text-xs">{JSON.stringify(v.data,null,2)}</pre></details>)}<p className="text-xs">The real judgment editor is available in authenticated projects; this fixture is read-only.</p></section>:<JudgmentVisual data={data} nav={{base,mode,page:1,total:3,version,compare,context}} demoNavigate={(v,c,s)=>{setVersion(v);setCompare(c);setContext(s);}}/>}
+ </section>;
+}
