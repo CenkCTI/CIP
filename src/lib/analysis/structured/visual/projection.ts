@@ -2,8 +2,9 @@ import { z } from "zod";
 import { materialTypes, methodCodes, type AnalysisEntry, type AnalysisSession, type Material } from "../schema";
 import {methodAllowsEntry,methods} from "../../registry";
 import {diamondStoredEvent,diamondStoredFeature} from "../diamond";
+import {isNetworkKind,parseNetwork} from "../diamond-network";
 
-const kinds = ["MATERIAL","IDEA","CONVERSION","ASSUMPTION","QIC_SCOPE","QIC_DIMENSION","ACH_HYPOTHESIS","ACH_EVIDENCE","ACH_CELL","ACH_ASSUMPTION","SIGNPOST","OBSERVATION","FINDING","FEEDBACK","RELATION","DM_EVENT","DM_FEATURE"] as const;
+const kinds = ["MATERIAL","IDEA","CONVERSION","ASSUMPTION","QIC_SCOPE","QIC_DIMENSION","ACH_HYPOTHESIS","ACH_EVIDENCE","ACH_CELL","ACH_ASSUMPTION","SIGNPOST","OBSERVATION","FINDING","FEEDBACK","RELATION","DM_EVENT","DM_FEATURE","DM_RELATION","DM_THREAD","DM_GROUP","DM_MEMBERSHIP"] as const;
 const recordKind = z.enum(kinds);
 const detail = z.strictObject({ label:z.string().min(1).max(80), value:z.string().max(4000) });
 const record = z.strictObject({
@@ -14,7 +15,7 @@ const record = z.strictObject({
 const graphNode = record.omit({details:true});
 const group = z.strictObject({ kind:recordKind, recordIds:z.array(z.uuid()).max(600) });
 const edge = z.strictObject({
-  from:z.uuid(), to:z.uuid(), role:z.enum(["LINKED_MATERIAL","EVIDENCE_BASIS","RELATED_IDEA","SUPPORTING","CONTRADICTING","RELATED_OBJECT","CONVERTED_FROM","ACH_EVIDENCE","ACH_MEMBERSHIP","OBSERVES_SIGNPOST","MONITORING_MATERIAL","FEEDBACK_ORIGIN","SCOPE_MATERIAL","DM_EVENT_MEMBER"]),
+  from:z.uuid(), to:z.uuid(), role:z.enum(["LINKED_MATERIAL","EVIDENCE_BASIS","RELATED_IDEA","SUPPORTING","CONTRADICTING","RELATED_OBJECT","CONVERTED_FROM","ACH_EVIDENCE","ACH_MEMBERSHIP","OBSERVES_SIGNPOST","MONITORING_MATERIAL","FEEDBACK_ORIGIN","SCOPE_MATERIAL","DM_EVENT_MEMBER","DM_RELATION_ENDPOINT","DM_CANDIDATE_ENDPOINT","DM_MEMBERSHIP_CONTAINER","DM_THREAD_CONTEXT"]),
 });
 const common = {
   schemaVersion:z.literal(1), method:z.enum(methodCodes), projectId:z.uuid(), sessionId:z.uuid(),
@@ -86,10 +87,11 @@ const fields:Partial<Record<VisualKind,readonly string[]>> = {
   MATERIAL:["role","reason"],
   DM_EVENT:["from","through","phase","result","direction","methodology","resources","technology","socioPolitical","confidence","rationale","limitations"],
   DM_FEATURE:["corner","assessment","confidence","rationale","firstSeen","lastSeen","notes"],
+  DM_RELATION:["type","source","decision","confidence","rationale"],DM_THREAD:["question","criteria","confidence","rationale"],DM_GROUP:["question","criteria","confidence","rationale"],DM_MEMBERSHIP:["state","order","confidence","rationale"],
 };
 const stateKey:Partial<Record<VisualKind,string>> = {
   IDEA:"status",ASSUMPTION:"status",QIC_DIMENSION:"state",ACH_EVIDENCE:"diagnosticity",ACH_CELL:"state",OBSERVATION:"state",
-  DM_EVENT:"status",DM_FEATURE:"assessment",MATERIAL:"role",RELATION:"type",CONVERSION:"targetType",FEEDBACK:"type",QIC_SCOPE:"scope",
+  DM_EVENT:"status",DM_FEATURE:"assessment",DM_RELATION:"decision",DM_MEMBERSHIP:"state",MATERIAL:"role",RELATION:"type",CONVERSION:"targetType",FEEDBACK:"type",QIC_SCOPE:"scope",
 };
 const materialBasis = (value:unknown):Material|null => {
   if (!value||typeof value!=="object") return null;
@@ -150,6 +152,11 @@ function projectRecord(e:AnalysisEntry,kind:VisualKind,current:ReadonlyMap<strin
     const feature=kind==="DM_FEATURE"?diamondStoredFeature.safeParse(e.data):null;
     if(feature?.success&&feature.data.hypothesis) add("Pinned hypothesis",feature.data.hypothesis.title+" · r"+feature.data.hypothesis.revision);
   }
+  if(isNetworkKind(kind)){
+    const parsed=parseNetwork(kind,e.data);
+    if(parsed){for(const p of parsed.data.pins){const roles=[parsed.data.supporting.includes(p.id)?"Supporting":"",parsed.data.contradicting.includes(p.id)?"Contradicting":"",parsed.data.gaps.includes(p.id)?"Gap":"",parsed.kind==="DM_RELATION"&&parsed.data.anchorId===p.id?"Pivot anchor":""].filter(Boolean).join(" / ");add("Pinned "+roles,p.label+" · "+p.type+" · r"+p.revision+" · "+(p.version??"No version"));}
+      for(const p of parsed.data.recordPins)add("Pinned "+p.kind,p.title+" · r"+p.revision);}
+  }
   return {id:e.id,kind,title:getTitle(e,kind,basis),revision:e.revision,state:stringOrNull(e.data[stateKey[kind]??""]),details,review};
 }
 
@@ -169,6 +176,9 @@ function storedLinks(e:AnalysisEntry):EdgeSpec[] {
     case "OBSERVATION": return [["OBSERVES_SIGNPOST",[d.signpostId]],["LINKED_MATERIAL",d.material]];
     case "DM_EVENT": return [["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting],["LINKED_MATERIAL",d.gaps]];
     case "DM_FEATURE": return [["DM_EVENT_MEMBER",[d.eventId]],["LINKED_MATERIAL",[d.canonicalId,...ids(d.gaps)]],["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting]];
+    case "DM_RELATION":return [[d.decision==="ACCEPTED"?"DM_RELATION_ENDPOINT":"DM_CANDIDATE_ENDPOINT",[d.fromEventId,d.toEventId]],["DM_THREAD_CONTEXT",[d.threadId]],["LINKED_MATERIAL",[d.anchorId,...ids(d.gaps)]],["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting]];
+    case "DM_THREAD":case "DM_GROUP":return [["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting],["LINKED_MATERIAL",d.gaps]];
+    case "DM_MEMBERSHIP":return [["DM_EVENT_MEMBER",[d.eventId]],["DM_MEMBERSHIP_CONTAINER",[d.containerId]],["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting],["LINKED_MATERIAL",d.gaps]];
     case "FEEDBACK": return [["FEEDBACK_ORIGIN",[d.originId]]];
     default:return [];
   }
@@ -181,9 +191,11 @@ function allowedTarget(role:VisualEdge["role"],target:VisualKind) {
     case "ACH_EVIDENCE":return target==="ACH_EVIDENCE";
     case "ACH_MEMBERSHIP":return target==="ACH_HYPOTHESIS";
     case "OBSERVES_SIGNPOST":return target==="SIGNPOST";
-    case "DM_EVENT_MEMBER":return target==="DM_EVENT";
+    case "DM_EVENT_MEMBER":case "DM_RELATION_ENDPOINT":case "DM_CANDIDATE_ENDPOINT":return target==="DM_EVENT";
+    case "DM_MEMBERSHIP_CONTAINER":return target==="DM_THREAD"||target==="DM_GROUP";
+    case "DM_THREAD_CONTEXT":return target==="DM_THREAD";
     case "RELATED_OBJECT":return ["IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION"].includes(target);
-    case "FEEDBACK_ORIGIN":return ["FINDING","IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION","DM_EVENT","DM_FEATURE"].includes(target);
+    case "FEEDBACK_ORIGIN":return ["FINDING","IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION","DM_EVENT","DM_FEATURE","DM_RELATION","DM_THREAD","DM_GROUP","DM_MEMBERSHIP"].includes(target);
   }
 }
 
@@ -206,6 +218,7 @@ export function projectSession(session:AnalysisSession,entries:readonly Analysis
     const kind=recordKind.safeParse(e.kind);
     if(!kind.success || ((methods[session.method]?.foundationOnly||session.method==="DM"||e.kind.startsWith("DM_")) && !methodAllowsEntry(session.method,e.kind))) return unavailable;
     if(e.kind==="DM_EVENT"&&!diamondStoredEvent.safeParse(e.data).success||e.kind==="DM_FEATURE"&&!diamondStoredFeature.safeParse(e.data).success)return unavailable;
+    if(isNetworkKind(e.kind)&&!parseNetwork(e.kind,e.data))return unavailable;
     records.push(projectRecord(e,kind.data,current,warnings,methodWarningsUnavailable));
   }
   const byId=new Map(records.map(r=>[r.id,r]));
@@ -217,6 +230,11 @@ export function projectSession(session:AnalysisSession,entries:readonly Analysis
     if(pins.some(p=>unique.get(p.id)?.revision!==p.revision||byId.get(p.id)?.review==="REQUIRED"||Boolean(current?.get(p.id)&&current.get(p.id)?.availability!=="AVAILABLE")))row.review="REQUIRED";
     else if(pins.some(p=>byId.get(p.id)?.review==="UNKNOWN")||e.kind==="DM_FEATURE"&&e.data.hypothesisId)row.review="UNKNOWN";
     else if(pins.length&&row.review==="NOT_APPLICABLE")row.review="NO_CHANGE_RECORDED";
+  }
+  for(const e of active.filter(e=>isNetworkKind(e.kind))){const parsed=parseNetwork(e.kind,e.data);if(!parsed)return unavailable;const row=byId.get(e.id)!;const {pins,recordPins}=parsed.data;
+    if(pins.some(p=>unique.get(p.id)?.revision!==p.revision||byId.get(p.id)?.review==="REQUIRED"||Boolean(current?.get(p.id)&&current.get(p.id)?.availability!=="AVAILABLE"))||recordPins.some(p=>unique.get(p.id)?.revision!==p.revision||byId.get(p.id)?.review==="REQUIRED"))row.review="REQUIRED";
+    else if(pins.some(p=>byId.get(p.id)?.review==="UNKNOWN")||recordPins.some(p=>byId.get(p.id)?.review==="UNKNOWN"))row.review="UNKNOWN";
+    else if((pins.length||recordPins.length)&&row.review==="NOT_APPLICABLE")row.review="NO_CHANGE_RECORDED";
   }
   const edges=new Map<string,VisualEdge>();
   const unresolved=new Set<string>();

@@ -26,10 +26,11 @@ export type DiamondFeatureInput=z.infer<typeof diamondSchemas.DM_FEATURE>;
 const pin=z.strictObject({id:z.uuid(),revision:z.number().int().positive(),type:z.string().min(1).max(80),recordId:z.uuid(),label:z.string().max(160),version:z.string().nullable(),availability:z.literal("AVAILABLE"),fingerprint:z.string().regex(/^[0-9a-f]{64}$/),sourceGrade:z.string().nullable(),sourceReview:z.string().nullable(),annotationGrade:z.string().nullable(),annotationReview:z.string().nullable(),assertionGrade:z.string().nullable(),assertionReview:z.string().nullable(),behaviorReview:z.string().nullable()});
 export type DiamondPin=z.infer<typeof pin>;
 const hypothesis=z.strictObject({id:z.uuid(),version:z.uuid(),revision:z.number().int().positive(),title:z.string().max(160)});
-const pinSet=z.array(pin).max(17);
+export const diamondPinSet=z.array(pin).max(17);
+const pinSet=diamondPinSet;
 export const diamondStoredEvent=event.extend({pins:pinSet}).refine(v=>diamondSchemas.DM_EVENT.safeParse(Object.fromEntries(Object.keys(event.shape).map(k=>[k,v[k as keyof typeof v]]))).success&&pinsMatch(v));
 export const diamondStoredFeature=feature.extend({pins:pinSet,hypothesis:hypothesis.nullable()}).refine(v=>diamondSchemas.DM_FEATURE.safeParse(Object.fromEntries(Object.keys(feature.shape).map(k=>[k,v[k as keyof typeof v]]))).success&&pinsMatch(v)&&(!v.hypothesisId?v.hypothesis===null:v.hypothesis?.id===v.hypothesisId)&&(!v.canonicalId||diamondCanonicalTypes[v.corner].includes(v.pins.find(p=>p.id===v.canonicalId)?.type??"")));
-function pinsMatch(v:{pins:DiamondPin[];supporting:string[];contradicting:string[];gaps:string[];canonicalId?:string|null}){
+export function pinsMatch(v:{pins:DiamondPin[];supporting:string[];contradicting:string[];gaps:string[];canonicalId?:string|null}){
  const ids=new Set([...v.supporting,...v.contradicting,...v.gaps,...(v.canonicalId?[v.canonicalId]:[])]);
  return v.pins.length===ids.size&&new Set(v.pins.map(p=>p.id)).size===ids.size&&v.pins.every(p=>ids.has(p.id))&&v.gaps.every(id=>v.pins.find(p=>p.id===id)?.type==="INFORMATION_GAP");
 }

@@ -24,7 +24,7 @@ export function sessionOutputs(shared:VisualState,input:Inputs):OutputSource|nul
  if(records.some(r=>r.review==="UNKNOWN"))warnings.push("Some current dependencies could not be verified.");
  if(shared.relationships.data.unresolvedLinks||shared.relationships.data.omittedLinks)warnings.push("Shared projection contains unresolved or bounded relationship references.");
  const source:OutputSource={method:g.method,title:g.title,question:g.question,scope:g.scope,revision:g.sourceRevision,updatedAt:g.sourceUpdatedAt,limitations:g.limitations,warnings,candidates};
- const base=(r:typeof records[number])=>row(r.id,r.title,r.kind,r.review,[field("Record revision",r.revision),field("State",r.state),...r.details.filter(d=>!["originId","targetSession","recordId"].includes(d.label))],(r.kind==="DM_EVENT"||r.kind==="DM_FEATURE")?recDeps(shared.relationships.data.edges.filter(e=>e.from===r.id).map(e=>e.to)).map(f=>field("Current context · "+f.label,f.value)):recDeps(shared.relationships.data.edges.filter(e=>e.from===r.id).map(e=>e.to)));
+ const base=(r:typeof records[number])=>row(r.id,r.title,r.kind,r.review,[field("Record revision",r.revision),field("State",r.state),...r.details.filter(d=>!["originId","targetSession","recordId"].includes(d.label))],r.kind.startsWith("DM_")?recDeps(shared.relationships.data.edges.filter(e=>e.from===r.id).map(e=>e.to)).map(f=>field("Current context · "+f.label,f.value)):recDeps(shared.relationships.data.edges.filter(e=>e.from===r.id).map(e=>e.to)));
  // Generic fallback is explicit, never substitute generic output for an unavailable method projection.
  const supplied=input.brainstorm??input.kac??input.qic??input.ach??input.isc;
  if(supplied?.status==="unavailable")return null;
