@@ -1,6 +1,8 @@
 import { loadAnnotationQuality } from "@/lib/analysis/annotation-credibility/queries";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import Link from "next/link";
+import { ExistingSourceEditor } from "@/components/investigations/sources/existing-source-editor";
 
 import { SourceReaderWorkspace } from "@/components/investigations/source-reader/source-reader-workspace";
 import { requireOwnedProject } from "@/lib/projects/ownership";
@@ -13,7 +15,7 @@ export default async function SourceDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string; sourceId: string }>;
-  searchParams?: Promise<{ annotation?: string; process?: string }>;
+  searchParams?: Promise<{ annotation?: string; process?: string; asset?: string }>;
 }) {
   const { id, sourceId } = await params;
   const query = (await searchParams) ?? {};
@@ -47,8 +49,7 @@ export default async function SourceDetailPage({
       .eq("asset_role", "ORIGINAL")
       .eq("state", "READY")
       .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+      .order("id", { ascending: false }),
     context.supabase
       .from("investigation_information_gaps")
       .select("id,description,status")
@@ -149,7 +150,10 @@ export default async function SourceDetailPage({
     );
   }
 
-  const asset = assetResult.data ?? null;
+  const assets = assetResult.data ?? [];
+  const focused = (annotationsResult.data ?? []).find(row => row.id === query.annotation);
+  const requestedAsset = focused?.asset_id ?? query.asset;
+  const asset = assets.find(row => row.id === requestedAsset) ?? assets[0] ?? null;
   let signedUrl: string | null = null;
   if (asset?.storage_path) {
     const { data } = await context.supabase.storage
@@ -159,7 +163,7 @@ export default async function SourceDetailPage({
   }
 
   const annotationIds = new Set(
-    (annotationsResult.data ?? []).map((annotation) => annotation.id),
+    (annotationsResult.data ?? []).filter(annotation => annotation.asset_id === asset?.id).map((annotation) => annotation.id),
   );
 
   const [
@@ -287,8 +291,14 @@ export default async function SourceDetailPage({
     <>
       <div className="mx-auto mb-3 max-w-[1700px] px-3">
         <SourceReliabilityPanel projectId={context.projectId} sourceId={sourceId} />
+        <ExistingSourceEditor key={sourceId} projectId={context.projectId} source={sourceResult.data} />
+        {assets.length > 0 && <nav aria-label="Kaynak dosyaları" className="card mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-sm text-stone-400">Kaynak dosyaları ({assets.length})</span>
+          {assets.map(row => <Link key={row.id} href={`/projects/${context.projectId}/sources/${sourceId}?asset=${row.id}`} aria-current={row.id === asset?.id ? "page" : undefined} className={row.id === asset?.id ? "citem-button" : "citem-button-ghost"}>{row.original_filename}</Link>)}
+        </nav>}
       </div>
       <SourceReaderWorkspace
+      key={asset?.id ?? sourceId}
       projectId={context.projectId}
       source={sourceResult.data}
       asset={asset}
@@ -300,9 +310,9 @@ export default async function SourceDetailPage({
         (link) => link.requirement_id,
       )}
       notes={notesResult.data ?? []}
-      annotations={annotationsResult.data ?? []}
+      annotations={(annotationsResult.data ?? []).filter(row => annotationIds.has(row.id))}
       annotationQuality={annotationQuality}
-      annotationFragments={annotationFragmentsResult.data ?? []}
+      annotationFragments={(annotationFragmentsResult.data ?? []).filter(row => annotationIds.has(row.annotation_id))}
       annotationGapLinks={(annotationGapLinksResult.data ?? []).filter((link) =>
         annotationIds.has(link.annotation_id),
       )}
