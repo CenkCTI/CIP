@@ -114,7 +114,7 @@ export function SessionFeedback({ tools, targets, current, initialOrigin }: {
   tools: SessionTools; targets: FieldOption[]; current: Map<string, Material | null>; initialOrigin?:string;
 }) {
   const root = `/projects/${tools.session.project_id}`;
-  const origins = entryOptions(tools.entries, ["FINDING","IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION","DM_EVENT","DM_FEATURE","DM_RELATION","DM_THREAD","DM_GROUP","DM_MEMBERSHIP"]);
+  const origins = entryOptions(tools.entries, ["FINDING","IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION","DM_EVENT","DM_FEATURE","DM_RELATION","DM_THREAD","DM_GROUP","DM_MEMBERSHIP","CKC_PHASE_ASSESSMENT","CKC_ACTIVITY","CKC_CONTROL"]);
   return <section id="collection-feedback" className="card space-y-3">
     <h2 className="font-semibold">Collection feedback</h2>
     <ul className="space-y-2">{tools.entries.filter(e => e.kind === "FEEDBACK" && !e.archived).map(entry => {

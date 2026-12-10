@@ -1,0 +1,87 @@
+name: PREVIEW-3.3D Kill Chain
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lib/analysis/**'
+      - 'src/components/analysis/**'
+      - 'src/app/projects/**/analysis/**'
+      - 'supabase/migrations/**'
+      - 'tests/preview33d*'
+      - 'src/app/preview31-demo/**'
+      - 'e2e/preview33d*'
+      - 'playwright.preview33d.config.ts'
+      - 'scripts/test-preview4b-postgres.sh'
+      - '.github/workflows/preview33d-validation.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test -- tests/preview33d-kill-chain.test.ts tests/preview33d-board.test.tsx tests/preview33c-network.test.ts tests/preview33c-board.test.tsx tests/preview33b-diamond.test.ts tests/preview33b-board.test.tsx tests/preview33a-foundation.test.ts tests/preview33a-selector.test.tsx tests/preview31a-projection.test.ts tests/preview31j-history.test.ts
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --config=playwright.preview33d.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kill-chain-browser-evidence
+          path: test-results/
+          if-no-files-found: ignore
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-preview4b-test-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: local-preview4b-test-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+      - run: bash scripts/test-preview4b-postgres.sh fresh
+      - run: bash scripts/test-preview4b-postgres.sh upgrade
