@@ -99,7 +99,7 @@ export default async function FusionPage({params,searchParams}:{
     {item("World Map","map")}
    </nav>
    {viewData.kind==="error"&&<div role="alert" className="rounded border border-red-800/60 bg-[#14191d] p-5 text-sm text-red-300">
-    Fusion Workspace could not load. Check that migrations 069–074 have been applied and the investigation data are accessible.
+    Fusion Workspace could not load. Check the Fusion migrations, including the requirement scope migration for IR filters/grouping, and investigation access.
    </div>}
    {viewData.kind==="inventory"&&<FusionInventory projectId={id} filters={viewData.filters} focusedItem={viewData.focusedItem} {...viewData.data}/>}
    {viewData.kind==="graph"&&<section>
