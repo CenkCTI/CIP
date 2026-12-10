@@ -1,7 +1,7 @@
 // Explicit saved model data only. Current review is an overlay, not a rewrite of pinned evidence.
 import type {AnalysisEntry,AnalysisSession} from "../schema";
 import {diamondCorners,diamondStoredEvent,diamondStoredFeature,diamondPinSet} from "../diamond";
-import {parseNetwork} from "../diamond-network";
+import {parseNetwork,isDirected} from "../diamond-network";
 import {killChainPhases,phaseNames,defensiveActions,parseKillChain} from "../kill-chain";
 import {pyramidTiers,tierNames,parsePyramid} from "../pyramid";
 import {storedIntrusionLink} from "../intrusion-link";
@@ -37,7 +37,7 @@ export function intrusionCandidates(method:string,entries:readonly AnalysisEntry
   });
   out.push(candidate("dm-event","Diamond Event Diagram","DIAMOND",diagrams,context),candidate("dm-comparison","Diamond Event Comparison","MATRIX",diagrams.map(r=>({...r,group:"Event comparison"})),["Compare selected event rows and component details. No inferred correlation.",...context]),candidate("dm-components","Diamond Component Evidence","CARDS",features.map(e=>{const d=diamondStoredFeature.parse(e.data);return row(e,d.corner,{Assessment:d.assessment,Event:d.eventId,Canonical:d.canonicalId,First:d.firstSeen,Last:d.lastSeen,Notes:d.notes});}),context));
   const links=pick("DM_RELATION").map(e=>{const d=parseNetwork(e.kind,e.data);if(!d||d.kind!=="DM_RELATION")throw Error("Invalid Diamond link");return row(e,d.data.decision,{Decision:d.data.decision,Type:d.data.type,Source:d.data.source,Thread:d.data.threadId},{relation:{from:d.data.recordPins.find(p=>p.id===d.data.fromEventId)?.title??"Pinned endpoint unavailable",role:d.data.type+" · "+d.data.decision,to:d.data.recordPins.find(p=>p.id===d.data.toEventId)?.title??"Pinned endpoint unavailable"}});});
-  out.push(candidate("dm-threads","Diamond Activity Thread Map","RELATIONSHIPS",links.filter(r=>r.group==="ACCEPTED"),["Accepted directed relations only; thread membership remains explicit.",...context]),candidate("dm-relations","Diamond Relation Decisions","RELATIONSHIPS",links,["Pending/rejected candidates are not accepted edges.",...context]));
+  out.push(candidate("dm-threads","Diamond Activity Thread Map","RELATIONSHIPS",links.filter(r=>r.group==="ACCEPTED"&&active.some(e=>e.id===r.key&&typeof e.data.threadId==="string"&&isDirected(String(e.data.type)))),["Accepted directed relations only; thread membership remains explicit.",...context]),candidate("dm-relations","Diamond Relation Decisions","RELATIONSHIPS",links,["Pending/rejected candidates are not accepted edges.",...context]));
   const containers=[...pick("DM_THREAD"),...pick("DM_GROUP")];
   const members=pick("DM_MEMBERSHIP").map(e=>{const d=parseNetwork(e.kind,e.data);if(!d||d.kind!=="DM_MEMBERSHIP")throw Error("Invalid membership");return row(e,d.data.state,{State:d.data.state,Order:d.data.order},{relation:{from:d.data.recordPins.find(p=>p.id===d.data.containerId)?.title??"Pinned container unavailable",role:d.data.state,to:d.data.recordPins.find(p=>p.id===d.data.eventId)?.title??"Pinned event unavailable"}});});
   out.push(candidate("dm-groups","Activity Group & Thread Membership","RELATIONSHIPS",members,["INCLUDED and EXCLUDED are separate saved decisions.",...context]),candidate("dm-containers","Activity Containers","CARDS",containers.map(e=>row(e,e.kind,{Question:e.data.question,Criteria:e.data.criteria})),context));

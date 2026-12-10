@@ -23,6 +23,7 @@ export const analyticalOutputSchema=z.strictObject({
  rows:z.array(exportRow).max(4),
  accessibleSummary:z.string().max(8000),
 }).superRefine((o,ctx)=>{
+ if((o.layout==="DIAMOND"&&o.source.method!=="DM")||(o.layout==="CHAIN"&&o.source.method!=="CKC")||(o.layout==="PYRAMID"&&o.source.method!=="POP"))ctx.addIssue({code:"custom",message:"Model renderer method mismatch."});
  if((o.rendererVersion??1)!==rendererForLayout(o.layout))ctx.addIssue({code:"custom",message:"Unsupported renderer/layout combination."});
  const slots=o.layout==="DIAMOND"?["ADVERSARY","INFRASTRUCTURE","CAPABILITY","VICTIM"]:o.layout==="CHAIN"?["RECONNAISSANCE","WEAPONIZATION","DELIVERY","EXPLOITATION","INSTALLATION","COMMAND_AND_CONTROL","ACTIONS_ON_OBJECTIVES"]:o.layout==="PYRAMID"?["TTP","TOOLS","ARTIFACTS","DOMAIN","IP","HASH"]:null;
  if(slots&&o.rows.some(r=>r.matrix?.length!==slots.length||slots.some((slot,i)=>r.matrix?.[i]?.label!==slot)))ctx.addIssue({code:"custom",message:"Invalid model diagram slots."});

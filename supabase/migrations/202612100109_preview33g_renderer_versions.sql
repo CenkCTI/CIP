@@ -10,7 +10,7 @@ begin
  if b->>'token' is distinct from token then raise exception 'SOURCE_CHANGED' using errcode='40001';end if;
  method:=case when k='SESSION' then b->'session'->>'method' else 'JUDGMENT' end;
  renderer:=case when not packet ? 'rendererVersion' then 1 when jsonb_typeof(packet->'rendererVersion')='number' and packet->>'rendererVersion'='2' then 2 else null end;
- if renderer is null or (renderer=2 and (method not in ('DM','CKC','POP') or not coalesce(packet->>'layout' in ('DIAMOND','CHAIN','PYRAMID'),false))) or (renderer=1 and coalesce(packet->>'layout' in ('DIAMOND','CHAIN','PYRAMID'),false)) then raise exception 'INVALID_RENDERER' using errcode='22023';end if;
+ if renderer is null or (renderer=2 and not coalesce((method='DM' and packet->>'layout'='DIAMOND') or (method='CKC' and packet->>'layout'='CHAIN') or (method='POP' and packet->>'layout'='PYRAMID'),false)) or (renderer=1 and coalesce(packet->>'layout' in ('DIAMOND','CHAIN','PYRAMID'),false)) then raise exception 'INVALID_RENDERER' using errcode='22023';end if;
  if jsonb_typeof(packet) is distinct from 'object' or octet_length(packet::text)>524288
   or not coalesce(packet->>'contract'='citem.analytical-output.v1' and packet->>'schemaVersion'='1' and packet->>'captureMode'='FROZEN'
   and packet->'source'->>'method'=method and packet->'source'->>'revision'=r::text
