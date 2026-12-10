@@ -5,8 +5,9 @@ import {diamondStoredEvent,diamondStoredFeature} from "../diamond";
 import {isNetworkKind,parseNetwork} from "../diamond-network";
 import {isKillChainKind,parseKillChain} from "../kill-chain";
 import {isPyramidKind,parsePyramid} from "../pyramid";
+import {storedIntrusionLink} from "../intrusion-link";
 
-const kinds = ["MATERIAL","IDEA","CONVERSION","ASSUMPTION","QIC_SCOPE","QIC_DIMENSION","ACH_HYPOTHESIS","ACH_EVIDENCE","ACH_CELL","ACH_ASSUMPTION","SIGNPOST","OBSERVATION","FINDING","FEEDBACK","RELATION","DM_EVENT","DM_FEATURE","DM_RELATION","DM_THREAD","DM_GROUP","DM_MEMBERSHIP","CKC_PHASE_ASSESSMENT","CKC_ACTIVITY","CKC_CONTROL","POP_DETECTION","POP_COVERAGE_REVIEW","POP_PRIORITY"] as const;
+const kinds = ["MATERIAL","IDEA","CONVERSION","ASSUMPTION","QIC_SCOPE","QIC_DIMENSION","ACH_HYPOTHESIS","ACH_EVIDENCE","ACH_CELL","ACH_ASSUMPTION","SIGNPOST","OBSERVATION","FINDING","FEEDBACK","RELATION","DM_EVENT","DM_FEATURE","DM_RELATION","DM_THREAD","DM_GROUP","DM_MEMBERSHIP","CKC_PHASE_ASSESSMENT","CKC_ACTIVITY","CKC_CONTROL","POP_DETECTION","POP_COVERAGE_REVIEW","POP_PRIORITY","INTRUSION_LINK"] as const;
 const recordKind = z.enum(kinds);
 const detail = z.strictObject({ label:z.string().min(1).max(80), value:z.string().max(4000) });
 const record = z.strictObject({
@@ -17,7 +18,7 @@ const record = z.strictObject({
 const graphNode = record.omit({details:true});
 const group = z.strictObject({ kind:recordKind, recordIds:z.array(z.uuid()).max(600) });
 const edge = z.strictObject({
-  from:z.uuid(), to:z.uuid(), role:z.enum(["LINKED_MATERIAL","EVIDENCE_BASIS","RELATED_IDEA","SUPPORTING","CONTRADICTING","RELATED_OBJECT","CONVERTED_FROM","ACH_EVIDENCE","ACH_MEMBERSHIP","OBSERVES_SIGNPOST","MONITORING_MATERIAL","FEEDBACK_ORIGIN","SCOPE_MATERIAL","DM_EVENT_MEMBER","DM_RELATION_ENDPOINT","DM_CANDIDATE_ENDPOINT","DM_MEMBERSHIP_CONTAINER","DM_THREAD_CONTEXT","CKC_CONTEXT","CKC_TELEMETRY","CKC_TEST_EVIDENCE","POP_TARGET","POP_ASSESSMENT","POP_TEST_EVIDENCE"]),
+  from:z.uuid(), to:z.uuid(), role:z.enum(["LINKED_MATERIAL","EVIDENCE_BASIS","RELATED_IDEA","SUPPORTING","CONTRADICTING","RELATED_OBJECT","CONVERTED_FROM","ACH_EVIDENCE","ACH_MEMBERSHIP","OBSERVES_SIGNPOST","MONITORING_MATERIAL","FEEDBACK_ORIGIN","SCOPE_MATERIAL","DM_EVENT_MEMBER","DM_RELATION_ENDPOINT","DM_CANDIDATE_ENDPOINT","DM_MEMBERSHIP_CONTAINER","DM_THREAD_CONTEXT","CKC_CONTEXT","CKC_TELEMETRY","CKC_TEST_EVIDENCE","POP_TARGET","POP_ASSESSMENT","POP_TEST_EVIDENCE","INTRUSION_PHASE"]),
 });
 const common = {
   schemaVersion:z.literal(1), method:z.enum(methodCodes), projectId:z.uuid(), sessionId:z.uuid(),
@@ -91,7 +92,7 @@ const fields:Partial<Record<VisualKind,readonly string[]>> = {
   DM_FEATURE:["corner","assessment","confidence","rationale","firstSeen","lastSeen","notes"],
   DM_RELATION:["type","source","decision","confidence","rationale"],DM_THREAD:["question","criteria","confidence","rationale"],DM_GROUP:["question","criteria","confidence","rationale"],DM_MEMBERSHIP:["state","order","confidence","rationale"],
   CKC_PHASE_ASSESSMENT:["phase","status","confidence","rationale","limitations","observedFrom","observedThrough","coverage","telemetry"],CKC_ACTIVITY:["phase","status","confidence","rationale","limitations","from","through"],CKC_CONTROL:["phase","action","lifecycle","coverage","scope","telemetry","testOn","testScope","testResult","rationale","limitations"],
-  POP_DETECTION:["tier","targetKind","indicatorType","targetDefinition","classificationRationale","confidence","requiredTelemetry","falsePositives","rationale","limitations","reviewOn"],POP_COVERAGE_REVIEW:["lifecycle","coverage","scope","telemetryStatus","availableTelemetry","missingTelemetry","testOn","testScope","testResult","rationale","limitations","reviewOn"],POP_PRIORITY:["friction","relevance","effort","priority","rationale","limitations","reviewOn"],
+  POP_DETECTION:["tier","targetKind","indicatorType","targetDefinition","classificationRationale","confidence","requiredTelemetry","falsePositives","rationale","limitations","reviewOn"],POP_COVERAGE_REVIEW:["lifecycle","coverage","scope","telemetryStatus","availableTelemetry","missingTelemetry","testOn","testScope","testResult","rationale","limitations","reviewOn"],POP_PRIORITY:["friction","relevance","effort","priority","rationale","limitations","reviewOn"],INTRUSION_LINK:["phase","tier","targetKind","rationale"],
 };
 const stateKey:Partial<Record<VisualKind,string>> = {
   IDEA:"status",ASSUMPTION:"status",QIC_DIMENSION:"state",ACH_EVIDENCE:"diagnosticity",ACH_CELL:"state",OBSERVATION:"state",
@@ -172,6 +173,7 @@ function projectRecord(e:AnalysisEntry,kind:VisualKind,current:ReadonlyMap<strin
     if(parsed){const d=parsed.data;for(const p of d.pins){const role=d.supporting.includes(p.id)?"Supporting":d.contradicting.includes(p.id)?"Contradicting":d.gaps.includes(p.id)?"Gap":parsed.kind==="POP_DETECTION"?"Detection target":"Test evidence";add("Pinned "+role,p.label+" · "+p.type+" · r"+p.revision+" · "+(p.version??"No version"));}
       if(parsed.kind!=="POP_DETECTION")for(const p of parsed.data.recordPins)add("Pinned detection",p.title+" · r"+p.revision);}
   }
+  if(kind==="INTRUSION_LINK"){const p=storedIntrusionLink.safeParse(e.data);if(p.success){for(const r of p.data.recordPins)add("Pinned "+r.kind,r.title+" · r"+r.revision);for(const r of p.data.pins)add("Pinned link evidence",r.label+" · r"+r.revision);}review="UNKNOWN";}
   return {id:e.id,kind,title:getTitle(e,kind,basis),revision:e.revision,state:stringOrNull(e.data[stateKey[kind]??""]),details,review};
 }
 
@@ -197,6 +199,7 @@ function storedLinks(e:AnalysisEntry):EdgeSpec[] {
     case "CKC_PHASE_ASSESSMENT":case "CKC_ACTIVITY":case "CKC_CONTROL":return [["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting],["LINKED_MATERIAL",d.gaps],["CKC_CONTEXT",d.context],["CKC_TELEMETRY",d.telemetryEvidence],["CKC_TEST_EVIDENCE",d.testEvidence]];
     case "POP_DETECTION":return [["POP_TARGET",[d.targetId]],["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting],["LINKED_MATERIAL",d.gaps]];
     case "POP_COVERAGE_REVIEW":case "POP_PRIORITY":return [["POP_ASSESSMENT",[d.detectionId]],["SUPPORTING",d.supporting],["CONTRADICTING",d.contradicting],["LINKED_MATERIAL",d.gaps],["POP_TEST_EVIDENCE",d.testEvidence]];
+    case "INTRUSION_LINK":return [["INTRUSION_PHASE",[d.phaseId]],["SUPPORTING",d.supporting]];
     case "FEEDBACK": return [["FEEDBACK_ORIGIN",[d.originId]]];
     default:return [];
   }
@@ -212,9 +215,10 @@ function allowedTarget(role:VisualEdge["role"],target:VisualKind) {
     case "DM_EVENT_MEMBER":case "DM_RELATION_ENDPOINT":case "DM_CANDIDATE_ENDPOINT":return target==="DM_EVENT";
     case "DM_MEMBERSHIP_CONTAINER":return target==="DM_THREAD"||target==="DM_GROUP";
     case "DM_THREAD_CONTEXT":return target==="DM_THREAD";
+    case "INTRUSION_PHASE":return target==="CKC_PHASE_ASSESSMENT";
     case "POP_ASSESSMENT":return target==="POP_DETECTION";
     case "RELATED_OBJECT":return ["IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION"].includes(target);
-    case "FEEDBACK_ORIGIN":return ["FINDING","IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION","DM_EVENT","DM_FEATURE","DM_RELATION","DM_THREAD","DM_GROUP","DM_MEMBERSHIP","CKC_PHASE_ASSESSMENT","CKC_ACTIVITY","CKC_CONTROL","POP_DETECTION","POP_COVERAGE_REVIEW","POP_PRIORITY"].includes(target);
+    case "FEEDBACK_ORIGIN":return ["FINDING","IDEA","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION","DM_EVENT","DM_FEATURE","DM_RELATION","DM_THREAD","DM_GROUP","DM_MEMBERSHIP","CKC_PHASE_ASSESSMENT","CKC_ACTIVITY","CKC_CONTROL","POP_DETECTION","POP_COVERAGE_REVIEW","POP_PRIORITY","INTRUSION_LINK","MATERIAL"].includes(target);
   }
 }
 
@@ -235,11 +239,12 @@ export function projectSession(session:AnalysisSession,entries:readonly Analysis
   const records:VisualRecord[]=[];
   for(const e of active) {
     const kind=recordKind.safeParse(e.kind);
-    if(!kind.success || ((methods[session.method]?.foundationOnly||session.method==="DM"||session.method==="CKC"||session.method==="POP"||e.kind.startsWith("DM_")||isKillChainKind(e.kind)||isPyramidKind(e.kind)) && !methodAllowsEntry(session.method,e.kind))) return unavailable;
+    if(!kind.success || ((methods[session.method]?.foundationOnly||session.method==="DM"||session.method==="CKC"||session.method==="POP"||e.kind.startsWith("DM_")||isKillChainKind(e.kind)||isPyramidKind(e.kind)||e.kind==="INTRUSION_LINK") && !methodAllowsEntry(session.method,e.kind))) return unavailable;
     if(e.kind==="DM_EVENT"&&!diamondStoredEvent.safeParse(e.data).success||e.kind==="DM_FEATURE"&&!diamondStoredFeature.safeParse(e.data).success)return unavailable;
     if(isNetworkKind(e.kind)&&!parseNetwork(e.kind,e.data))return unavailable;
     if(isKillChainKind(e.kind)&&!parseKillChain(e.kind,e.data))return unavailable;
     if(isPyramidKind(e.kind)&&!parsePyramid(e.kind,e.data))return unavailable;
+    if(e.kind==="INTRUSION_LINK"){const p=storedIntrusionLink.safeParse(e.data);if(!p.success||p.data.recordPins[0].sessionId!==session.id)return unavailable;}
     records.push(projectRecord(e,kind.data,current,warnings,methodWarningsUnavailable));
   }
   const byId=new Map(records.map(r=>[r.id,r]));
@@ -268,6 +273,7 @@ export function projectSession(session:AnalysisSession,entries:readonly Analysis
     else if(row.review!=="REQUIRED"&&(pins.some(p=>byId.get(p.id)?.review==="UNKNOWN")||parents.some(p=>byId.get(p.id)?.review==="UNKNOWN")))row.review="UNKNOWN";
     else if((pins.length||parents.length)&&row.review==="NOT_APPLICABLE")row.review="NO_CHANGE_RECORDED";
   }
+  for(const e of active.filter(e=>e.kind==="INTRUSION_LINK")){const p=storedIntrusionLink.parse(e.data),r=byId.get(e.id)!;if(unique.get(p.phaseId)?.revision!==p.expectedPhaseRevision||byId.get(p.phaseId)?.review==="REQUIRED"||p.pins.some(x=>unique.get(x.id)?.revision!==x.revision||byId.get(x.id)?.review==="REQUIRED"))r.review="REQUIRED";}
   const edges=new Map<string,VisualEdge>();
   const unresolved=new Set<string>();
   for(const e of active) for(const [role,targets] of storedLinks(e)) for(const to of ids(targets)) {
