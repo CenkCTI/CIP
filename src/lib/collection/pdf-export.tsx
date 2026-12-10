@@ -648,7 +648,7 @@ function uniqueStrings(values: unknown[]) {
   return [...new Set(values.map(s).filter(Boolean))].sort();
 }
 
-export async function generateAnnotatedSourcePdf(projectId: string, sourceId: string) {
+export async function generateAnnotatedSourcePdf(projectId: string, sourceId: string, assetId?: string) {
   ensureCitemPdfFonts();
   const context = await requireOwnedProject(projectId);
   const [
@@ -672,16 +672,12 @@ export async function generateAnnotatedSourcePdf(projectId: string, sourceId: st
       .eq("project_id", context.projectId)
       .eq("id", sourceId)
       .single(),
-    context.supabase
-      .from("source_assets")
-      .select("*")
-      .eq("project_id", context.projectId)
-      .eq("source_id", sourceId)
-      .eq("asset_role", "ORIGINAL")
-      .eq("state", "READY")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+    (assetId
+      ? context.supabase.from("source_assets").select("*").eq("project_id", context.projectId)
+          .eq("source_id", sourceId).eq("asset_role", "ORIGINAL").eq("state", "READY").eq("id", assetId).maybeSingle()
+      : context.supabase.from("source_assets").select("*").eq("project_id", context.projectId)
+          .eq("source_id", sourceId).eq("asset_role", "ORIGINAL").eq("state", "READY")
+          .order("created_at", { ascending: false }).limit(1).maybeSingle()),
     context.supabase
       .from("source_gap_links")
       .select("gap_id")
@@ -746,7 +742,8 @@ export async function generateAnnotatedSourcePdf(projectId: string, sourceId: st
     throw new SourcePdfExportError("PDF çıktı bağlamı hazırlanamadı.");
   }
 
-  const annotations = annotationsResult.data ?? [];
+  const annotations = (annotationsResult.data ?? []).filter(annotation => annotation.asset_id === asset.id);
+  const fragments = (fragmentsResult.data ?? []).filter(fragment => annotations.some(annotation => annotation.id === fragment.annotation_id));
   const annotationIds = annotations.map((annotation) => annotation.id);
   const [annotationGapLinksResult, annotationRequirementLinksResult] = await Promise.all([
     annotationIds.length
@@ -814,7 +811,7 @@ export async function generateAnnotatedSourcePdf(projectId: string, sourceId: st
     annotated = await burnAnnotationsIntoPdf(
       originalBytes,
       annotations,
-      fragmentsResult.data ?? [],
+      fragments,
     );
   } catch {
     throw new SourcePdfExportError(
@@ -834,7 +831,7 @@ export async function generateAnnotatedSourcePdf(projectId: string, sourceId: st
         requirements={requirementsResult.data ?? []}
         notes={notesResult.data ?? []}
         annotations={annotations}
-        fragments={fragmentsResult.data ?? []}
+        fragments={fragments}
         annotationGapLinks={annotationGapLinks}
         annotationRequirementLinks={annotationRequirementLinks}
       />,
