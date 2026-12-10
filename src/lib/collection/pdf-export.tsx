@@ -860,7 +860,7 @@ export async function generateAnnotatedSourcePdf(projectId: string, sourceId: st
     },
     notes: notesResult.data ?? [],
     annotations,
-    fragments: fragmentsResult.data ?? [],
+    fragments,
     annotation_gap_links: annotationGapLinks,
     annotation_requirement_links: annotationRequirementLinks,
     gaps: gapIds,
