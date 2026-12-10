@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireOwnedProject } from "@/lib/projects/ownership";
 import { fusionGroupKinds, fusionRequirementScopes, fusionRequirementColumns, type FusionRequirementScope, type FusionInventoryFilters, type FusionInventoryItem } from "./types";
 import countries from "./countries.json";
+import type { QuickReadingExtras } from "./quick-reading";
 const uuid=z.string().uuid();
 const safeUuid=(x:string)=>uuid.safeParse(x).success?x:"";
 const take=(x:unknown,n=120)=>typeof x==="string"?x.slice(0,n):"";
@@ -84,6 +85,9 @@ export async function loadFusionInventory(projectId:string, filters:FusionInvent
    assigned_gap_ids:row.assigned_gap_ids??[],
    assigned_requirement_ids:row.assigned_requirement_ids??[]
  })) as unknown as FusionInventoryItem[];
+ const idsFor=(kind:string)=>items.filter(i=>i.record_type===kind).map(i=>i.record_id);
+ const sourceRecordIds=idsFor("SOURCE"), indicatorIds=idsFor("INDICATOR"),
+  noteIds=idsFor("RESEARCH_NOTE"), requirementIds=idsFor("COLLECTION_REQUIREMENT"), mitreIds=idsFor("MITRE");
  const sourceIds=[...new Set(items.flatMap(i=>[...i.source_ids,...i.assigned_source_ids]))];
  const gapIds=[...new Set(items.flatMap(i=>[...i.gap_ids,...i.assigned_gap_ids]))];
  const annotationIds=items.filter(item=>item.record_type==="ANNOTATION").map(item=>item.record_id);
@@ -94,12 +98,17 @@ export async function loadFusionInventory(projectId:string, filters:FusionInvent
    reviewed_at:row.annotation_reviewed_at,source_reliability:row.annotation_source_reliability,
    source_reliability_stale:row.annotation_source_reliability_stale,
  }])) as Record<string,AnnotationQuality>;
- const [sources,gaps,requirements,annotationQuality]=await Promise.all([
+ const [sources,gaps,requirements,annotationQuality,sourceNotes,indicatorNotes,researchNotes,requirementNotes,mitreMappings]=await Promise.all([
 
   sourceIds.length?supabase.from("sources").select("id,title").eq("project_id",projectId).in("id",sourceIds):Promise.resolve({data:[],error:null}),
   gapIds.length?supabase.from("investigation_information_gaps").select("id,description").eq("project_id",projectId).in("id",gapIds):Promise.resolve({data:[],error:null}),
   supabase.from("collection_requirements").select("id,requirement").eq("project_id",projectId).order("sort_order",{ascending:true}).order("id",{ascending:true}),
   filterApplied ? Promise.resolve(filteredQuality) : loadAnnotationQuality(context,annotationIds),
+  sourceRecordIds.length?supabase.from("sources").select("id,analyst_notes").eq("project_id",projectId).in("id",sourceRecordIds):Promise.resolve({data:[],error:null}),
+  indicatorIds.length?supabase.from("indicators").select("id,analyst_rationale,current_relevance,status").eq("project_id",projectId).in("id",indicatorIds):Promise.resolve({data:[],error:null}),
+  noteIds.length?supabase.from("research_notes").select("id,content").eq("project_id",projectId).in("id",noteIds):Promise.resolve({data:[],error:null}),
+  requirementIds.length?supabase.from("collection_requirements").select("id,rationale").eq("project_id",projectId).in("id",requirementIds):Promise.resolve({data:[],error:null}),
+  mitreIds.length?supabase.from("source_annotation_outputs").select("id,mitre_technique_id,mapping_rationale,mapping_context").eq("project_id",projectId).in("mitre_technique_id",mitreIds).eq("output_type","MITRE_TECHNIQUE").order("id",{ascending:true}).limit(201):Promise.resolve({data:[],error:null}),
  ]);
  if(sources.error||gaps.error||requirements.error) throw new Error("Unable to resolve investigation provenance.");
  const toMap=(rows:Record<string,unknown>[],field:string)=>Object.fromEntries(rows.map(r=>[String(r.id),String(r[field]??"")]));
@@ -109,5 +118,33 @@ export async function loadFusionInventory(projectId:string, filters:FusionInvent
   requirement:toMap((requirements.data??[]) as Record<string,unknown>[],"requirement"),
   country:Object.fromEntries(countries.map(c=>[c.iso2,c.name])),
  };
- return {items,count:result.count??0,labels,assignmentReady,annotationQuality,credibilityFilterUnavailable,attackFilterUnavailable};
+ const quickReading:QuickReadingExtras={};
+ const add=(kind:string,id:unknown,label:string,value:unknown)=>{
+  if(typeof id!=="string"||typeof value!=="string"||!value.trim())return;
+  const key=kind+":"+id;
+  (quickReading[key]??=[]).push({label,text:value});
+ };
+ const readExtras=(kind:string,ids:string[],response:{data:unknown;error:unknown},fields:[string,string][])=>{
+  if(response.error){
+   for(const id of ids)add(kind,id,"Reading status","Additional record notes unavailable. Open record details to retry.");
+   return;
+  }
+  for(const row of (response.data??[]) as Record<string,unknown>[])
+   for(const [field,label] of fields)add(kind,row.id,label,row[field]);
+ };
+ readExtras("SOURCE",sourceRecordIds,sourceNotes,[["analyst_notes","Analyst note"]]);
+ readExtras("INDICATOR",indicatorIds,indicatorNotes,[["analyst_rationale","Analyst rationale"],["current_relevance","Current relevance"],["status","Indicator status"]]);
+ readExtras("RESEARCH_NOTE",noteIds,researchNotes,[["content","Research note"]]);
+ readExtras("COLLECTION_REQUIREMENT",requirementIds,requirementNotes,[["rationale","Requirement rationale"]]);
+ if(mitreMappings.error){
+  for(const id of mitreIds)add("MITRE",id,"Reading status","Mapping explanations unavailable. Open record details to retry.");
+ }else{
+  const mappings=(mitreMappings.data??[]) as Record<string,unknown>[];
+  for(const row of mappings.slice(0,200)){
+   const context=typeof row.mapping_context==="string"?` (${row.mapping_context})`:"";
+   add("MITRE",row.mitre_technique_id,"Mapping rationale"+context,row.mapping_rationale);
+  }
+  if(mappings.length>200)for(const id of mitreIds)add("MITRE",id,"Reading status","Mapping explanations limited to the first 200 on this page. Open record details for all mappings.");
+ }
+ return {items,count:result.count??0,labels,assignmentReady,annotationQuality,credibilityFilterUnavailable,attackFilterUnavailable,quickReading};
 }
