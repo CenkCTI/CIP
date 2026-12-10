@@ -3,7 +3,7 @@ import type { AnnotationQuality } from "@/lib/analysis/annotation-credibility/sc
 import { loadAnnotationQuality } from "@/lib/analysis/annotation-credibility/queries";
 import { z } from "zod";
 import { requireOwnedProject } from "@/lib/projects/ownership";
-import { fusionGroupKinds, type FusionInventoryFilters, type FusionInventoryItem } from "./types";
+import { fusionGroupKinds, fusionRequirementScopes, fusionRequirementColumns, type FusionRequirementScope, type FusionInventoryFilters, type FusionInventoryItem } from "./types";
 import countries from "./countries.json";
 const uuid=z.string().uuid();
 const safeUuid=(x:string)=>uuid.safeParse(x).success?x:"";
@@ -11,11 +11,13 @@ const take=(x:unknown,n=120)=>typeof x==="string"?x.slice(0,n):"";
 const searchSafe=(x:unknown)=>take(x).replace(/[(),.*%_\\]/g," ").trim();
 export function parseInventoryFilters(raw:Record<string,string|string[]|undefined>):FusionInventoryFilters {
  const group=take(raw.group,20);
+ const scope=take(raw.requirementScope,20) as FusionRequirementScope;
  return {
   q:searchSafe(raw.q),
   type:take(raw.type,40).replace(/[^A-Z_]/g,""),
   source:safeUuid(take(raw.source,50)), gap:safeUuid(take(raw.gap,50)),
   requirement:safeUuid(take(raw.requirement,50)),
+  requirementScope:fusionRequirementScopes.includes(scope)?scope:"direct",
   country:/^[A-Z]{2}$/.test(take(raw.country,3))?take(raw.country,3):"",
   state:["UNPROCESSED","PROCESSED","IGNORED"].includes(take(raw.state,20))?take(raw.state,20):"",
   credibility:/^(unevaluated|stale|[1-6])$/.test(take(raw.credibility,16))?take(raw.credibility,16):"",
@@ -28,13 +30,16 @@ export function parseInventoryFilters(raw:Record<string,string|string[]|undefine
 export async function loadFusionInventory(projectId:string, filters:FusionInventoryFilters) {
  const context=await requireOwnedProject(projectId);
  const {supabase}=context;
+ const scoped=Boolean(filters.requirement)||filters.group==="requirement";
+ const requirementScope=filters.requirementScope??"direct";
  const columns="project_id,record_type,record_id,title,summary,preview_text,created_at,updated_at,origin_kind,source_id,source_annotation_id,processing_state,metadata,annotation_ids,source_ids,gap_ids,requirement_ids,country_codes";
  const makeQuery=(manual:boolean, credibility?:string, attack=false)=>{
   const assignmentColumns=manual?",assigned_source_ids,assigned_gap_ids,assigned_requirement_ids":"";
   const reviewColumns=credibility?",annotation_review_id,annotation_credibility,annotation_credibility_stale,annotation_reviewed_at,annotation_subject_status,annotation_source_reliability,annotation_source_reliability_stale":"";
   const attackColumns=attack?",attack_ids":"";
-  let query=supabase.from(attack?"fusion_inventory_attack_v1":credibility?"fusion_inventory_annotation_quality_v1":"fusion_inventory_items")
-    .select(columns+assignmentColumns+reviewColumns+attackColumns,{count:"exact"}).eq("project_id",projectId);
+  const scopeColumns=scoped?",direct_requirement_ids,inherited_requirement_ids,all_requirement_ids":"";
+  let query=supabase.from(scoped?"fusion_inventory_requirement_scope_v1":attack?"fusion_inventory_attack_v1":credibility?"fusion_inventory_annotation_quality_v1":"fusion_inventory_items")
+    .select(columns+assignmentColumns+reviewColumns+attackColumns+scopeColumns,{count:"exact"}).eq("project_id",projectId);
   if(filters.q)query=query.or(`title.ilike.%${filters.q}%,summary.ilike.%${filters.q}%,preview_text.ilike.%${filters.q}%`);
   if(credibility) {
     query=query.eq("record_type","ANNOTATION");
@@ -46,8 +51,7 @@ export async function loadFusionInventory(projectId:string, filters:FusionInvent
     query.contains("source_ids",[filters.source]);
   if(filters.gap)query=manual?query.or(`gap_ids.cs.{${filters.gap}},assigned_gap_ids.cs.{${filters.gap}}`):
     query.contains("gap_ids",[filters.gap]);
-  if(filters.requirement)query=manual?query.or(`requirement_ids.cs.{${filters.requirement}},assigned_requirement_ids.cs.{${filters.requirement}}`):
-    query.contains("requirement_ids",[filters.requirement]);
+  if(filters.requirement)query=query.contains(fusionRequirementColumns[requirementScope],[filters.requirement]);
   if(filters.country)query=query.contains("country_codes",[filters.country]);
   if(filters.state)query=query.eq("processing_state",filters.state);
   if(attack)query=query.contains("attack_ids",[filters.attack]);
@@ -57,6 +61,8 @@ export async function loadFusionInventory(projectId:string, filters:FusionInvent
  let credibilityFilterUnavailable=false,attackFilterUnavailable=false;
  let attackActive=Boolean(filters.attack);
  let result=await makeQuery(true,filters.credibility,attackActive);
+ // Scope depends on the new invoker view. Never silently broaden the results.
+ if(result.error && scoped)throw Error("Requirement scope unavailable. Apply the Fusion requirement scope migration.");
  if(result.error&&attackActive){
   attackFilterUnavailable=true;attackActive=false;
   result=await makeQuery(true,filters.credibility,false);
@@ -80,7 +86,6 @@ export async function loadFusionInventory(projectId:string, filters:FusionInvent
  })) as unknown as FusionInventoryItem[];
  const sourceIds=[...new Set(items.flatMap(i=>[...i.source_ids,...i.assigned_source_ids]))];
  const gapIds=[...new Set(items.flatMap(i=>[...i.gap_ids,...i.assigned_gap_ids]))];
- const reqIds=[...new Set(items.flatMap(i=>[...i.requirement_ids,...i.assigned_requirement_ids]))];
  const annotationIds=items.filter(item=>item.record_type==="ANNOTATION").map(item=>item.record_id);
  const filterApplied=Boolean(filters.credibility && !credibilityFilterUnavailable);
  const filteredQuality=Object.fromEntries(rows.map(row=>[row.record_id,{
@@ -93,7 +98,7 @@ export async function loadFusionInventory(projectId:string, filters:FusionInvent
 
   sourceIds.length?supabase.from("sources").select("id,title").eq("project_id",projectId).in("id",sourceIds):Promise.resolve({data:[],error:null}),
   gapIds.length?supabase.from("investigation_information_gaps").select("id,description").eq("project_id",projectId).in("id",gapIds):Promise.resolve({data:[],error:null}),
-  reqIds.length?supabase.from("collection_requirements").select("id,requirement").eq("project_id",projectId).in("id",reqIds):Promise.resolve({data:[],error:null}),
+  supabase.from("collection_requirements").select("id,requirement").eq("project_id",projectId).order("sort_order",{ascending:true}).order("id",{ascending:true}),
   filterApplied ? Promise.resolve(filteredQuality) : loadAnnotationQuality(context,annotationIds),
  ]);
  if(sources.error||gaps.error||requirements.error) throw new Error("Unable to resolve investigation provenance.");
