@@ -77,7 +77,7 @@ export function AchWorkspace({tools,filters,hypotheses,assumptions,warningIds,ro
           <EvidenceForm tools={tools} row={row}/>
           <ArchiveEntry tools={tools} entry={row} submit="Remove evidence row"/>
         </details>)}
-        {!archive && evidence.length<40 && entryOptions(tools.entries,["MATERIAL","FINDING"]).length>0 && <details>
+        {!archive && evidence.length<40 && entryOptions(tools.entries,["MATERIAL","FINDING"]).length>0 && <details open={Boolean(tools.entries.find(e=>e.id===value(filters.achMaterial)&&e.kind==="MATERIAL"))}>
           <summary className="cursor-pointer text-sm text-amber-300" id="ach-new-evidence">New evidence observation</summary><EvidenceForm tools={tools} initialMaterial={tools.entries.find(e=>e.id===value(filters.achMaterial)&&e.kind==="MATERIAL")?.id}/>
         </details>}
         {!evidence.length && <p className="text-xs text-stone-400">Link material or write a finding, then specify the observation to compare.</p>}

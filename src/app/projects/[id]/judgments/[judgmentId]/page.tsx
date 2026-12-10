@@ -19,12 +19,14 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
   const page=pageOf(filters.page);
   const requested=z.uuid().safeParse(filters.version);
   const incoming=z.uuid().safeParse(filters.attach);
+  const incomingEntry=z.uuid().safeParse(filters.attachEntry);
   const root=`/projects/${projectId}/judgments/${judgmentId}`;
-  const [latest,history,choices]=await Promise.all([
+  const [latest,history,choices,selectedEntry]=await Promise.all([
     supabase.from("structured_judgment_current_v1").select("id,project_id,judgment_id,revision,title,confidence,status,question_id,data,saved_at,saved_by,reviewed_at,review_required").eq("project_id",projectId).eq("judgment_id",judgmentId).maybeSingle(),
     supabase.from("structured_judgment_revisions").select("id,project_id,judgment_id,revision,title,confidence,status,question_id,data,saved_at,saved_by,reviewed_at",{count:"exact"})
       .eq("project_id",projectId).eq("judgment_id",judgmentId).order("revision",{ascending:false}).range((page-1)*15,page*15-1),
-    judgmentChoices(context).catch(()=>null),
+    judgmentChoices(context,{sessionId:incoming.success?incoming.data:undefined,entryId:incomingEntry.success?incomingEntry.data:undefined}).catch(()=>null),
+    incoming.success&&incomingEntry.success?supabase.from("structured_analysis_entries").select("id").eq("project_id",projectId).eq("session_id",incoming.data).eq("id",incomingEntry.data).eq("archived",false).maybeSingle():{data:null,error:null},
   ]);
   if(latest.error||history.error)return <p className="card text-amber-200" role="alert">Judgment history unavailable.</p>;
   if(!latest.data)notFound();
@@ -45,7 +47,8 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
   const visual=mode!=="records"?await loadJudgmentVisual(context,shown,saved,basis.error?null:visualRows,(history.data??[]) as Judgment[],history.count??0,filters.compare,filters.contextSession):null;
   const toAttach=incoming.success && choices?.sessions.some(item=>item.value===incoming.data) && !saved.data.sessions.includes(incoming.data)
     ? incoming.data : null;
-  const editable=toAttach?{...saved,data:{...saved.data,status:"IN_REVIEW" as const,replacementId:null,sessions:[...saved.data.sessions,toAttach]}}:saved;
+  const toAttachEntry=!selectedEntry.error&&selectedEntry.data&&choices?.entries.some(item=>item.value===selectedEntry.data!.id)&&!saved.data.supporting.includes(selectedEntry.data.id)?selectedEntry.data.id:null;
+  const editable=toAttach||toAttachEntry?{...saved,data:{...saved.data,status:"IN_REVIEW" as const,replacementId:null,sessions:toAttach?[...saved.data.sessions,toAttach]:saved.data.sessions,supporting:toAttachEntry?[...saved.data.supporting,toAttachEntry]:saved.data.supporting}}:saved;
   return <section className="mx-auto max-w-[1550px] space-y-3 pb-10">
     <header className="card">
       <Link className="text-sm text-amber-300 underline" href={`/projects/${projectId}/judgments`}>Analytical Judgments</Link>
@@ -71,7 +74,7 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
           {shown.data.replacementId&&<Link className="text-sm text-amber-300 underline"
             href={`/projects/${projectId}/judgments/${shown.data.replacementId}`}>Replacement judgment</Link>}
         </article>
-        {!historic&&choices&&!basis.error&&<details className="card" open={Boolean(toAttach)}>
+        {!historic&&choices&&!basis.error&&<details className="card" open={Boolean(toAttach||toAttachEntry)}>
           <summary className="cursor-pointer font-semibold">{toAttach?"Attach session to this judgment":"Reevaluate or revise"}</summary>
           <div className="mt-3"><JudgmentEditor projectId={projectId} judgment={editable}
             choices={{...choices,replacements:choices.replacements.filter(item=>item.value!==judgmentId)}} basis={basisRows}/></div>

@@ -27,12 +27,14 @@ export default async function JudgmentsPage({params,searchParams}:{params:Promis
   if(confidence.success)request=request.eq("confidence",confidence.data);
   if(question.success)request=request.eq("question_id",question.data);
   if(search.review==="required")request=request.eq("review_required",true);
-  const [result, choices, seed]=await Promise.all([
+  const [result, choices, seed, selectedEntry]=await Promise.all([
     request.order("saved_at",{ascending:false}).order("judgment_id").range((page-1)*25,page*25-1),
-    judgmentChoices(context).catch(()=>null),
+    judgmentChoices(context,{sessionId:session.success?session.data:undefined,entryId:finding.success?finding.data:undefined}).catch(()=>null),
     session.success?supabase.from("structured_analysis_sessions").select("id,title,question,question_id,limitations")
       .eq("project_id",projectId).eq("id",session.data).maybeSingle():{data:null,error:null},
+    session.success&&finding.success?supabase.from("structured_analysis_entries").select("id,kind").eq("project_id",projectId).eq("session_id",session.data).eq("id",finding.data).eq("archived",false).maybeSingle():{data:null,error:null},
   ]);
+  const selectedBasis=!selectedEntry.error&&selectedEntry.data&&choices?.entries.some(entry=>entry.value===selectedEntry.data!.id)?selectedEntry.data.id:null;
   const source=seed.data as Pick<AnalysisSession,"id"|"title"|"question"|"question_id"|"limitations">|null;
   const withPage=(n:number)=>`${root}?${new URLSearchParams(Object.fromEntries(
     Object.entries({...search,page:String(n)}).map(([key,v])=>[key,value(v)]))).toString()}`;
@@ -48,11 +50,11 @@ export default async function JudgmentsPage({params,searchParams}:{params:Promis
       <details className="card" open={Boolean(source)}><summary className="cursor-pointer font-semibold">Create Analytical Judgment</summary>
         <div className="mt-3"><JudgmentEditor projectId={projectId} choices={choices} basis={[]} seed={source?{
           question:source.question,questionId:source.question_id,limitations:source.limitations,sessions:[source.id],
-          supporting:finding.success && choices.entries.some(entry=>entry.value===finding.data)?[finding.data]:[],
+          supporting:selectedBasis?[selectedBasis]:[],
         }:undefined}/></div>
       </details>
       <form className="card grid gap-2 sm:grid-cols-3 lg:grid-cols-6" action={root}>
-        {source&&<input type="hidden" name="session" value={source.id}/>}
+        {source&&<input type="hidden" name="session" value={source.id}/>} {selectedBasis&&<input type="hidden" name="finding" value={selectedBasis}/>} 
         <label className="text-xs">Search<input name="q" maxLength={100} className="field mt-1" defaultValue={value(search.q)}/></label>
         <label className="text-xs">Lifecycle<select name="status" className="field mt-1" defaultValue={value(search.status)}><option value="">All</option>
           {judgmentStatuses.map(v=><option key={v} value={v}>{label(v)}</option>)}</select></label>
@@ -64,7 +66,7 @@ export default async function JudgmentsPage({params,searchParams}:{params:Promis
         <button className="citem-button self-end">Apply filters</button>
       </form>
       <ul className="space-y-2">{((result.data??[]) as Judgment[]).map(judgment=><li className="card" key={judgment.id}>
-        <Link className="font-semibold text-amber-300 underline" href={`${root}/${judgment.judgment_id}${source?`?attach=${source.id}`:""}`}>{judgment.title}</Link>
+        <Link className="font-semibold text-amber-300 underline" href={`${root}/${judgment.judgment_id}${source?"?"+new URLSearchParams({attach:source.id,...(selectedBasis?{attachEntry:selectedBasis}:{})}).toString():""}`}>{judgment.title}</Link>
         <p className="text-xs text-stone-400">{label(judgment.status)} · {judgment.confidence??"Confidence unassigned"} · Revision {judgment.revision}</p>
         {judgment.review_required&&<p className="text-xs font-semibold text-amber-200">Review Required</p>}
       </li>)}
