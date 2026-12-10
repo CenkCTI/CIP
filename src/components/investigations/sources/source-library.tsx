@@ -522,7 +522,7 @@ export function SourceLibrary({
                 </form>
               </div>
               <Link className="citem-button-ghost text-center" href={`/projects/${projectId}/sources/${id}`}>
-                Aç
+                Aç / düzenle
               </Link>
             </article>
           );
