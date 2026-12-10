@@ -163,7 +163,7 @@ function projectRecord(e:AnalysisEntry,kind:VisualKind,current:ReadonlyMap<strin
   if(isKillChainKind(kind)){
     const parsed=parseKillChain(kind,e.data);
     if(parsed){const d=parsed.data;for(const p of d.pins){const role=d.supporting.includes(p.id)?"Supporting":d.contradicting.includes(p.id)?"Contradicting":d.gaps.includes(p.id)?"Gap":d.context.includes(p.id)?"Context":parsed.kind==="CKC_PHASE_ASSESSMENT"?"Telemetry evidence":"Test evidence";add("Pinned "+role,p.label+" · "+p.type+" · r"+p.revision+" · "+(p.version??"No version"));}
-      for(const t of d.timelinePins)add("Pinned timeline "+t.precision,t.label||t.from+(t.through?" → "+t.through:""));}
+      if(d.timelinePins.length)add("Pinned timeline references",d.timelinePins.map(t=>t.precision+": "+(t.label||t.from+(t.through?" → "+t.through:""))).join(" | "));}
   }
   return {id:e.id,kind,title:getTitle(e,kind,basis),revision:e.revision,state:stringOrNull(e.data[stateKey[kind]??""]),details,review};
 }
