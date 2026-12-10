@@ -77,8 +77,8 @@ export function AchWorkspace({tools,filters,hypotheses,assumptions,warningIds,ro
           <EvidenceForm tools={tools} row={row}/>
           <ArchiveEntry tools={tools} entry={row} submit="Remove evidence row"/>
         </details>)}
-        {!archive && evidence.length<40 && entryOptions(tools.entries,["MATERIAL","FINDING"]).length>0 && <details>
-          <summary className="cursor-pointer text-sm text-amber-300">New evidence observation</summary><EvidenceForm tools={tools}/>
+        {!archive && evidence.length<40 && entryOptions(tools.entries,["MATERIAL","FINDING"]).length>0 && <details open={Boolean(tools.entries.find(e=>e.id===value(filters.achMaterial)&&e.kind==="MATERIAL"))}>
+          <summary className="cursor-pointer text-sm text-amber-300" id="ach-new-evidence">New evidence observation</summary><EvidenceForm tools={tools} initialMaterial={tools.entries.find(e=>e.id===value(filters.achMaterial)&&e.kind==="MATERIAL")?.id}/>
         </details>}
         {!evidence.length && <p className="text-xs text-stone-400">Link material or write a finding, then specify the observation to compare.</p>}
       </section>
@@ -154,8 +154,8 @@ export function AchWorkspace({tools,filters,hypotheses,assumptions,warningIds,ro
   </section>;
 }
 
-function EvidenceForm({tools,row}:{tools:SessionTools;row?:AnalysisEntry}) {
-  return <EntryForm tools={tools} kind="ACH_EVIDENCE" entry={row} defaults={row?.data??{diagnosticity:"NOT_ASSESSED",order:0}}
+function EvidenceForm({tools,row,initialMaterial}:{tools:SessionTools;row?:AnalysisEntry;initialMaterial?:string}) {
+  return <EntryForm tools={tools} kind="ACH_EVIDENCE" entry={row} defaults={row?.data??{diagnosticity:"NOT_ASSESSED",order:0,material:initialMaterial?[initialMaterial]:[]}}
     fields={[prose("statement","Evidence proposition or observation",8,3000),prose("rationale","Why this observation is relevant",10,2000),order(),
       select("diagnosticity","Diagnosticity",options(diagnosticities)),prose("diagnosticRationale","Diagnosticity rationale",0,2000),
       many("material","Supporting material or findings (1–12)",entryOptions(tools.entries,["MATERIAL","FINDING"])),

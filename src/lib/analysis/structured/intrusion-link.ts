@@ -1,0 +1,10 @@
+import {z} from "zod";
+import {text,referenceIds} from "./validation";
+import {diamondPinSet} from "./diamond";
+import {killChainPhases} from "./kill-chain";
+import {pyramidTiers} from "./pyramid";
+export const intrusionTargetKinds=["DM_EVENT","POP_DETECTION"] as const;
+export const intrusionLinkSchema=z.strictObject({title:text(3,160),phaseId:z.uuid(),targetSessionId:z.uuid(),targetId:z.uuid(),targetKind:z.enum(intrusionTargetKinds),expectedPhaseRevision:z.number().int().positive(),expectedTargetRevision:z.number().int().positive(),rationale:text(10,2000),supporting:referenceIds.refine(v=>v.length<=8)});
+const endpointPin=z.strictObject({id:z.uuid(),kind:z.enum(["CKC_PHASE_ASSESSMENT",...intrusionTargetKinds]),revision:z.number().int().positive(),title:z.string().min(1).max(160),sessionId:z.uuid()});
+export const storedIntrusionLink=intrusionLinkSchema.extend({phase:z.enum(killChainPhases),tier:z.enum(pyramidTiers).nullable(),pins:diamondPinSet,recordPins:z.tuple([endpointPin,endpointPin])}).refine(v=>v.recordPins[0].kind==="CKC_PHASE_ASSESSMENT"&&v.recordPins[0].id===v.phaseId&&v.recordPins[0].revision===v.expectedPhaseRevision&&v.recordPins[1].id===v.targetId&&v.recordPins[1].sessionId===v.targetSessionId&&v.recordPins[1].kind===v.targetKind&&v.recordPins[1].revision===v.expectedTargetRevision&&v.recordPins[0].sessionId!==v.targetSessionId&&(v.targetKind==="POP_DETECTION"?v.tier!==null:v.tier===null)&&v.pins.length===v.supporting.length&&new Set(v.pins.map(p=>p.id)).size===v.supporting.length&&v.supporting.every(id=>v.pins.some(p=>p.id===id)));
+export type IntrusionLink=z.infer<typeof storedIntrusionLink>;

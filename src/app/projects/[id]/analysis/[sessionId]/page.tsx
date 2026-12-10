@@ -1,4 +1,17 @@
 import Link from "next/link";
+import { DiamondNetworkRecords } from "@/components/analysis/structured/diamond-network-records";
+import { DiamondNetworkBoard } from "@/components/analysis/structured/visual/diamond-network-board";
+import { projectNetwork } from "@/lib/analysis/structured/visual/diamond-network-projection";
+import { entryOptions } from "@/components/analysis/structured/session-tools";
+import { PyramidRecords } from "@/components/analysis/structured/pyramid-records";
+import { PyramidBoard } from "@/components/analysis/structured/visual/pyramid-board";
+import { projectPyramid } from "@/lib/analysis/structured/visual/pyramid-projection";
+import { KillChainRecords } from "@/components/analysis/structured/kill-chain-records";
+import { KillChainBoard } from "@/components/analysis/structured/visual/kill-chain-board";
+import { projectKillChain,chainComparison } from "@/lib/analysis/structured/visual/kill-chain-projection";
+import { DiamondRecords } from "@/components/analysis/structured/diamond-records";
+import { DiamondBoard } from "@/components/analysis/structured/visual/diamond-board";
+import { projectDiamond } from "@/lib/analysis/structured/visual/diamond-projection";
 import { VisualWorkspace, type WorkspaceMode } from "@/components/analysis/structured/visual/visual-workspace";
 import { projectBrainstorm, compareIdeaText } from "@/lib/analysis/structured/visual/brainstorm-projection";
 import { brainstormTargets, brainstormOrigins } from "@/lib/analysis/structured/visual/brainstorm-targets";
@@ -80,6 +93,7 @@ export default async function SessionPage({ params, searchParams }: {
   const iscAssumptions=session.method==="ISC"?await supabase.from("structured_analysis_entries").select("id,data")
     .eq("project_id",projectId).eq("kind","ASSUMPTION").eq("archived",false).limit(150):{data:[],error:null};
   const materials=entries.filter(entry=>entry.kind==="MATERIAL");
+  const incomingMaterial=pickId.success&&pickType.success?materials.find(e=>e.data.type===pickType.data&&e.data.recordId===pickId.data):undefined;
   const linkedTerm=value(filters.linkedQ).slice(0,100).toLocaleLowerCase();
   const linkedType=z.enum(materialTypes).safeParse(filters.linkedType);
   const visibleMaterials=materials.filter(e=>(!linkedType.success || e.data.type===linkedType.data)
@@ -101,6 +115,8 @@ export default async function SessionPage({ params, searchParams }: {
     supabase.from("analytic_hypothesis_current_v1").select("*").eq("project_id",projectId).order("title").limit(100),
     supabase.from("structured_assumption_dependencies_v1").select("id,review_required").eq("project_id",projectId).eq("session_id",sessionId).limit(600),
   ]) : [{data:[]},{data:[]}];
+  const diamondHypotheses=session.method==="DM"?await supabase.from("analytic_hypothesis_current_v1").select("id,hypothesis_id,title,status").eq("project_id",projectId).neq("status","RETIRED").order("title").limit(100):{data:[],error:null};
+  const diamondHypothesisOptions=(diamondHypotheses.data??[]).map(h=>({value:h.hypothesis_id,label:h.title}));
   const hypothesisOptions=(hypothesisResult.data??[]).map(h=>({value:h.hypothesis_id,label:h.title}));
   const assumptionWarnings=new Set((assumptionResult.data??[]).filter(row=>row.review_required).map(row=>row.id as string));
   const linkedSessions=(related.data??[]) as SessionChoice[];
@@ -135,8 +151,21 @@ export default async function SessionPage({ params, searchParams }: {
         (typeof entry.data.reviewOn==="string"&&entry.data.reviewOn<=today)) reviewIds.add(entry.id);
     }
   }
+  if(session.method==="POP"){const today=new Date().toISOString().slice(0,10);for(const e of entries.filter(e=>e.kind.startsWith("POP_")))if(typeof e.data.reviewOn==="string"&&e.data.reviewOn<=today)reviewIds.add(e.id);}
   const projection=projectSession(session,entries,dependencies.error?null:current,reviewIds,
     Boolean(achWarnings.error||signpostWarnings.error||qic.error||(qicScope&&!qic.data)||("error" in assumptionResult&&assumptionResult.error)));
+  const pyramidData=session.method==="POP"?projectPyramid(session,entries,projection):undefined;
+  const killChainData=session.method==="CKC"?projectKillChain(session,entries,projection):undefined;
+  const comparisonId=z.uuid().safeParse(value(filters.compareChain));
+  const compareList=killChainData&&workspace==="visual"?await supabase.from("structured_analysis_sessions").select("id,title",{count:"exact"}).eq("project_id",projectId).eq("method","CKC").neq("status","ARCHIVED").neq("id",sessionId).order("title").order("id").limit(100):{data:[],count:0,error:null};
+  const compareOptions=(compareList.data??[]).map(s=>({value:s.id,label:s.title}));
+  const compareAllowed=killChainData&&workspace==="visual"&&comparisonId.success&&comparisonId.data!==sessionId;
+  const [comparisonSession,comparisonEntries]=compareAllowed&&comparisonId.success?await Promise.all([supabase.from("structured_analysis_directory_v1").select("*").eq("project_id",projectId).eq("id",comparisonId.data).eq("method","CKC").neq("status","ARCHIVED").maybeSingle(),supabase.from("structured_analysis_entries").select("*").eq("project_id",projectId).eq("session_id",comparisonId.data).eq("kind","CKC_PHASE_ASSESSMENT").eq("archived",false).limit(8)]):[{data:null,error:null},{data:[],error:null}];
+  const comparison=comparisonSession.data&&!comparisonSession.error&&!comparisonEntries.error?chainComparison(comparisonSession.data as AnalysisSession,(comparisonEntries.data??[]) as AnalysisEntry[]):null;
+  const diamondData=session.method==="DM"?projectDiamond(session,entries,projection,diamondHypotheses.error?null:new Map((diamondHypotheses.data??[]).map(h=>[h.hypothesis_id,h.id]))):undefined;
+  const externalPivot=diamondData&&workspace==="visual"?await supabase.from("structured_diamond_pivot_inventory_v1").select("*",{count:"exact"}).eq("project_id",projectId).neq("session_id",sessionId).order("session_id").order("event_id").order("feature_id").limit(600):{data:[],count:0,error:null};
+  const diamondNetwork=diamondData?projectNetwork(session,entries,projection,diamondData,{rows:externalPivot.data??[],total:externalPivot.count,unavailable:Boolean(externalPivot.error)}):undefined;
+  const diamondWriter=session.status==="ARCHIVED"?undefined:{endpoint,sessionId,expected:session.revision,root,materials:entryOptions(materials.filter(e=>!["INFORMATION_GAP","COLLECTION_REQUIREMENT"].includes(String(e.data.type))),["MATERIAL"])};
   const [sbTargets,sbOrigins]=session.method==="SB"?await Promise.all([brainstormTargets(context,entries),brainstormOrigins(context,session.id,entries)]):[new Map(),new Map()];
   const sbData=session.method==="SB"?projectBrainstorm(session,entries,sbTargets,projection.status==="unavailable"?[]:projection.groups.data.records.filter(r=>r.kind==="MATERIAL").map(r=>({id:r.id,label:r.title,review:r.review})),sbOrigins):undefined;
   const knownAssumptionReviews=new Set((assumptionResult.data??[]).filter(row=>typeof row.review_required==="boolean").map(row=>String(row.id)));
@@ -174,13 +203,14 @@ export default async function SessionPage({ params, searchParams }: {
   }));
   return <section className="mx-auto max-w-[1650px] space-y-4 pb-10">
     <header className="card">
-      <div className="flex flex-wrap gap-3"><Link href={base} className="text-sm text-amber-300 underline">Structured Analysis</Link><Link className="text-sm text-amber-300 underline" href={base+"/history/session/"+sessionId}>Historical Reconstruction &amp; Frozen Outputs</Link></div>
+      <div className="flex flex-wrap gap-3"><Link href={base} className="text-sm text-amber-300 underline">Analytical Workbench</Link><Link className="text-sm text-amber-300 underline" href={base+"/history/session/"+sessionId}>Historical Reconstruction &amp; Frozen Outputs</Link></div>
       <p className="citem-label mt-2">{methods[session.method].title} · {label(session.status)} · Revision {session.revision}</p>
+      {methods[session.method].foundationOnly && <p className="mt-2 text-sm text-amber-200">Shared framework foundation: real session records, evidence references, findings, collection feedback and revision history are available. Dedicated model assessments and diagrams are not implemented yet.</p>}
       <h1 className="mt-1 break-words text-2xl font-semibold">{session.title}</h1>
       <p className="mt-2 whitespace-pre-wrap break-words text-sm text-stone-300">{session.question}</p>
       <Link className="mt-2 inline-block text-sm text-amber-300 underline" href={`/projects/${projectId}/judgments?session=${sessionId}`}>
         Create or link Analytical Judgment
-      </Link>
+      </Link> <Link className="text-sm text-amber-300 underline ml-3" href={base+"/integration?"+new URLSearchParams(session.method==="CKC"?{chain:sessionId}:session.method==="DM"?{diamond:sessionId}:session.method==="POP"?{pyramid:sessionId}:{}).toString()}>Unified Threat Analysis</Link>
       {Boolean(judgmentLinks.data?.length) && <ul className="mt-2 space-y-1 text-xs">
         {judgmentLinks.data?.map(item=><li key={item.judgment_id}><Link className="text-amber-300 underline"
           href={`/projects/${projectId}/judgments/${item.judgment_id}`}>{item.title}</Link> · {label(item.status)}</li>)}
@@ -194,7 +224,7 @@ export default async function SessionPage({ params, searchParams }: {
           envelope={envelope(session)} fixed={{op:"METADATA"}} />
       </details>
     </header>
-    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} brainstorm={sbData} kac={kacData} kacFeedbackLinks={kacFeedbackLinks} qic={qicData} qicBase={root} ach={achData} achEndpoint={endpoint} isc={iscData} iscBase={root} iscEndpoint={endpoint} iscFeedbackLinks={iscFeedbackLinks}
+    <VisualWorkspace key={session.id} intrusionEntries={workspace==="output"&&["DM","CKC","POP"].includes(session.method)?entries:undefined} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} diamondPanel={diamondData?<><DiamondBoard data={diamondData} links={recordLinks} recordsHref={modeLinks.records}/>{diamondNetwork&&<DiamondNetworkBoard data={diamondNetwork} links={recordLinks} writer={diamondWriter} recordsHref={modeLinks.records}/>}</>:undefined} killChainPanel={killChainData?<KillChainBoard data={killChainData} links={recordLinks} recordsHref={modeLinks.records} root={session.status==="ARCHIVED"?undefined:root} comparison={comparison} compareOptions={compareOptions} comparisonId={comparisonId.success?comparisonId.data:""} comparisonUnavailable={Boolean(compareList.error||value(filters.compareChain)&&!comparison)} comparisonTotal={compareList.count}/>:undefined} pyramidPanel={pyramidData?<PyramidBoard data={pyramidData} links={recordLinks} recordsHref={modeLinks.records} root={session.status==="ARCHIVED"?undefined:root}/>:undefined} brainstorm={sbData} kac={kacData} kacFeedbackLinks={kacFeedbackLinks} qic={qicData} qicBase={root} ach={achData} achEndpoint={endpoint} isc={iscData} iscBase={root} iscEndpoint={endpoint} iscFeedbackLinks={iscFeedbackLinks}
       materialPanel={<div className="min-w-0 space-y-3">
         <section className="card">
           <h2 className="font-semibold">Session material</h2>
@@ -211,9 +241,14 @@ export default async function SessionPage({ params, searchParams }: {
           </li>)}</ul>
         </section>
         <Picker tools={tools} filters={filters} choices={choices} picked={chosen.data as Material|null} />
+        {incomingMaterial&&<section className="card space-y-2"><h2 className="font-semibold">Continue with linked canonical material</h2><p className="text-xs">Existing reference reused; no canonical record duplicated. Select its entry in your model assessment.</p><div className="flex flex-wrap gap-3 text-xs"><Link className="text-amber-300 underline" href={root+"?workspace=records&record="+incomingMaterial.id}>Inspect material</Link><Link className="text-amber-300 underline" href={"/projects/"+projectId+"/judgments?session="+sessionId+"&finding="+incomingMaterial.id}>Link to Analytical Judgment</Link><Link className="text-amber-300 underline" href={root+"?workspace=records&feedback="+incomingMaterial.id+"#collection-feedback"}>Create Collection Requirement</Link>{session.method==="ACH"&&<Link className="text-amber-300 underline" href={root+"?workspace=records&achMaterial="+incomingMaterial.id+"#ach-new-evidence"}>Add to ACH Evidence</Link>}{session.method==="DM"&&<Link className="text-amber-300 underline" href="#diamond-records">Link material in Diamond assessment</Link>}{session.method==="CKC"&&<Link className="text-amber-300 underline" href="#kill-chain-records">Use material in phase assessment</Link>}{session.method==="POP"&&<Link className="text-amber-300 underline" href="#pyramid-records">Use material in detection assessment</Link>}</div></section>}
+        {session.method==="CKC"&&entries.some(e=>e.kind==="INTRUSION_LINK")&&<section className="card space-y-2"><h2 className="font-semibold">Cross-model links</h2><Link className="text-amber-300 underline" href={base+"/integration?chain="+sessionId}>Review links and matrix</Link><p className="text-xs">{entries.filter(e=>e.kind==="INTRUSION_LINK").length} saved cross-model links.</p>{entries.filter(e=>e.kind==="INTRUSION_LINK"&&e.id===focused?.id).map(e=><article className="text-xs" key={e.id} id={e.id}>{String(e.data.title)} · r{e.revision} <ArchiveEntry tools={tools} entry={e}/></article>)}</section>}
         {chosen.error && <p className="text-sm text-amber-300" role="alert">Selected material unavailable.</p>}
       </div>}
       recordsPanel={<div className="min-w-0 space-y-3">
+        {session.method==="POP" && <PyramidRecords tools={tools} selected={focused?.id??value(filters.record)}/>}
+        {session.method==="CKC" && <KillChainRecords tools={tools} selected={focused?.id??value(filters.record)}/>}
+        {session.method==="DM" && <><DiamondRecords tools={tools} hypotheses={diamondHypothesisOptions} selected={focused?.id}/><DiamondNetworkRecords tools={tools} selected={focused?.id}/></>}
         {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions}
           selected={selectedIdea} page={ideaPage} signposts judgments/>}
         {session.method==="KAC" && <AssumptionsWorkspace tools={tools} criticality={focused?.kind==="ASSUMPTION"?"":value(filters.criticality)} status={focused?.kind==="ASSUMPTION"?"":value(filters.assumptionStatus)}
@@ -229,6 +264,7 @@ export default async function SessionPage({ params, searchParams }: {
           assumptions={(iscAssumptions.data??[]).map(row=>({value:row.id,label:String(row.data.statement)}))}
           warnings={new Map((signpostWarnings.data??[]).map(row=>[row.id,{overdue:row.overdue,review_required:row.review_required}]))}
           unavailable={Boolean(signpostWarnings.error||iscAssumptions.error)} selected={focused?.id}/>}
+        {focused&&["DM_EVENT","DM_FEATURE","DM_RELATION","DM_THREAD","DM_GROUP","DM_MEMBERSHIP","CKC_PHASE_ASSESSMENT","CKC_ACTIVITY","CKC_CONTROL","POP_DETECTION","POP_COVERAGE_REVIEW","POP_PRIORITY","INTRUSION_LINK"].includes(focused.kind)&&<p className="card text-sm"><Link className="text-amber-300 underline" href={"/projects/"+projectId+"/judgments?session="+sessionId+"&finding="+focused.id}>Use selected assessment in Analytical Judgment</Link></p>}
         <SessionFindings tools={tools} selected={focused?.id}/>
         <SessionFeedback tools={tools} targets={feedbackTargets} current={current} initialOrigin={value(filters.feedback)}/>
         <SessionRelations tools={tools} candidates={candidates}/>

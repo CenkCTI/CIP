@@ -4,15 +4,15 @@ import { brainstormSchemas } from "./brainstorm";
 import { qicSchemas } from "./qic";
 import { achSchemas } from "./ach";
 import { signpostSchemas } from "./signposts";
+import { diamondSchemas } from "./diamond";
+import { diamondNetworkSchemas } from "./diamond-network";
+import { killChainSchemas } from "./kill-chain";
+import { pyramidSchemas } from "./pyramid";
+import { intrusionLinkSchema } from "./intrusion-link";
 
-export const methods = {
-  SB: { title: "Structured Brainstorming", purpose: "Generate and organize competing explanations, unknowns and collection ideas.", output: "A reviewed set of alternatives and follow-up ideas." },
-  KAC: { title: "Key Assumptions Check", purpose: "Examine the assumptions on which a line of reasoning depends.", output: "Documented tests, impacts and validation plans." },
-  QIC: { title: "Quality of Information Check", purpose: "Assess available material against a defined analytical question.", output: "A scoped account of information quality and collection limitations." },
-  ACH: { title: "Analysis of Competing Hypotheses", purpose: "Compare evidence against falsifiable alternatives.", output: "An explicit comparison with limitations and remaining alternatives." },
-  ISC: { title: "Indicators & Signposts of Change", purpose: "Define developments to watch and interpret recorded observations.", output: "An observation history with documented coverage." },
-} as const;
-export const methodCodes = ["SB", "KAC", "QIC", "ACH", "ISC"] as const;
+import { methodCodes, methods } from "../registry";
+export { methodCodes, methods } from "../registry";
+
 export const statuses = ["DRAFT", "IN_PROGRESS", "COMPLETED", "ARCHIVED"] as const;
 export const materialTypes = [
   "SOURCE", "ANNOTATION", "SOURCE_CLAIM", "SOURCE_CLAIM_ASSERTION", "EVIDENCE", "TIMELINE_EVENT", "INDICATOR",
@@ -34,6 +34,11 @@ export const entrySchemas = {
   ...qicSchemas,
   ...achSchemas,
   ...signpostSchemas,
+  ...diamondSchemas,
+  ...diamondNetworkSchemas,
+  ...killChainSchemas,
+  ...pyramidSchemas,
+  INTRUSION_LINK:intrusionLinkSchema,
   MATERIAL: z.strictObject({ type: z.enum(materialTypes), recordId: z.uuid(), role: z.enum(materialRoles), reason: text(0, 2000) }),
   FINDING: z.strictObject({ type: z.enum(findingTypes), title: text(3, 160), statement: text(10, 3000), rationale: text(10, 2000), limitations: text(0, 2000),
     supporting: referenceIds, contradicting: referenceIds, objects: referenceIds }),

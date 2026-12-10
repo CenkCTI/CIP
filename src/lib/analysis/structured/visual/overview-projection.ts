@@ -2,6 +2,7 @@ import {z} from "zod";
 import {methodCodes,statuses,methods,relationTypes,type AnalysisSession} from "../schema";
 import {judgmentStatuses} from "../judgments";
 export const guidance=[["Generate alternative explanations","SB"],["Challenge key assumptions","KAC"],["Assess information sufficiency","QIC"],["Compare competing hypotheses","ACH"],["Define developments to watch","ISC"],["Communicate an assessment","JUDGMENT"]] as const;
+export const liveGuidance=[...guidance.slice(0,-1),["Investigate intrusion relationships","DM"],["Assess attack phases","CKC"],["Prioritize detection targets","POP"],guidance[guidance.length-1]] as const;
 export type Metric={label:string;count:number|null};
 export type OverviewMetrics={sessions:Metric[];lifecycle:Metric[];judgments:Metric[];attention:Metric[];overdue:Metric[];asOf:string};
 export const nodeKinds=["QUESTION","SESSION","HYPOTHESIS","JUDGMENT","GAP","REQUIREMENT","FEEDBACK"] as const;

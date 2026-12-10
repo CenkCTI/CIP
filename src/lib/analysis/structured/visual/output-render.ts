@@ -9,7 +9,7 @@ const safe=(input:AnalyticalOutput)=>analyticalOutputSchema.parse(input);
 const human=(s:string)=>s.replaceAll("_"," ");
 const groups=(o:AnalyticalOutput)=>["FILTER","ANALYST","OTHER_SECTION"].map(reason=>({reason,refs:o.excluded.filter(x=>x.reason===reason).map(x=>x.ref)})).filter(g=>g.refs.length);
 const metadata=(o:AnalyticalOutput)=>[
- ["Output identity",o.outputId],["Capture mode",o.captureMode??"LIVE"],["Type / method",o.type+" · "+o.source.method],["Source analysis",o.source.title],["Source revision",String(o.source.revision)],["Source saved/updated",o.source.updatedAt],["Created at",o.createdAt],["Schema",o.contract+" · schema "+o.schemaVersion],["Appearance",o.appearance],["Analytical question",o.question],["Scope",o.scope],["Caption",o.caption||"Not recorded"],["Population",o.rows.length+" included of "+o.population+" · section "+o.section.number+" of "+o.section.total],...o.filters.map(f=>["Filter / "+f.label,f.value]),
+ ["Output identity",o.outputId],["Capture mode",o.captureMode??"LIVE"],["Type / method",o.type+" · "+o.source.method],["Source analysis",o.source.title],["Source revision",String(o.source.revision)],["Source saved/updated",o.source.updatedAt],["Created at",o.createdAt],["Schema",o.contract+" · schema "+o.schemaVersion],...(o.rendererVersion?[["Renderer version",String(o.rendererVersion)]]:[]),["Appearance",o.appearance],["Analytical question",o.question],["Scope",o.scope],["Caption",o.caption||"Not recorded"],["Population",o.rows.length+" included of "+o.population+" · section "+o.section.number+" of "+o.section.total],...o.filters.map(f=>["Filter / "+f.label,f.value]),
 ];
 const dateNum=(s:string)=>Date.parse(s+"T00:00:00Z");
 export const MAX_EXPORT_WIDTH=1440,MAX_EXPORT_HEIGHT=8192;
@@ -47,6 +47,27 @@ export function renderSvg(input:AnalyticalOutput){
  for(const r of o.rows){
   rule();block(r.ref+" · "+r.title,20,t.text,true);
   block(r.group+" · "+human(r.review),15,r.review==="REQUIRED"?t.warning:t.muted,true);
+  // Version 2 only: model-specific static graphics. V1 paths and metadata stay unchanged.
+  if(o.rendererVersion===2&&r.matrix){
+   const slotLabel=(s:string)=>s.replaceAll("_"," ");
+   const safeBlock=(x:number,top:number,w:number,h:number,m:{label:string;state:string})=>{
+    const n=Math.max(6,Math.floor((w-24)/14)),ls=[...wrapText(slotLabel(m.label),n),...wrapText(m.state,n)];
+    if(ls.length*21+18>h)throw Error("Model diagram text exceeds bounded slot. Choose fewer or shorter assessments.");
+    rect(x,top,w,h,t.panel,t.border);ls.forEach((v,i)=>text(x+12,top+24+i*21,v,i===0?15:16,i===0?t.accent:t.text,i===0));
+   };
+   if(o.layout==="DIAMOND"){
+    const h=136,w=Math.floor(inner*.29),center=pad+inner/2,top=y,mid=top+h+35,bottom=mid+h+35;
+    const positions=[[center-w/2,top],[pad,mid],[pad+inner-w,mid],[center-w/2,bottom]];
+    for(const [x,yy] of positions)parts.push('<path d="M '+center+' '+(mid+h/2)+' L '+(x+w/2)+' '+(yy+h/2)+'" stroke="'+t.border+'" stroke-width="2" fill="none"/>');
+    r.matrix.forEach((m,i)=>safeBlock(positions[i][0],positions[i][1],w,h,m));y=bottom+h+10;
+   }else if(o.layout==="CHAIN"){
+    const h=164,w=Math.floor(inner/7)-6;
+    r.matrix.forEach((m,i)=>safeBlock(pad+i*(w+6),y,w,h,m));y+=h+10;
+   }else if(o.layout==="PYRAMID"){
+    const center=pad+inner/2,h=76;
+    r.matrix.forEach((m,i)=>{const w=Math.round(inner*(.40+i*.12));safeBlock(center-w/2,y,w,h,m);y+=h+4;});y+=6;
+   }
+  }
   if(r.count!==undefined&&o.layout==="BARS"){rect(pad,y,inner,24,t.panel,t.border);if(r.count>0)rect(pad,y,inner*r.count/barMax,24,t.accent);y+=29;block("Count: "+r.count,16,t.text,true);}
   if(r.matrix&&o.layout==="MATRIX"){
    const n=r.matrix.length,cellWidth=inner/Math.max(1,n),top=y;

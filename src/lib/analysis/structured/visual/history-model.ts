@@ -2,6 +2,7 @@ import {z} from "zod";
 import {methodCodes,statuses,type AnalysisSession} from "../schema";
 import {judgmentSchema,judgmentStatuses,confidenceLevels,type Judgment,type JudgmentBasis} from "../judgments";
 import {projectSession} from "./projection";
+import {intrusionCandidates} from "./intrusion-output";
 import {stableJson,projectJudgment} from "./judgment-projection";
 import {snapshotSchema,families,qualityFamilies,total} from "./qic-projection";
 import {criticalities,assumptionStatuses} from "../brainstorm";
@@ -54,11 +55,21 @@ function historicalSourceUnsafe(input:HistoryBundle):OutputSource|null{
   const x=e.archived?projected.groups.data.records[0]:activeProjection.get(e.id);if(!x)throw Error("Historical record missing");
   const extra=fields({"Saved lifecycle":e.archived?"ARCHIVED":"ACTIVE","Saved entry revision":e.revision,"Saved at":e.updated_at,State:x.state});
   const deps=[...["hypothesisVersion","assumptionRevision","sessionRevision","targetRevision","originRevision","scopeRevision","signpostRevision","evidenceRevision","materialToken","monitoringToken"].filter(k=>e.data[k]!==undefined).map(k=>field("Pinned "+k,e.data[k])),...(e.data.basis?pin(e.data.basis):[]),...depRefs(e.data.material),...depRefs(e.data.supporting),...depRefs(e.data.contradicting),...depRefs(e.data.monitoring)];
+  // Diamond assessments carry their own compact, immutable material-version pins.
+  // Do not substitute newer material data for a saved assessment's basis.
+  if(e.kind.startsWith("DM_")||e.kind.startsWith("CKC_")||e.kind.startsWith("POP_")||e.kind==="INTRUSION_LINK") {
+    deps.length=0;
+    for(const v of Array.isArray(e.data.pins)?e.data.pins:[]){const d=object(v);if(d)deps.push(...fields({"Pinned label":d.label,"Pinned type":d.type,"Pinned entry revision":d.revision,"Pinned version":d.version,"Pinned source grade":d.sourceGrade,"Pinned source review":d.sourceReview,"Pinned annotation grade":d.annotationGrade,"Pinned annotation review":d.annotationReview,"Pinned assertion grade":d.assertionGrade,"Pinned assertion review":d.assertionReview}));}
+    for(const v of Array.isArray(e.data.recordPins)?e.data.recordPins:[]){const d=object(v);if(d)deps.push(...fields({"Pinned record title":d.title,"Pinned record kind":d.kind,"Pinned record revision":d.revision}));}
+    for(const v of Array.isArray(e.data.witnessPins)?e.data.witnessPins:[]){const d=object(v);if(d)deps.push(...fields({"Pinned witness title":d.title,"Pinned witness kind":d.kind,"Pinned witness revision":d.revision}));}
+    for(const v of Array.isArray(e.data.timelinePins)?e.data.timelinePins:[]){const d=object(v);if(d)deps.push(...fields({"Pinned timeline from":d.from,"Pinned timeline through":d.through,"Pinned timeline precision":d.precision,"Pinned timeline label":d.label}));}
+    const h=object(e.data.hypothesis);if(h)deps.push(...fields({"Pinned hypothesis":h.title,"Pinned hypothesis revision":h.revision}));
+  }
   return row(e.id,x.title,e.kind,extra.concat(x.details.filter(d=>!d.label.startsWith("Current")&&!["originId","targetSession","recordId"].includes(d.label))),deps);
  });
  const find=(kind:string)=>active.filter(e=>e.kind===kind);
  const lookup=new Map(baseRows.map(r=>[r.key,r]));
- const candidates:Candidate[]=[];
+ const candidates:Candidate[]=intrusionCandidates(s.method,active,()=>"UNKNOWN",true);
  if(s.method==="SB")candidates.push(candidate("sb","Historical Affinity Board","CARDS",find("IDEA").sort((a,b)=>String(a.data.group).localeCompare(String(b.data.group))||Number(a.data.order)-Number(b.data.order)).map(e=>({...lookup.get(e.id)!,group:String(e.data.group||"Ungrouped")})),["Saved affinity groups only; no inferred similarities.",...historicLegend]));
  if(s.method==="KAC")candidates.push(candidate("kac","Historical Assumption Status Matrix","MATRIX",criticalities.map(c=>row(c,c,"Criticality",[field("Saved active assumption population",find("ASSUMPTION").length)],[],{matrix:assumptionStatuses.map(a=>({label:a,state:String(find("ASSUMPTION").filter(e=>e.data.criticality===c&&e.data.status===a).length)}))})),["Descriptive saved active counts, not a score.",...historicLegend]));
  if(s.method==="QIC"){

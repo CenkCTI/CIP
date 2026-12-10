@@ -1,0 +1,24 @@
+// Explicitly synthetic fixture. No live data, rule deployment or external actions.
+import {projectSession} from "./projection";
+import {projectPyramid} from "./pyramid-projection";
+import type {AnalysisEntry,AnalysisSession,Material} from "../schema";
+import type {DiamondPin} from "../diamond";
+export const id=(n:number)=>"35000000-0000-4000-8000-"+String(n).padStart(12,"0");
+export const session:AnalysisSession={id:id(1),project_id:id(2),method:"POP",title:"Night Owl synthetic detection portfolio",question:"Which scoped detection opportunities are supported?",question_id:null,objective:"",scope:"Synthetic training scenario",limitations:"No actual effectiveness or attacker disruption measured.",status:"IN_PROGRESS",review_on:null,revision:20,updated_at:"2026-12-10T00:00:00Z"};
+const entry=(n:number,kind:string,data:Record<string,unknown>,revision=n):AnalysisEntry=>({id:id(n),session_id:session.id,kind,data,archived:false,revision,updated_at:session.updated_at});
+const material=(n:number,label:string,type:Material["type"]="SOURCE")=>{const basis:Material={type,id:id(100+n),label,version:"2026-12-09T00:00:00Z",status:null,availability:"AVAILABLE",source:null,annotation:null,assertion:null,lineage:null};
+ const pin:DiamondPin={id:id(n),revision:n,type,recordId:basis.id,label,version:basis.version,availability:"AVAILABLE",fingerprint:"a".repeat(64),sourceGrade:null,sourceReview:null,annotationGrade:null,annotationReview:null,assertionGrade:null,assertionReview:null,behaviorReview:null};
+ return {entry:entry(n,"MATERIAL",{type,recordId:basis.id,role:"CONTEXT",reason:"",basis}),pin,basis};
+};
+const hash=material(3,"a".repeat(64),"INDICATOR"),ttp=material(4,"Synthetic behavior technique","MITRE"),src=material(5,"Synthetic evidence report"),test=material(6,"Scoped test result"),gap=material(7,"Missing endpoint telemetry","INFORMATION_GAP");
+const common={title:"Detection assessment",rationale:"Analyst documents this assessment in the stated scope.",limitations:"Synthetic training material.",supporting:[src.pin.id],contradicting:[],gaps:[],reviewOn:null};
+export const detectionInput={...common,title:"File hash match",targetKind:"HASH",targetId:hash.pin.id,targetDefinition:"Exact synthetic file hash equality.",classificationRationale:"The rule targets a hash value, not a tool family.",confidence:"LOW",falsePositives:"Known benign file reused in a lab.",requiredTelemetry:"Endpoint file hash events."};
+export const coverageInput={...common,title:"Proposed hash coverage",detectionId:id(8),lifecycle:"PROPOSED",coverage:"UNKNOWN",scope:"Synthetic endpoint population only.",telemetryStatus:"UNKNOWN",availableTelemetry:"",missingTelemetry:"",testOn:null,testScope:"",testResult:null,testEvidence:[]};
+export const priorityInput={...common,title:"Urgent hash check",detectionId:id(8),friction:"LOW",relevance:"HIGH",effort:"LOW",priority:"HIGH"};
+const parent=(n:number,title:string)=>({id:id(n),kind:"POP_DETECTION",revision:n,title});
+const tested={...coverageInput,title:"Tested file hash coverage",lifecycle:"TESTED",coverage:"VERIFIED",telemetryStatus:"ADEQUATE",availableTelemetry:"Scoped file hash telemetry.",testOn:"2026-12-02",testScope:"Synthetic endpoint test with expected match.",testResult:"PASS",testEvidence:[test.pin.id],pins:[src.pin,test.pin],recordPins:[parent(8,detectionInput.title)]};
+export function pyramidFixture(){
+ const materials=[hash,ttp,src,test,gap],entries=[...materials.map(m=>m.entry),entry(8,"POP_DETECTION",{...detectionInput,tier:"HASH",indicatorType:"HASH",pins:[hash.pin,src.pin]}),entry(9,"POP_DETECTION",{...detectionInput,title:"Behavioral detection",targetKind:"BEHAVIOR",targetId:ttp.pin.id,targetDefinition:"Detect a suspicious behavior sequence, not a fixed hash.",classificationRationale:"The matching target is a technique behavior.",requiredTelemetry:"Endpoint behavior and authentication events.",falsePositives:"Legitimate administrative activity.",tier:"TTP",indicatorType:null,gaps:[gap.pin.id],pins:[ttp.pin,src.pin,gap.pin]}),entry(10,"POP_COVERAGE_REVIEW",tested),entry(11,"POP_COVERAGE_REVIEW",{...coverageInput,title:"Proposed behavior monitoring",detectionId:id(9),telemetryStatus:"MISSING",missingTelemetry:"Endpoint behavior logs are not available.",coverage:"GAP",pins:[src.pin],recordPins:[parent(9,"Behavioral detection")]}),entry(12,"POP_PRIORITY",{...priorityInput,pins:[src.pin],recordPins:[parent(8,detectionInput.title)]}),entry(13,"POP_PRIORITY",{...priorityInput,title:"Behavior monitoring priority",detectionId:id(9),friction:"HIGH",relevance:"MODERATE",effort:"HIGH",priority:"MODERATE",pins:[src.pin],recordPins:[parent(9,"Behavioral detection")]})];
+ const current=new Map(materials.map(m=>[m.entry.id,m.basis])),shared=projectSession(session,entries,current);
+ return {session,entries,current,shared,data:projectPyramid(session,entries,shared)};
+}

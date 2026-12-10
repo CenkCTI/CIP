@@ -20,7 +20,7 @@ function request(input: unknown, origin = "https://citem.test") {
 describe("Structured Analysis Core", () => {
   beforeEach(() => requireOwnedProject.mockReset());
 
-  it("defines five independently creatable methods and rejects unknown fields", () => {
+  it("defines eight independently creatable methods and rejects unknown fields", () => {
     expect(Object.keys(methods)).toEqual(methodCodes);
     expect(saveSchema.safeParse(creation).success).toBe(true);
     expect(saveSchema.safeParse({...creation, ownerId:requestId}).success).toBe(false);

@@ -3,6 +3,7 @@
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { OutputStudio } from "./output-studio";
+import type {AnalysisEntry} from "@/lib/analysis/structured/schema";
 import { sessionOutputs } from "@/lib/analysis/structured/visual/output-adapters";
 import { IscVisual } from "./isc-visual";
 import type { IscData, ObservationInput } from "@/lib/analysis/structured/visual/isc-projection";
@@ -35,9 +36,9 @@ class MethodBoundary extends Component<{children:ReactNode;recordsHref:string},{
  render(){return this.state.failed?<section className="card" role="alert">Optional analytical visualization unavailable. <Link className="text-amber-300 underline" href={this.props.recordsHref}>Open canonical records</Link></section>:this.props.children;}
 }
 
-export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialPanel,recordsPanel,historyPanel,materialInspector,brainstorm,demoWriter,kac,kacFeedbackLinks={},qic,qicBase="",qicDemoNavigate,ach,achEndpoint,achDemoWriter,isc,iscBase="",iscEndpoint,iscFeedbackLinks={},iscDemoWriter}:{
+export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialPanel,recordsPanel,historyPanel,materialInspector,diamondPanel,killChainPanel,pyramidPanel,intrusionEntries,brainstorm,demoWriter,kac,kacFeedbackLinks={},qic,qicBase="",qicDemoNavigate,ach,achEndpoint,achDemoWriter,isc,iscBase="",iscEndpoint,iscFeedbackLinks={},iscDemoWriter}:{
   projection:VisualState;mode:WorkspaceMode;modeLinks:Record<WorkspaceMode,string>;recordLinks:Record<string,string>;
-  materialPanel:ReactNode;recordsPanel:ReactNode;historyPanel:ReactNode;materialInspector:ReactNode;brainstorm?:BrainstormData;demoWriter?:DemoIdeaWriter;kac?:KacData;kacFeedbackLinks?:Record<string,string>;qic?:QicData;qicBase?:string;qicDemoNavigate?:(selection:QualitySelection)=>void;ach?:AchData;achEndpoint?:string;achDemoWriter?:(row:string,member:string,state:Consistency,rationale:string)=>boolean;isc?:IscData;iscBase?:string;iscEndpoint?:string;iscFeedbackLinks?:Record<string,string>;iscDemoWriter?:(input:ObservationInput)=>boolean;
+  materialPanel:ReactNode;recordsPanel:ReactNode;historyPanel:ReactNode;materialInspector:ReactNode;diamondPanel?:ReactNode;killChainPanel?:ReactNode;pyramidPanel?:ReactNode;intrusionEntries?:AnalysisEntry[];brainstorm?:BrainstormData;demoWriter?:DemoIdeaWriter;kac?:KacData;kacFeedbackLinks?:Record<string,string>;qic?:QicData;qicBase?:string;qicDemoNavigate?:(selection:QualitySelection)=>void;ach?:AchData;achEndpoint?:string;achDemoWriter?:(row:string,member:string,state:Consistency,rationale:string)=>boolean;isc?:IscData;iscBase?:string;iscEndpoint?:string;iscFeedbackLinks?:Record<string,string>;iscDemoWriter?:(input:ObservationInput)=>boolean;
 }) {
   const [query,setQuery]=useState("");
   const [kind,setKind]=useState("");
@@ -56,7 +57,7 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
     const id=window.location.hash.slice(1);
     if(Object.hasOwn(recordLinks,id)) window.location.replace(recordLinks[id]);
   },[mode,recordLinks]);
-  const outputSource=useMemo(()=>mode==="output"?sessionOutputs(projection,{brainstorm,kac,qic,ach,isc}):null,[mode,projection,brainstorm,kac,qic,ach,isc]);
+  const outputSource=useMemo(()=>mode==="output"?sessionOutputs(projection,{brainstorm,kac,qic,ach,isc,intrusionEntries}):null,[mode,projection,brainstorm,kac,qic,ach,isc,intrusionEntries]);
   const selected=records.find(r=>r.id===selectedId);
   const actualPage=Math.min(page,Math.max(1,Math.ceil(filtered.length/pageSize)));
   const shown=filtered.slice((actualPage-1)*pageSize,actualPage*pageSize);
@@ -87,7 +88,7 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
       {left&&!expanded&&<aside aria-label="Intelligence materials" className="min-w-0 shrink-0 space-y-3 xl:w-[255px]">{materialPanel}</aside>}
       <div className="min-w-0 flex-1 space-y-3" role="region" aria-label="Analytical workbench">
         {mode==="output"&&<MethodBoundary key={"output:"+(projection.status==="unavailable"?"unavailable":projection.groups.sourceRevision)} recordsHref={modeLinks.records}><OutputStudio source={outputSource} ach={ach}/></MethodBoundary>}
-        {mode==="records"?recordsPanel:mode==="history"?historyPanel:<MethodBoundary key={mode+":"+ (projection.status==="unavailable"?"unavailable":projection.groups.sourceRevision)} recordsHref={modeLinks.records}>{brainstorm?<BrainstormVisual data={brainstorm} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} demoWriter={demoWriter}/>:kac?<KacVisual data={kac} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} feedbackLinks={kacFeedbackLinks}/>:qic?<QicVisual data={qic} demoNavigate={qicDemoNavigate} base={qicBase} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks}/>:ach?<AchVisual data={ach} output={mode==="output"} onSelect={selectRecord} recordLinks={recordLinks} endpoint={achEndpoint} demoWriter={achDemoWriter}/>:isc?<IscVisual data={isc} output={mode==="output"} base={iscBase} endpoint={iscEndpoint} onSelect={selectRecord} recordLinks={recordLinks} feedbackLinks={iscFeedbackLinks} demoWriter={iscDemoWriter}/>:<section className="card min-w-0 space-y-3">
+        {mode==="records"?recordsPanel:mode==="history"?historyPanel:<MethodBoundary key={mode+":"+ (projection.status==="unavailable"?"unavailable":projection.groups.sourceRevision)} recordsHref={modeLinks.records}>{mode==="visual"&&(diamondPanel||killChainPanel||pyramidPanel)?diamondPanel??killChainPanel??pyramidPanel:brainstorm?<BrainstormVisual data={brainstorm} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} demoWriter={demoWriter}/>:kac?<KacVisual data={kac} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks} feedbackLinks={kacFeedbackLinks}/>:qic?<QicVisual data={qic} demoNavigate={qicDemoNavigate} base={qicBase} output={mode==="output"} selected={selectedId} onSelect={selectRecord} recordLinks={recordLinks}/>:ach?<AchVisual data={ach} output={mode==="output"} onSelect={selectRecord} recordLinks={recordLinks} endpoint={achEndpoint} demoWriter={achDemoWriter}/>:isc?<IscVisual data={isc} output={mode==="output"} base={iscBase} endpoint={iscEndpoint} onSelect={selectRecord} recordLinks={recordLinks} feedbackLinks={iscFeedbackLinks} demoWriter={iscDemoWriter}/>:<section className="card min-w-0 space-y-3">
           <h2 className="font-semibold">{mode==="output"?"Analytical output preview":"Visual analytical workbench"}</h2>
           {projection.status==="unavailable"?<p role="alert" className="text-sm text-amber-300">{projection.message} <Link href={modeLinks.records} className="underline">Open records</Link></p>:<>
             <p className="text-xs text-stone-400">Live session revision {projection.groups.sourceRevision} · {records.length} active session records. This is not a measure of analytical quality.</p>

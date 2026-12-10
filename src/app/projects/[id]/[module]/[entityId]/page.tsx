@@ -1,3 +1,4 @@
+import { SendToAnalysis } from "@/components/analysis/structured/send-to-analysis";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -667,6 +668,7 @@ export default async function Detail({
       {(tab === "actors" || tab === "campaigns" || tab === "malware") && (
         <ThreatBehaviorProfile projectId={id} module={tab} profileId={entityId} page={profilePage} compare={typeof query.compare === "string" ? query.compare : undefined} entity={row as Row} historical={showHistorical} />
       )}
+      {tab === "mitre" && <SendToAnalysis projectId={id} type="MITRE" recordId={entityId}/>}
       {tab === "mitre" && <DetectionOpportunity projectId={id} techniqueId={entityId} attackId={ss(row.technique_id)} />}
       <SourceAnnotationSupport projectId={id} items={sourceSupport as Row[]} />
       {tab === "actors" ? (
