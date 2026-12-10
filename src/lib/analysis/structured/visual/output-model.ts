@@ -2,7 +2,9 @@ import {z} from "zod";
 import {methodCodes,type AnalyticalMethod} from "../../registry";
 export const appearances=["LIGHT","FOREST","NIGHT"] as const;
 export type Appearance=typeof appearances[number];
-export const outputLayouts=["CARDS","BARS","MATRIX","RELATIONSHIPS","TIMELINE"] as const;
+export const legacyOutputLayouts=["CARDS","BARS","MATRIX","RELATIONSHIPS","TIMELINE"] as const;
+export const outputLayouts=[...legacyOutputLayouts,"DIAMOND","CHAIN","PYRAMID"] as const;
+export const rendererForLayout=(layout:OutputLayout):1|2=>legacyOutputLayouts.some(x=>x===layout)?1:2;
 export type OutputLayout=typeof outputLayouts[number];
 export type OutputField={label:string;value:string};
 export type OutputRow={key:string;title:string;group:string;review:string;fields:OutputField[];dependencies:OutputField[];count?:number;matrix?:{label:string;state:string}[];relation?:{from:string;role:string;to:string};interval?:{from:string;through:string;eventOnly:boolean}};
@@ -11,7 +13,7 @@ export type OutputSource={method:AnalyticalMethod|"JUDGMENT";title:string;questi
 export const exportField=z.strictObject({label:z.string().min(1).max(200),value:z.string().max(8000)});
 const exportRow=z.strictObject({ref:z.string().regex(/^R[0-9]{4}$/),title:z.string().min(1).max(4000),group:z.string().max(300),review:z.string().max(120),fields:z.array(exportField).max(40),dependencies:z.array(exportField).max(600),count:z.number().nonnegative().finite().optional(),matrix:z.array(z.strictObject({label:z.string().max(4000),state:z.string().max(300)})).max(8).optional(),relation:z.strictObject({from:z.string().max(4000),role:z.string().max(300),to:z.string().max(4000)}).optional(),interval:z.strictObject({from:z.iso.date(),through:z.iso.date(),eventOnly:z.boolean()}).optional()});
 export const analyticalOutputSchema=z.strictObject({
- captureMode:z.enum(["LIVE","FROZEN"]).optional(),schemaVersion:z.literal(1),contract:z.literal("citem.analytical-output.v1"),outputId:z.uuid(),createdAt:z.iso.datetime(),
+ captureMode:z.enum(["LIVE","FROZEN"]).optional(),rendererVersion:z.literal(2).optional(),schemaVersion:z.literal(1),contract:z.literal("citem.analytical-output.v1"),outputId:z.uuid(),createdAt:z.iso.datetime(),
  type:z.string().min(1).max(160),layout:z.enum(outputLayouts),appearance:z.enum(appearances),title:z.string().min(1).max(160),
  source:z.strictObject({method:z.enum([...methodCodes,"JUDGMENT"] as const),title:z.string().max(4000),revision:z.number().int().positive(),updatedAt:z.string().max(100)}),
  question:z.string().max(4000),scope:z.string().max(6000),caption:z.string().max(1500),
@@ -21,6 +23,9 @@ export const analyticalOutputSchema=z.strictObject({
  rows:z.array(exportRow).max(4),
  accessibleSummary:z.string().max(8000),
 }).superRefine((o,ctx)=>{
+ if((o.rendererVersion??1)!==rendererForLayout(o.layout))ctx.addIssue({code:"custom",message:"Unsupported renderer/layout combination."});
+ const slots=o.layout==="DIAMOND"?["ADVERSARY","INFRASTRUCTURE","CAPABILITY","VICTIM"]:o.layout==="CHAIN"?["RECONNAISSANCE","WEAPONIZATION","DELIVERY","EXPLOITATION","INSTALLATION","COMMAND_AND_CONTROL","ACTIONS_ON_OBJECTIVES"]:o.layout==="PYRAMID"?["TTP","TOOLS","ARTIFACTS","DOMAIN","IP","HASH"]:null;
+ if(slots&&o.rows.some(r=>r.matrix?.length!==slots.length||slots.some((slot,i)=>r.matrix?.[i]?.label!==slot)))ctx.addIssue({code:"custom",message:"Invalid model diagram slots."});
  const refs=[...o.rows.map(r=>r.ref),...o.excluded.map(r=>r.ref)];
  if(new Set(refs).size!==refs.length||refs.length!==o.population||o.section.number>o.section.total)ctx.addIssue({code:"custom",message:"Output population does not reconcile."});
  if(new TextEncoder().encode(JSON.stringify(o)).byteLength>512*1024)ctx.addIssue({code:"custom",message:"Output exceeds bounded payload size."});
@@ -67,5 +72,5 @@ export function buildOutput(source:OutputSource,candidate:Candidate,settings:Out
  const legend=strings(candidate.legend);
  const warnings=strings([...source.warnings,...(excluded.length?["Filtered/sectioned output: "+included.length+" of "+candidate.rows.length+" projected records included. Excluded references and reasons are listed."]:[]),...(rows.some(r=>r.review==="REQUIRED")?["Selected records require review; assessment may be stale."]:[]),...(rows.some(r=>r.review==="UNKNOWN")?["Some selected dependency or review states are unavailable."]:[]),"Potentially sensitive analyst-authored information: inspect and distribute only to authorized recipients."]);
  if(redacted())warnings.push("Internal reference identifiers were replaced by local aliases and detected private URLs/paths/credential-like text withheld. Review remaining analyst text for sensitive content.");
- return analyticalOutputSchema.parse({...(captureMode==="FROZEN"?{captureMode}:{}),schemaVersion:1,contract:"citem.analytical-output.v1",outputId,createdAt,type,layout:candidate.layout,appearance:settings.appearance,title,source:{method:source.method,title:sourceTitle,revision:source.revision,updatedAt:clean(source.updatedAt)},question,scope,caption,filters,legend,limitations,warnings,population:candidate.rows.length,section:{number:page,total:sections},excluded,rows,accessibleSummary:title+" — "+source.method+" revision "+source.revision+"; "+included.length+" of "+candidate.rows.length+" records. "+rows.map(r=>r.ref+" "+r.title.slice(0,200)).join("; ")});
+ return analyticalOutputSchema.parse({...(captureMode==="FROZEN"?{captureMode}:{}),...(rendererForLayout(candidate.layout)===2?{rendererVersion:2}:{}),schemaVersion:1,contract:"citem.analytical-output.v1",outputId,createdAt,type,layout:candidate.layout,appearance:settings.appearance,title,source:{method:source.method,title:sourceTitle,revision:source.revision,updatedAt:clean(source.updatedAt)},question,scope,caption,filters,legend,limitations,warnings,population:candidate.rows.length,section:{number:page,total:sections},excluded,rows,accessibleSummary:title+" — "+source.method+" revision "+source.revision+"; "+included.length+" of "+candidate.rows.length+" records. "+rows.map(r=>r.ref+" "+r.title.slice(0,200)).join("; ")});
 }

@@ -11,7 +11,7 @@ export function FrozenFreshness({freshness}:{freshness:Freshness|null}){
 export function FrozenOutputView({output,fingerprint,stored=true}:{output:AnalyticalOutput;fingerprint?:string;stored?:boolean}){
  const parsed=analyticalOutputSchema.safeParse(output);
  if(!parsed.success||parsed.data.captureMode!=="FROZEN")return <p role="alert" className="text-amber-300">Frozen output schema unavailable. No live substitution.</p>;
- let graphic:ReturnType<typeof renderSvg>;try{graphic=renderSvg(parsed.data);}catch{return <p role="alert" className="text-amber-300">Stored output cannot be rendered by renderer v1. No live substitution.</p>;}
+ let graphic:ReturnType<typeof renderSvg>;try{graphic=renderSvg(parsed.data);}catch{return <p role="alert" className="text-amber-300">Stored output cannot be rendered by its declared renderer. No live substitution.</p>;}
  return <Viewer key={output.outputId} output={parsed.data} graphic={graphic} fingerprint={fingerprint} stored={stored}/>;
 }
 function Viewer({output,graphic,fingerprint,stored}:{output:AnalyticalOutput;graphic:ReturnType<typeof renderSvg>;fingerprint?:string;stored:boolean}){
@@ -22,7 +22,7 @@ function Viewer({output,graphic,fingerprint,stored}:{output:AnalyticalOutput;gra
    const url=URL.createObjectURL(b),a=document.createElement("a");a.href=url;a.download="citem-frozen-"+output.source.method.toLowerCase()+"-r"+output.source.revision+"-"+output.outputId.slice(0,8)+"."+ext;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);setMessage(ext.toUpperCase()+" file generated.");
   }catch{setMessage("Frozen file could not be generated.");}finally{lock.current=false;setBusy(false);}
  };
- return <section className="card min-w-0 space-y-3" aria-label={stored?"Frozen output content":"Frozen output preview"}><h2 className="font-semibold">{stored?"Frozen analytical output":"Inspect frozen output before saving"}</h2><p className="text-xs break-words">Source revision {output.source.revision} · {output.source.method} · Created {output.createdAt} · Renderer v1 · Schema v1</p>{fingerprint&&<p className="text-xs break-all">Content fingerprint: {fingerprint}</p>}
+ return <section className="card min-w-0 space-y-3" aria-label={stored?"Frozen output content":"Frozen output preview"}><h2 className="font-semibold">{stored?"Frozen analytical output":"Inspect frozen output before saving"}</h2><p className="text-xs break-words">Source revision {output.source.revision} · {output.source.method} · Created {output.createdAt} · Renderer v{output.rendererVersion??1} · Schema v1</p>{fingerprint&&<p className="text-xs break-all">Content fingerprint: {fingerprint}</p>}
  <p className="text-xs text-stone-400">{stored?"Rendered only from stored packet.":"This is a preview; it is not saved until confirmed."} Semantic content is preserved; byte-identical raster output across browser/renderer versions is not promised.</p>
  {/* eslint-disable-next-line @next/next/no-img-element -- bounded controlled local SVG */}
  <img className="w-full max-w-full border border-stone-700" src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(graphic.svg)} alt={output.accessibleSummary}/>
