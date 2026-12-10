@@ -5,7 +5,8 @@ import {families,qualityFamilies,total,type QicData} from "./qic-projection";
 import {cellMap,comparisonProfile,pairKey,sensitivity,symbols,type AchData,type AchReady} from "./ach-projection";
 import {eventBounds,iscCounts,type IscData} from "./isc-projection";
 import {diffBasis,type JudgmentVisualData} from "./judgment-projection";
-import type {Material} from "../schema";
+import type {Material,AnalysisEntry} from "../schema";
+import {intrusionCandidates} from "./intrusion-output";
 import type {Candidate,OutputField,OutputRow,OutputSource,OutputLayout} from "./output-model";
 const field=(label:string,value:unknown):OutputField=>({label,value:value===undefined||value===null||value===""?"Not recorded":String(value)});
 const fields=(data:Record<string,unknown>)=>Object.entries(data).map(([k,v])=>field(k,v));
@@ -13,7 +14,7 @@ const row=(key:string,title:string,group:string,review:string,fs:OutputField[],d
 const candidate=(id:string,title:string,layout:OutputLayout,rows:OutputRow[],legend:string[],limitations:string[]=[],filters:OutputField[]=[]):Candidate=>({id,title,layout,rows,legend,limitations,filters});
 const commonLegend=["Review Required indicates a changed or due dependency, not a finding of falsehood.","Unknown or unavailable is not a negative assessment."];
 const refVersions=(m:Material|null|undefined,prefix:string):OutputField[]=>m?[field(prefix+" material",m.label),field(prefix+" version",m.version),field(prefix+" availability",m.availability),...([["source",m.source],["annotation",m.annotation],["assertion",m.assertion]] as const).flatMap(([name,q])=>q?[field(prefix+" "+name+" review",q.reviewId),field(prefix+" "+name+" grade",q.grade),field(prefix+" "+name+" stale",q.stale)]:[]),...(m.attack?.assessmentRevision?[field(prefix+" behavior assessment revision",m.attack.assessmentRevision),field(prefix+" behavior review",m.attack.assessmentReviewId)]:[])]:[field(prefix,"Unavailable")];
-type Inputs={brainstorm?:BrainstormData;kac?:KacData;qic?:QicData;ach?:AchData;isc?:IscData};
+type Inputs={brainstorm?:BrainstormData;kac?:KacData;qic?:QicData;ach?:AchData;isc?:IscData;intrusionEntries?:AnalysisEntry[]};
 export function sessionOutputs(shared:VisualState,input:Inputs):OutputSource|null{
  if(shared.status==="unavailable"||!visualProjectionSchema.safeParse(shared.groups).success||!visualProjectionSchema.safeParse(shared.relationships).success)return null;
  const g=shared.groups,records=g.data.records,byId=new Map(records.map(r=>[r.id,r]));
@@ -28,7 +29,7 @@ export function sessionOutputs(shared:VisualState,input:Inputs):OutputSource|nul
  // Generic fallback is explicit, never substitute generic output for an unavailable method projection.
  const supplied=input.brainstorm??input.kac??input.qic??input.ach??input.isc;
  if(supplied?.status==="unavailable")return null;
- if(!supplied){candidates.push(candidate("records","Saved record summary","CARDS",records.map(base),g.method==="DM"||g.method==="CKC"||g.method==="POP"?[...commonLegend,"Intrusion assessment fields show saved pinned material revisions. Linked dependencies are current context only, not replacements for the saved assessment basis."]:commonLegend));return source;}
+ if(!supplied){if(input.intrusionEntries){try{if(input.intrusionEntries.filter(e=>!e.archived).some(e=>byId.get(e.id)?.revision!==e.revision||e.session_id!==g.sessionId)||input.intrusionEntries.filter(e=>!e.archived).length!==records.length)return null;candidates.push(...intrusionCandidates(g.method,input.intrusionEntries,id=>byId.get(id)?.review??"UNKNOWN",false));}catch{return null;}}candidates.push(candidate("records","Saved record summary","CARDS",records.map(base),g.method==="DM"||g.method==="CKC"||g.method==="POP"?[...commonLegend,"Intrusion assessment fields show saved pinned material revisions. Linked dependencies are current context only, not replacements for the saved assessment basis."]:commonLegend));return source;}
  const sb=input.brainstorm;
  if(sb?.status==="ready"){
   if(sb.session.id!==g.sessionId||sb.session.revision!==g.sourceRevision)return null;

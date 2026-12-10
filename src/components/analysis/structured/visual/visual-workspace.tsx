@@ -3,6 +3,7 @@
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { OutputStudio } from "./output-studio";
+import type {AnalysisEntry} from "@/lib/analysis/structured/schema";
 import { sessionOutputs } from "@/lib/analysis/structured/visual/output-adapters";
 import { IscVisual } from "./isc-visual";
 import type { IscData, ObservationInput } from "@/lib/analysis/structured/visual/isc-projection";
@@ -35,9 +36,9 @@ class MethodBoundary extends Component<{children:ReactNode;recordsHref:string},{
  render(){return this.state.failed?<section className="card" role="alert">Optional analytical visualization unavailable. <Link className="text-amber-300 underline" href={this.props.recordsHref}>Open canonical records</Link></section>:this.props.children;}
 }
 
-export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialPanel,recordsPanel,historyPanel,materialInspector,diamondPanel,killChainPanel,pyramidPanel,brainstorm,demoWriter,kac,kacFeedbackLinks={},qic,qicBase="",qicDemoNavigate,ach,achEndpoint,achDemoWriter,isc,iscBase="",iscEndpoint,iscFeedbackLinks={},iscDemoWriter}:{
+export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialPanel,recordsPanel,historyPanel,materialInspector,diamondPanel,killChainPanel,pyramidPanel,intrusionEntries,brainstorm,demoWriter,kac,kacFeedbackLinks={},qic,qicBase="",qicDemoNavigate,ach,achEndpoint,achDemoWriter,isc,iscBase="",iscEndpoint,iscFeedbackLinks={},iscDemoWriter}:{
   projection:VisualState;mode:WorkspaceMode;modeLinks:Record<WorkspaceMode,string>;recordLinks:Record<string,string>;
-  materialPanel:ReactNode;recordsPanel:ReactNode;historyPanel:ReactNode;materialInspector:ReactNode;diamondPanel?:ReactNode;killChainPanel?:ReactNode;pyramidPanel?:ReactNode;brainstorm?:BrainstormData;demoWriter?:DemoIdeaWriter;kac?:KacData;kacFeedbackLinks?:Record<string,string>;qic?:QicData;qicBase?:string;qicDemoNavigate?:(selection:QualitySelection)=>void;ach?:AchData;achEndpoint?:string;achDemoWriter?:(row:string,member:string,state:Consistency,rationale:string)=>boolean;isc?:IscData;iscBase?:string;iscEndpoint?:string;iscFeedbackLinks?:Record<string,string>;iscDemoWriter?:(input:ObservationInput)=>boolean;
+  materialPanel:ReactNode;recordsPanel:ReactNode;historyPanel:ReactNode;materialInspector:ReactNode;diamondPanel?:ReactNode;killChainPanel?:ReactNode;pyramidPanel?:ReactNode;intrusionEntries?:AnalysisEntry[];brainstorm?:BrainstormData;demoWriter?:DemoIdeaWriter;kac?:KacData;kacFeedbackLinks?:Record<string,string>;qic?:QicData;qicBase?:string;qicDemoNavigate?:(selection:QualitySelection)=>void;ach?:AchData;achEndpoint?:string;achDemoWriter?:(row:string,member:string,state:Consistency,rationale:string)=>boolean;isc?:IscData;iscBase?:string;iscEndpoint?:string;iscFeedbackLinks?:Record<string,string>;iscDemoWriter?:(input:ObservationInput)=>boolean;
 }) {
   const [query,setQuery]=useState("");
   const [kind,setKind]=useState("");
@@ -56,7 +57,7 @@ export function VisualWorkspace({projection,mode,modeLinks,recordLinks,materialP
     const id=window.location.hash.slice(1);
     if(Object.hasOwn(recordLinks,id)) window.location.replace(recordLinks[id]);
   },[mode,recordLinks]);
-  const outputSource=useMemo(()=>mode==="output"?sessionOutputs(projection,{brainstorm,kac,qic,ach,isc}):null,[mode,projection,brainstorm,kac,qic,ach,isc]);
+  const outputSource=useMemo(()=>mode==="output"?sessionOutputs(projection,{brainstorm,kac,qic,ach,isc,intrusionEntries}):null,[mode,projection,brainstorm,kac,qic,ach,isc,intrusionEntries]);
   const selected=records.find(r=>r.id===selectedId);
   const actualPage=Math.min(page,Math.max(1,Math.ceil(filtered.length/pageSize)));
   const shown=filtered.slice((actualPage-1)*pageSize,actualPage*pageSize);

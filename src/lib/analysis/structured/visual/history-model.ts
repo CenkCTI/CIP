@@ -2,6 +2,7 @@ import {z} from "zod";
 import {methodCodes,statuses,type AnalysisSession} from "../schema";
 import {judgmentSchema,judgmentStatuses,confidenceLevels,type Judgment,type JudgmentBasis} from "../judgments";
 import {projectSession} from "./projection";
+import {intrusionCandidates} from "./intrusion-output";
 import {stableJson,projectJudgment} from "./judgment-projection";
 import {snapshotSchema,families,qualityFamilies,total} from "./qic-projection";
 import {criticalities,assumptionStatuses} from "../brainstorm";
@@ -68,7 +69,7 @@ function historicalSourceUnsafe(input:HistoryBundle):OutputSource|null{
  });
  const find=(kind:string)=>active.filter(e=>e.kind===kind);
  const lookup=new Map(baseRows.map(r=>[r.key,r]));
- const candidates:Candidate[]=[];
+ const candidates:Candidate[]=intrusionCandidates(s.method,active,()=>"UNKNOWN",true);
  if(s.method==="SB")candidates.push(candidate("sb","Historical Affinity Board","CARDS",find("IDEA").sort((a,b)=>String(a.data.group).localeCompare(String(b.data.group))||Number(a.data.order)-Number(b.data.order)).map(e=>({...lookup.get(e.id)!,group:String(e.data.group||"Ungrouped")})),["Saved affinity groups only; no inferred similarities.",...historicLegend]));
  if(s.method==="KAC")candidates.push(candidate("kac","Historical Assumption Status Matrix","MATRIX",criticalities.map(c=>row(c,c,"Criticality",[field("Saved active assumption population",find("ASSUMPTION").length)],[],{matrix:assumptionStatuses.map(a=>({label:a,state:String(find("ASSUMPTION").filter(e=>e.data.criticality===c&&e.data.status===a).length)}))})),["Descriptive saved active counts, not a score.",...historicLegend]));
  if(s.method==="QIC"){
