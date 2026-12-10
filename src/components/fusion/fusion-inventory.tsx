@@ -135,7 +135,7 @@ export function FusionInventory({projectId,items,count,labels,filters,assignment
         const sections=isExpanded?quickReadingSections(item,quickReading[recordKey(item)]):[];
         return <div key={recordKey(item)}>
         <div className="flex items-center gap-1">
-        <button type="button" onClick={()=>toggleRecord(item)} aria-expanded={isExpanded}
+        <button type="button" onClick={()=>toggleRecord(item)} aria-expanded={isExpanded} aria-label={`${isExpanded?"Collapse":"Expand"} record: ${item.title}`}
          className="grid min-w-0 flex-1 grid-cols-[14px_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 px-2 py-1.5 text-left hover:bg-[#181e22] focus-visible:outline-2 focus-visible:outline-amber-400 sm:grid-cols-[14px_105px_minmax(0,1fr)_120px_72px]">
         <span aria-hidden="true" className="text-xs text-amber-300">{isExpanded?"▴":"▾"}</span>
         <span className="col-start-2 text-[10px] font-medium text-amber-300 sm:col-start-auto">{item.record_type.replaceAll("_"," ")}</span>
