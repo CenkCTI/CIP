@@ -65,8 +65,8 @@ begin
  begin perform public.structured_intrusion_link_v1(p,ck,'CKC','INTRUSION_LINK',input,null);raise exception 'direct helper accessible';exception when insufficient_privilege then null;end;
 end $test$;
 select set_config('request.jwt.claim.sub','b1000000-0000-4000-8000-000000000002',false);
-do $ begin
+do $isolation$ begin
  assert not exists(select 1 from public.structured_analysis_entries where kind='INTRUSION_LINK');
  assert not exists(select 1 from public.structured_judgment_current_v1 where title='PREVIEW33F shared judgment');
-end $;
+end $isolation$;
 reset role;
