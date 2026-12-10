@@ -25,16 +25,24 @@ with inputs as (
   union all
   -- One-hop explicit record pins only. Do not follow recursive model links.
   select e.id,coalesce((
-    select jsonb_agg(jsonb_build_array(q.pin->>'id',t.revision,ts.status,
-       case when q.pin ? 'sessionId' and t.session_id<>s then
-        (select coalesce(jsonb_agg(jsonb_build_array(x.pin->>'id',me.revision,public.structured_material_v1(p,x.pin->>'type',(x.pin->>'recordId')::uuid)) order by x.pin->>'id'),'[]'::jsonb)
-         from jsonb_array_elements(coalesce(t.data->'pins','[]'::jsonb)) x(pin)
-         left join public.structured_analysis_entries me on me.project_id=p and me.session_id=t.session_id and me.id::text=x.pin->>'id' and me.kind='MATERIAL' and not me.archived)
-       end) order by q.pin->>'id'),'[]'::jsonb)
-    from jsonb_array_elements(coalesce(e.data->'recordPins','[]'::jsonb)||coalesce(e.data->'witnessPins','[]'::jsonb)) q(pin)
+    select jsonb_agg(
+      jsonb_build_array(q.pin->>'id',t.revision,ts.status,external_basis.value)
+      order by q.pin->>'id'
+    )
+    from jsonb_array_elements(coalesce(e.data->'recordPins','[]'::jsonb)||coalesce(e.data->'witnessPins','[]'::jsonb)) as q(pin)
     left join public.structured_analysis_entries t on t.project_id=p and t.id::text=q.pin->>'id' and not t.archived
       and t.session_id::text=coalesce(q.pin->>'sessionId',s::text)
     left join public.structured_analysis_sessions ts on ts.project_id=p and ts.id=t.session_id
+    left join lateral (
+      select coalesce(jsonb_agg(
+        jsonb_build_array(x.pin->>'id',me.revision,
+          public.structured_material_v1(p,x.pin->>'type',(x.pin->>'recordId')::uuid))
+        order by x.pin->>'id'
+      ),'[]'::jsonb) as value
+      from jsonb_array_elements(coalesce(t.data->'pins','[]'::jsonb)) as x(pin)
+      left join public.structured_analysis_entries me on me.project_id=p and me.session_id=t.session_id and me.id::text=x.pin->>'id' and me.kind='MATERIAL' and not me.archived
+      where q.pin ? 'sessionId' and t.session_id<>s
+    ) external_basis on q.pin ? 'sessionId' and t.session_id<>s
   ),'[]'::jsonb)
   from public.structured_analysis_entries e
   where e.project_id=p and e.session_id=s and not e.archived and e.kind in ('DM_EVENT','DM_FEATURE','DM_RELATION','DM_THREAD','DM_GROUP','DM_MEMBERSHIP','CKC_PHASE_ASSESSMENT','CKC_ACTIVITY','CKC_CONTROL','POP_DETECTION','POP_COVERAGE_REVIEW','POP_PRIORITY','INTRUSION_LINK') and (e.data ? 'recordPins' or e.data ? 'witnessPins')
