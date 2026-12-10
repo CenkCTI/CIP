@@ -11,6 +11,7 @@ export function projectKillChain(session:AnalysisSession,entries:readonly Analys
  const active=entries.filter(e=>!e.archived);
  if(active.some(e=>e.session_id!==session.id)||new Set(active.map(e=>e.id)).size!==active.length||shared.groups.data.records.length!==active.length)return unavailable;
  const byId=new Map(shared.groups.data.records.map(r=>[r.id,r]));
+ if(active.some(e=>{const r=byId.get(e.id);return !r||r.kind!==e.kind||r.revision!==e.revision;}))return unavailable;
  const materialStates=Object.fromEntries(shared.groups.data.records.filter(r=>r.kind==="MATERIAL").map(r=>[r.id,{revision:r.revision,review:r.review}]));
  const phases:PhaseRow[]=killChainPhases.map(phase=>({phase,status:"UNKNOWN",saved:null,activities:[],controls:[]}));
  for(const e of active.filter(e=>isKillChainKind(e.kind))){
@@ -39,7 +40,7 @@ export function timelineOverlay(phases:PhaseRow[]){
 }
 export type ChainComparison={title:string;revision:number;phases:{phase:KillChainPhase;status:PhaseStatus;saved:boolean}[]};
 export function chainComparison(session:AnalysisSession,entries:AnalysisEntry[]):ChainComparison|null{
- if(session.method!=="CKC"||entries.length>7||entries.some(e=>e.session_id!==session.id||e.kind!=="CKC_PHASE_ASSESSMENT"||e.archived))return null;
+ if(session.method!=="CKC"||entries.length>7||entries.some(e=>e.session_id!==session.id||e.kind!=="CKC_PHASE_ASSESSMENT"||e.archived||e.revision>session.revision))return null;
  const phases:ChainComparison["phases"]=killChainPhases.map(phase=>({phase,status:"UNKNOWN",saved:false}));
  for(const e of entries){const d=storedPhase.safeParse(e.data);if(!d.success)return null;const p=phases.find(p=>p.phase===d.data.phase)!;if(p.saved)return null;p.saved=true;p.status=d.data.status;}
  return {title:session.title,revision:session.revision,phases};

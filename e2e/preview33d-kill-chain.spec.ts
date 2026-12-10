@@ -11,6 +11,7 @@ for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
   await page.getByRole("button",{name:"Exploitation DETECT controls"}).click();
   await expect(page.getByRole("region",{name:"Phase inspector"}).getByText(/Test date 2026-12-02 · Result PASS/)).toBeVisible();
   await expect(page.getByText("Approximately early December · APPROXIMATE")).toBeVisible();
+  await expect(page.getByRole("region",{name:"Phase matrix"}).getByText("UNKNOWN · unsaved",{exact:true})).toHaveCount(3);
   await page.screenshot({path:info.outputPath("kill-chain-"+viewport.width+".png"),fullPage:true});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2)).toBe(true);
  });

@@ -16,6 +16,7 @@ describe("Kill Chain workbench",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Exploitation DETECT controls"}));
   expect(within(screen.getByRole("region",{name:"Phase inspector"})).getByText(/Test date 2026-12-02 · Result PASS/)).toBeInTheDocument();
   expect(screen.getByText("Approximately early December · APPROXIMATE")).toBeInTheDocument();
+  expect(within(screen.getByRole("region",{name:"Phase matrix"})).getAllByText("UNKNOWN · unsaved",{exact:true})).toHaveLength(3);
   expect(screen.getByText(/Alternative synthetic chain/)).toBeInTheDocument();
  });
  it("canonical mutation sends expected revision and never saves until submit",async()=>{
