@@ -15,7 +15,7 @@ describe("PREVIEW-3.3A method navigation",()=>{
    fireEvent.change(selector,{target:{value:method}});
    const link=screen.getByRole("link",{name:"Open: "+methods[method].title});
    expect(link).toHaveAttribute("href",root+"?createMethod="+method+"&materialType=SOURCE&materialId="+recordId+"#create-analysis-session");
-   if(method==="POP")expect(screen.getByText(/Dedicated model tools are not yet available/)).toBeInTheDocument();
+   expect(screen.queryByText(/Dedicated model tools are not yet available/)).not.toBeInTheDocument();
   }
  });
  it("keeps historical synthetic demo navigation limited to existing demos",()=>{

@@ -110,4 +110,5 @@ fi
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview33b-postgres-acceptance.sql"
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview33c-postgres-acceptance.sql"
 "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview33d-postgres-acceptance.sql"
-echo "PASS: PREVIEW-3.3D/3.3C/3.3B/3.3A and PREVIEW-4B/4C/4D/4E/4F/4G/3.1D/3.1E/3.1F/3.1G/3.1H/3.1J $MODE migrations, provenance, Fusion, assessments, SAT dependencies and RLS"
+"${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview33e-postgres-acceptance.sql"
+echo "PASS: PREVIEW-3.3E/3.3D/3.3C/3.3B/3.3A and PREVIEW-4B/4C/4D/4E/4F/4G/3.1D/3.1E/3.1F/3.1G/3.1H/3.1J $MODE migrations, provenance, Fusion, assessments, SAT dependencies and RLS"

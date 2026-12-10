@@ -12,8 +12,9 @@ describe("PREVIEW-3.3A shared framework",()=>{
   expect(Object.keys(methods)).toEqual(methodCodes);
   expect(methodCategories.flatMap(c=>Array.from(c.methods))).toEqual(methodCodes);
   for(const m of intrusionMethodCodes.filter(m=>m==="POP")){
-   expect(methods[m].foundationOnly).toBe(true);
-   expect(methods[m].supportedEntryKinds).toEqual(sharedEntryKinds);
+   expect(methods[m].foundationOnly).toBe(false);
+   expect(sharedEntryKinds.every(k=>methods[m].supportedEntryKinds.includes(k))).toBe(true);
+   expect(methodAllowsEntry(m,"POP_DETECTION")).toBe(true);
    expect(methodAllowsEntry(m,"DM_EVENT")).toBe(false);
    expect(methodAllowsEntry(m,"IDEA")).toBe(false);
   }

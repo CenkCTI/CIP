@@ -24,11 +24,11 @@ export function sessionOutputs(shared:VisualState,input:Inputs):OutputSource|nul
  if(records.some(r=>r.review==="UNKNOWN"))warnings.push("Some current dependencies could not be verified.");
  if(shared.relationships.data.unresolvedLinks||shared.relationships.data.omittedLinks)warnings.push("Shared projection contains unresolved or bounded relationship references.");
  const source:OutputSource={method:g.method,title:g.title,question:g.question,scope:g.scope,revision:g.sourceRevision,updatedAt:g.sourceUpdatedAt,limitations:g.limitations,warnings,candidates};
- const base=(r:typeof records[number])=>row(r.id,r.title,r.kind,r.review,[field("Record revision",r.revision),field("State",r.state),...r.details.filter(d=>!["originId","targetSession","recordId"].includes(d.label))],(r.kind.startsWith("DM_")||r.kind.startsWith("CKC_"))?recDeps(shared.relationships.data.edges.filter(e=>e.from===r.id).map(e=>e.to)).map(f=>field("Current context · "+f.label,f.value)):recDeps(shared.relationships.data.edges.filter(e=>e.from===r.id).map(e=>e.to)));
+ const base=(r:typeof records[number])=>row(r.id,r.title,r.kind,r.review,[field("Record revision",r.revision),field("State",r.state),...r.details.filter(d=>!["originId","targetSession","recordId"].includes(d.label))],(r.kind.startsWith("DM_")||r.kind.startsWith("CKC_")||r.kind.startsWith("POP_"))?recDeps(shared.relationships.data.edges.filter(e=>e.from===r.id).map(e=>e.to)).map(f=>field("Current context · "+f.label,f.value)):recDeps(shared.relationships.data.edges.filter(e=>e.from===r.id).map(e=>e.to)));
  // Generic fallback is explicit, never substitute generic output for an unavailable method projection.
  const supplied=input.brainstorm??input.kac??input.qic??input.ach??input.isc;
  if(supplied?.status==="unavailable")return null;
- if(!supplied){candidates.push(candidate("records","Saved record summary","CARDS",records.map(base),g.method==="DM"||g.method==="CKC"?[...commonLegend,"Intrusion assessment fields show saved pinned material revisions. Linked dependencies are current context only, not replacements for the saved assessment basis."]:commonLegend));return source;}
+ if(!supplied){candidates.push(candidate("records","Saved record summary","CARDS",records.map(base),g.method==="DM"||g.method==="CKC"||g.method==="POP"?[...commonLegend,"Intrusion assessment fields show saved pinned material revisions. Linked dependencies are current context only, not replacements for the saved assessment basis."]:commonLegend));return source;}
  const sb=input.brainstorm;
  if(sb?.status==="ready"){
   if(sb.session.id!==g.sessionId||sb.session.revision!==g.sourceRevision)return null;

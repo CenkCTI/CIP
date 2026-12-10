@@ -29,6 +29,6 @@ export const methods = {
  ISC:define("ISC","STRUCTURED_ANALYSIS",legacy.ISC,["SIGNPOST","OBSERVATION"]),
  DM:define("DM","INTRUSION_ANALYSIS",{title:"Diamond Model",purpose:"Examine adversary, infrastructure, capability and victim relationships.",output:"Diamond events, evidence, exact-reference pivot, assessed relationships, activity threads and groups."},["DM_EVENT","DM_FEATURE","DM_RELATION","DM_THREAD","DM_GROUP","DM_MEMBERSHIP"]),
  CKC:define("CKC","INTRUSION_ANALYSIS",{title:"Cyber Kill Chain",purpose:"Assess attack phases and opportunities for defensive intervention.",output:"Independent seven-phase assessments, timeline overlay, defensive action matrix and coverage gaps."},["CKC_PHASE_ASSESSMENT","CKC_ACTIVITY","CKC_CONTROL"]),
- POP:define("POP","INTRUSION_ANALYSIS",{title:"Pyramid of Pain",purpose:"Evaluate detection targets and adversary disruption opportunities.",output:"Shared saved records; detection tiers and coverage boards are not yet available."},[],true),
+ POP:define("POP","INTRUSION_ANALYSIS",{title:"Pyramid of Pain",purpose:"Evaluate detection targets and adversary disruption opportunities.",output:"Six-tier detection inventory, scoped coverage reviews, telemetry gaps and independent priority assessments."},["POP_DETECTION","POP_COVERAGE_REVIEW","POP_PRIORITY"]),
 } as const;
 export const methodAllowsEntry=(method:AnalyticalMethod,kind:string)=>methods[method].supportedEntryKinds.includes(kind);

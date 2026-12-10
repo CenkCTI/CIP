@@ -3,6 +3,9 @@ import { DiamondNetworkRecords } from "@/components/analysis/structured/diamond-
 import { DiamondNetworkBoard } from "@/components/analysis/structured/visual/diamond-network-board";
 import { projectNetwork } from "@/lib/analysis/structured/visual/diamond-network-projection";
 import { entryOptions } from "@/components/analysis/structured/session-tools";
+import { PyramidRecords } from "@/components/analysis/structured/pyramid-records";
+import { PyramidBoard } from "@/components/analysis/structured/visual/pyramid-board";
+import { projectPyramid } from "@/lib/analysis/structured/visual/pyramid-projection";
 import { KillChainRecords } from "@/components/analysis/structured/kill-chain-records";
 import { KillChainBoard } from "@/components/analysis/structured/visual/kill-chain-board";
 import { projectKillChain,chainComparison } from "@/lib/analysis/structured/visual/kill-chain-projection";
@@ -147,8 +150,10 @@ export default async function SessionPage({ params, searchParams }: {
         (typeof entry.data.reviewOn==="string"&&entry.data.reviewOn<=today)) reviewIds.add(entry.id);
     }
   }
+  if(session.method==="POP"){const today=new Date().toISOString().slice(0,10);for(const e of entries.filter(e=>e.kind.startsWith("POP_")))if(typeof e.data.reviewOn==="string"&&e.data.reviewOn<=today)reviewIds.add(e.id);}
   const projection=projectSession(session,entries,dependencies.error?null:current,reviewIds,
     Boolean(achWarnings.error||signpostWarnings.error||qic.error||(qicScope&&!qic.data)||("error" in assumptionResult&&assumptionResult.error)));
+  const pyramidData=session.method==="POP"?projectPyramid(session,entries,projection):undefined;
   const killChainData=session.method==="CKC"?projectKillChain(session,entries,projection):undefined;
   const comparisonId=z.uuid().safeParse(value(filters.compareChain));
   const compareList=killChainData&&workspace==="visual"?await supabase.from("structured_analysis_sessions").select("id,title",{count:"exact"}).eq("project_id",projectId).eq("method","CKC").neq("status","ARCHIVED").neq("id",sessionId).order("title").order("id").limit(100):{data:[],count:0,error:null};
@@ -218,7 +223,7 @@ export default async function SessionPage({ params, searchParams }: {
           envelope={envelope(session)} fixed={{op:"METADATA"}} />
       </details>
     </header>
-    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} diamondPanel={diamondData?<><DiamondBoard data={diamondData} links={recordLinks} recordsHref={modeLinks.records}/>{diamondNetwork&&<DiamondNetworkBoard data={diamondNetwork} links={recordLinks} writer={diamondWriter} recordsHref={modeLinks.records}/>}</>:undefined} killChainPanel={killChainData?<KillChainBoard data={killChainData} links={recordLinks} recordsHref={modeLinks.records} root={session.status==="ARCHIVED"?undefined:root} comparison={comparison} compareOptions={compareOptions} comparisonId={comparisonId.success?comparisonId.data:""} comparisonUnavailable={Boolean(compareList.error||value(filters.compareChain)&&!comparison)} comparisonTotal={compareList.count}/>:undefined} brainstorm={sbData} kac={kacData} kacFeedbackLinks={kacFeedbackLinks} qic={qicData} qicBase={root} ach={achData} achEndpoint={endpoint} isc={iscData} iscBase={root} iscEndpoint={endpoint} iscFeedbackLinks={iscFeedbackLinks}
+    <VisualWorkspace key={session.id} projection={projection} mode={workspace} modeLinks={modeLinks} recordLinks={recordLinks} diamondPanel={diamondData?<><DiamondBoard data={diamondData} links={recordLinks} recordsHref={modeLinks.records}/>{diamondNetwork&&<DiamondNetworkBoard data={diamondNetwork} links={recordLinks} writer={diamondWriter} recordsHref={modeLinks.records}/>}</>:undefined} killChainPanel={killChainData?<KillChainBoard data={killChainData} links={recordLinks} recordsHref={modeLinks.records} root={session.status==="ARCHIVED"?undefined:root} comparison={comparison} compareOptions={compareOptions} comparisonId={comparisonId.success?comparisonId.data:""} comparisonUnavailable={Boolean(compareList.error||value(filters.compareChain)&&!comparison)} comparisonTotal={compareList.count}/>:undefined} pyramidPanel={pyramidData?<PyramidBoard data={pyramidData} links={recordLinks} recordsHref={modeLinks.records} root={session.status==="ARCHIVED"?undefined:root}/>:undefined} brainstorm={sbData} kac={kacData} kacFeedbackLinks={kacFeedbackLinks} qic={qicData} qicBase={root} ach={achData} achEndpoint={endpoint} isc={iscData} iscBase={root} iscEndpoint={endpoint} iscFeedbackLinks={iscFeedbackLinks}
       materialPanel={<div className="min-w-0 space-y-3">
         <section className="card">
           <h2 className="font-semibold">Session material</h2>
@@ -238,6 +243,7 @@ export default async function SessionPage({ params, searchParams }: {
         {chosen.error && <p className="text-sm text-amber-300" role="alert">Selected material unavailable.</p>}
       </div>}
       recordsPanel={<div className="min-w-0 space-y-3">
+        {session.method==="POP" && <PyramidRecords tools={tools} selected={focused?.id??value(filters.record)}/>}
         {session.method==="CKC" && <KillChainRecords tools={tools} selected={focused?.id??value(filters.record)}/>}
         {session.method==="DM" && <><DiamondRecords tools={tools} hypotheses={diamondHypothesisOptions} selected={focused?.id}/><DiamondNetworkRecords tools={tools} selected={focused?.id}/></>}
         {session.method==="SB" && <BrainstormWorkspace tools={tools} mode={value(filters.mode)} sessions={linkedSessions}
