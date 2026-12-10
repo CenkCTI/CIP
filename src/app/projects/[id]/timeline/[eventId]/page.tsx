@@ -1,3 +1,4 @@
+import { SendToAnalysis } from "@/components/analysis/structured/send-to-analysis";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -225,6 +226,7 @@ export default async function TimelineEventPage({
               </p>
             ) : null}
           </div>
+          <SendToAnalysis projectId={id} type="TIMELINE_EVENT" recordId={eventId}/>
           <TimelineEventModal projectId={id} event={event as Row} />
         </div>
 

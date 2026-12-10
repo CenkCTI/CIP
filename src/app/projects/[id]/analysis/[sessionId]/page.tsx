@@ -93,6 +93,7 @@ export default async function SessionPage({ params, searchParams }: {
   const iscAssumptions=session.method==="ISC"?await supabase.from("structured_analysis_entries").select("id,data")
     .eq("project_id",projectId).eq("kind","ASSUMPTION").eq("archived",false).limit(150):{data:[],error:null};
   const materials=entries.filter(entry=>entry.kind==="MATERIAL");
+  const incomingMaterial=pickId.success&&pickType.success?materials.find(e=>e.data.type===pickType.data&&e.data.recordId===pickId.data):undefined;
   const linkedTerm=value(filters.linkedQ).slice(0,100).toLocaleLowerCase();
   const linkedType=z.enum(materialTypes).safeParse(filters.linkedType);
   const visibleMaterials=materials.filter(e=>(!linkedType.success || e.data.type===linkedType.data)
@@ -209,7 +210,7 @@ export default async function SessionPage({ params, searchParams }: {
       <p className="mt-2 whitespace-pre-wrap break-words text-sm text-stone-300">{session.question}</p>
       <Link className="mt-2 inline-block text-sm text-amber-300 underline" href={`/projects/${projectId}/judgments?session=${sessionId}`}>
         Create or link Analytical Judgment
-      </Link>
+      </Link> <Link className="text-sm text-amber-300 underline ml-3" href={base+"/integration?"+new URLSearchParams(session.method==="CKC"?{chain:sessionId}:session.method==="DM"?{diamond:sessionId}:session.method==="POP"?{pyramid:sessionId}:{}).toString()}>Unified Threat Analysis</Link>
       {Boolean(judgmentLinks.data?.length) && <ul className="mt-2 space-y-1 text-xs">
         {judgmentLinks.data?.map(item=><li key={item.judgment_id}><Link className="text-amber-300 underline"
           href={`/projects/${projectId}/judgments/${item.judgment_id}`}>{item.title}</Link> · {label(item.status)}</li>)}
@@ -240,6 +241,8 @@ export default async function SessionPage({ params, searchParams }: {
           </li>)}</ul>
         </section>
         <Picker tools={tools} filters={filters} choices={choices} picked={chosen.data as Material|null} />
+        {incomingMaterial&&<section className="card space-y-2"><h2 className="font-semibold">Continue with linked canonical material</h2><p className="text-xs">Existing reference reused; no canonical record duplicated. Select its entry in your model assessment.</p><div className="flex flex-wrap gap-3 text-xs"><Link className="text-amber-300 underline" href={root+"?workspace=records&record="+incomingMaterial.id}>Inspect material</Link><Link className="text-amber-300 underline" href={"/projects/"+projectId+"/judgments?session="+sessionId+"&finding="+incomingMaterial.id}>Link to Analytical Judgment</Link><Link className="text-amber-300 underline" href={root+"?workspace=records&feedback="+incomingMaterial.id+"#collection-feedback"}>Create Collection Requirement</Link>{session.method==="ACH"&&<Link className="text-amber-300 underline" href={root+"?workspace=records&achMaterial="+incomingMaterial.id+"#ach-new-evidence"}>Add to ACH Evidence</Link>}{session.method==="DM"&&<Link className="text-amber-300 underline" href="#diamond-records">Link material in Diamond assessment</Link>}{session.method==="CKC"&&<Link className="text-amber-300 underline" href="#kill-chain-records">Use material in phase assessment</Link>}{session.method==="POP"&&<Link className="text-amber-300 underline" href="#pyramid-records">Use material in detection assessment</Link>}</div></section>}
+        {session.method==="CKC"&&entries.some(e=>e.kind==="INTRUSION_LINK")&&<section className="card space-y-2"><h2 className="font-semibold">Cross-model links</h2><Link className="text-amber-300 underline" href={base+"/integration?chain="+sessionId}>Review links and matrix</Link><p className="text-xs">{entries.filter(e=>e.kind==="INTRUSION_LINK").length} saved cross-model links.</p>{entries.filter(e=>e.kind==="INTRUSION_LINK"&&e.id===focused?.id).map(e=><article className="text-xs" key={e.id} id={e.id}>{String(e.data.title)} · r{e.revision} <ArchiveEntry tools={tools} entry={e}/></article>)}</section>}
         {chosen.error && <p className="text-sm text-amber-300" role="alert">Selected material unavailable.</p>}
       </div>}
       recordsPanel={<div className="min-w-0 space-y-3">

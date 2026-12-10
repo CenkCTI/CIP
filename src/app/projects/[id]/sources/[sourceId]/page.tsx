@@ -1,3 +1,4 @@
+import { SendToAnalysis } from "@/components/analysis/structured/send-to-analysis";
 import { loadAnnotationQuality } from "@/lib/analysis/annotation-credibility/queries";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -286,6 +287,7 @@ export default async function SourceDetailPage({
   return (
     <>
       <div className="mx-auto mb-3 max-w-[1700px] px-3">
+        <SendToAnalysis projectId={context.projectId} type="SOURCE" recordId={sourceId}/>
         <SourceReliabilityPanel projectId={context.projectId} sourceId={sourceId} />
       </div>
       <SourceReaderWorkspace

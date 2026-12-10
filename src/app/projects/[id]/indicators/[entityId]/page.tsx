@@ -1,3 +1,4 @@
+import { SendToAnalysis } from "@/components/analysis/structured/send-to-analysis";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -149,6 +150,7 @@ export default async function IndicatorDetail({
       </nav>
 
       <IndicatorSummary row={indicator as Row} />
+      <SendToAnalysis projectId={id} type="INDICATOR" recordId={entityId}/>
       <IndicatorProvenance projectId={id} observations={observations} sources={sources} enrichmentResults={results} currentUserId={user.id} />
       <IndicatorEnrichment projectId={id} indicatorId={entityId} indicatorType={text(indicator.type)} providers={publicEnrichmentProviders()} runs={runs} results={results} sources={sources} />
 
