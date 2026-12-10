@@ -19,6 +19,11 @@ const GROUPS:[FusionGroupKind,string][]=[
  ["type","Record type"],["country","Country"]
 ];
 const Badge=({children}:{children:React.ReactNode})=><span className="rounded border border-stone-700/70 bg-[#181e22] px-2 py-0.5 text-[11px] text-stone-300">{children}</span>;
+const recordKey=(item:FusionInventoryItem)=>`${item.record_type}:${item.record_id}`;
+const readableText=(item:FusionInventoryItem)=>item.record_type==="ANNOTATION"
+ ? (typeof item.metadata?.comment==="string"&&item.metadata.comment.trim()?item.metadata.comment:item.summary||"")
+ : item.record_type==="SOURCE_CLAIM"?item.summary||item.preview_text||"":"";
+const canExpand=(item:FusionInventoryItem)=>item.record_type==="ANNOTATION"||item.record_type==="SOURCE_CLAIM";
 const fmt=(x:string)=>{const d=new Date(x);return Number.isNaN(d.getTime())?"—":d.toLocaleDateString();};
 export function FusionInventory({projectId,items,count,labels,filters,assignmentReady=true,focusedItem=null,annotationQuality,credibilityFilterUnavailable=false,attackFilterUnavailable=false}:{
  projectId:string;items:FusionInventoryItem[];count:number;labels:Labels;filters:FusionInventoryFilters;
@@ -27,6 +32,19 @@ export function FusionInventory({projectId,items,count,labels,filters,assignment
  assignmentReady?:boolean;focusedItem?:FusionInventoryItem|null
 }){
  const [selected,setSelected]=useState<FusionInventoryItem|null>(focusedItem);
+ const [expanded,setExpanded]=useState<Set<string>>(()=>new Set());
+ const readableItems=items.filter(canExpand);
+ const allExpanded=readableItems.length>0&&readableItems.every(item=>expanded.has(recordKey(item)));
+ const toggleRecord=(item:FusionInventoryItem)=>setExpanded(previous=>{
+  const next=new Set(previous);const key=recordKey(item);
+  if(next.has(key))next.delete(key);else next.add(key);
+  return next;
+ });
+ const toggleVisible=()=>setExpanded(previous=>{
+  const next=new Set(previous);
+  for(const item of readableItems){if(allExpanded)next.delete(recordKey(item));else next.add(recordKey(item));}
+  return next;
+ });
  const groups=groupInventory(items,filters.group,labels,filters.requirementScope??"direct");
  const totalPages=Math.max(1,Math.ceil(count/50));
  const pageUrl=(page:number)=>{
@@ -104,6 +122,10 @@ export function FusionInventory({projectId,items,count,labels,filters,assignment
     <div className="mt-3 flex gap-2"><button type="submit" className="citem-button">Apply filters</button>
       <Link href={`/projects/${projectId}/fusion?view=inventory`} className="citem-button-ghost">Reset</Link></div>
   </form>
+  {readableItems.length>0&&<div className="flex flex-wrap items-center justify-between gap-2">
+    <p className="text-xs text-stone-400">Quick reading · Expand notes inline without opening record details.</p>
+    <button type="button" className="citem-button-ghost" onClick={toggleVisible}>{allExpanded?"Collapse all notes":"Expand all notes"} ({readableItems.length})</button>
+  </div>}
   <div className="overflow-hidden rounded border border-stone-800 bg-[#111518]">
    {items.length===0?<p className="p-6 text-sm text-stone-500">No matching investigation records. Clear filters or create source material first.</p>:
      groups.map(group=><section key={group.key} className="border-b border-stone-800 last:border-b-0">
@@ -111,9 +133,13 @@ export function FusionInventory({projectId,items,count,labels,filters,assignment
          <h2 className="max-w-[75%] truncate text-sm font-medium text-amber-200" title={group.label}>{group.label}</h2>
          <Badge>{group.items.length} memberships on this page</Badge>
        </div>}
-       <div className="divide-y divide-stone-800/60">{group.items.map(item=><button key={item.record_type+item.record_id}
-         type="button" onClick={()=>setSelected(item)}
-         className="grid w-full grid-cols-[110px_minmax(0,1fr)_90px] items-center gap-3 px-4 py-3 text-left hover:bg-[#181e22] focus-visible:outline-2 focus-visible:outline-amber-400 sm:grid-cols-[130px_minmax(0,1fr)_150px_90px]">
+       <div className="divide-y divide-stone-800/60">{group.items.map(item=>{
+        const isExpanded=expanded.has(recordKey(item));
+        const note=readableText(item);
+        return <div key={recordKey(item)}>
+        <div className="flex items-center gap-1">
+        <button type="button" onClick={()=>setSelected(item)}
+         className="grid min-w-0 flex-1 grid-cols-[110px_minmax(0,1fr)_90px] items-center gap-3 px-4 py-3 text-left hover:bg-[#181e22] focus-visible:outline-2 focus-visible:outline-amber-400 sm:grid-cols-[130px_minmax(0,1fr)_150px_90px]">
         <span className="text-[11px] font-medium text-amber-300">{item.record_type.replaceAll("_"," ")}</span>
         <span className="min-w-0"><span className="block truncate text-sm text-stone-200">{item.title}</span>
          <span className="block truncate text-xs text-stone-500">{item.summary||item.preview_text||item.origin_kind}</span>
@@ -131,7 +157,19 @@ export function FusionInventory({projectId,items,count,labels,filters,assignment
           (labels.source[item.source_ids[0]]||"Source")+(item.source_ids.length>1?` +${item.source_ids.length-1}`:""):
           "Independent"}</span>
         <span className="text-right text-[11px] text-stone-500">{fmt(item.updated_at)}</span>
-       </button>)}</div>
+       </button>
+       {canExpand(item)&&<button type="button" onClick={()=>toggleRecord(item)} aria-expanded={isExpanded}
+        aria-label={`${isExpanded?"Collapse":"Expand"} ${item.record_type==="ANNOTATION"?"analyst note":"claim"}: ${item.title}`}
+        className="mr-2 shrink-0 rounded border border-stone-700 px-2 py-2 text-xs text-amber-300 hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-amber-400">
+         <span aria-hidden="true">{isExpanded?"▴":"▾"}</span><span className="ml-1 hidden sm:inline">{isExpanded?"Hide":"Read"}</span>
+       </button>}
+       </div>
+       {canExpand(item)&&isExpanded&&<div className="border-t border-stone-800/60 bg-[#181e22] px-4 py-4 sm:pl-[158px]">
+        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-amber-300">{item.record_type==="ANNOTATION"?"Analyst note":"Source claim"}</p>
+        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-stone-200">{note.trim()|| (item.record_type==="ANNOTATION"?"No analyst note recorded.":"No claim text recorded.")}</p>
+       </div>}
+       </div>;
+       })}</div>
      </section>)}
   </div>
   <div className="flex items-center justify-between text-xs text-stone-400">
