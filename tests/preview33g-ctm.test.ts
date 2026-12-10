@@ -19,6 +19,16 @@ describe("CTM intrusion reference contract",()=>{
    expect(()=>validatePortableSnapshot({...p,references:p.references.slice(1)})).toThrow("Incomplete or inconsistent");
   }
  });
+ it("omits absent optional review references and preserves typed review identities",()=>{
+  const b=intrusionHistoryFixtures()[0];if(b.kind!=="SESSION")throw Error("fixture");
+  const original=portableSnapshot(b);
+  expect(original.references.some(r=>r.path.endsWith("/sourceReview")||r.path.endsWith("/behaviorReview"))).toBe(false);
+  const reviewId="36000000-0000-4000-8000-000000009997";
+  const updated={...b,entries:b.entries.map(e=>e.kind==="DM_EVENT"?{...e,data:{...e.data,pins:(e.data.pins as Record<string,unknown>[]).map(p=>({...p,sourceReview:reviewId}))}}:e)};
+  const manifest=portableSnapshot(updated);
+  expect(manifest.references.filter(r=>r.path.endsWith("/sourceReview"))).toEqual([expect.objectContaining({namespace:"SOURCE_REVIEW",id:reviewId})]);
+  expect(manifest.references.some(r=>r.path.endsWith("/behaviorReview"))).toBe(false);
+ });
  it("rejects unknown kinds and retains cross-session endpoint and canonical references",()=>{
   const b=intrusionHistoryFixtures()[1];if(b.kind!=="SESSION")throw Error("fixture");
   const p=portableSnapshot(b);

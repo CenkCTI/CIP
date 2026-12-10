@@ -56,7 +56,7 @@ export function historyReferences(input:HistoryBundle):PortableReference[]{
   if(e.kind==="MATERIAL"||e.kind==="FEEDBACK"){add(k+"/recordId",canonical.parse(d.type),d.recordId);material(k+"/basis",d.basis);}
   if(d.pins!==undefined)for(const [j,pin] of diamondPinSet.parse(d.pins).entries()){
    const q=k+"/pins/"+j;add(q+"/id","ENTRY",pin.id,pin.revision);add(q+"/recordId",canonical.parse(pin.type),pin.recordId);
-   for(const [key,ns,v] of [["sourceReview","SOURCE_REVIEW",pin.sourceReview],["annotationReview","ANNOTATION_REVIEW",pin.annotationReview],["assertionReview","ASSERTION_REVIEW",pin.assertionReview],["behaviorReview","BEHAVIOR_REVIEW",pin.behaviorReview]])add(q+"/"+key,ns,v);
+   for(const [key,ns,v] of [["sourceReview","SOURCE_REVIEW",pin.sourceReview],["annotationReview","ANNOTATION_REVIEW",pin.annotationReview],["assertionReview","ASSERTION_REVIEW",pin.assertionReview],["behaviorReview","BEHAVIOR_REVIEW",pin.behaviorReview]] as const)add(q+"/"+key,ns,v);
   }
   for(const name of ["recordPins","witnessPins","timelinePins"]){const list=d[name];if(!Array.isArray(list))continue;list.forEach((item,j)=>{const q=k+"/"+name+"/"+j,v=obj(item);add(q+"/id","ENTRY",v.id,v.revision);add(q+"/sessionId","SESSION",v.sessionId);add(q+"/eventId","ENTRY",v.eventId);if(name==="timelinePins")add(q+"/recordId","TIMELINE_EVENT",v.recordId);});}
   if(d.hypothesis){const h=obj(d.hypothesis);add(k+"/hypothesis/id","HYPOTHESIS",h.id,h.revision);add(k+"/hypothesis/version","HYPOTHESIS_VERSION",h.version);}
