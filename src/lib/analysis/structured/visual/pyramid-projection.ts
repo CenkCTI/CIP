@@ -4,7 +4,7 @@ import type {VisualState} from "./projection";
 type Review="REQUIRED"|"UNKNOWN"|"NO_CHANGE_RECORDED"|"NOT_APPLICABLE";
 type Saved<T>={id:string;revision:number;data:T;review:Review};
 export type DetectionRow=Saved<DetectionData>&{coverage:Saved<CoverageData>|null;priority:Saved<PriorityData>|null};
-export type PyramidProjection={status:"ready";revision:number;rows:DetectionRow[];materialStates:Record<string,{revision:number;review:Review}>}|{status:"unavailable";message:string"};
+export type PyramidProjection={status:"ready";revision:number;rows:DetectionRow[];materialStates:Record<string,{revision:number;review:Review}>}|{status:"unavailable";message:string};
 export function projectPyramid(session:AnalysisSession,entries:readonly AnalysisEntry[],shared:VisualState):PyramidProjection{
  const unavailable={status:"unavailable" as const,message:"Detection assessment records unavailable. Use canonical Records."};
  if(session.method!=="POP"||shared.status==="unavailable"||shared.groups.projectId!==session.project_id||shared.groups.sessionId!==session.id||shared.groups.sourceRevision!==session.revision||entries.length>600)return unavailable;
