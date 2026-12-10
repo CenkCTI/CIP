@@ -264,6 +264,7 @@ export default async function SessionPage({ params, searchParams }: {
           assumptions={(iscAssumptions.data??[]).map(row=>({value:row.id,label:String(row.data.statement)}))}
           warnings={new Map((signpostWarnings.data??[]).map(row=>[row.id,{overdue:row.overdue,review_required:row.review_required}]))}
           unavailable={Boolean(signpostWarnings.error||iscAssumptions.error)} selected={focused?.id}/>}
+        {focused&&["DM_EVENT","DM_FEATURE","DM_RELATION","DM_THREAD","DM_GROUP","DM_MEMBERSHIP","CKC_PHASE_ASSESSMENT","CKC_ACTIVITY","CKC_CONTROL","POP_DETECTION","POP_COVERAGE_REVIEW","POP_PRIORITY","INTRUSION_LINK"].includes(focused.kind)&&<p className="card text-sm"><Link className="text-amber-300 underline" href={"/projects/"+projectId+"/judgments?session="+sessionId+"&finding="+focused.id}>Use selected assessment in Analytical Judgment</Link></p>}
         <SessionFindings tools={tools} selected={focused?.id}/>
         <SessionFeedback tools={tools} targets={feedbackTargets} current={current} initialOrigin={value(filters.feedback)}/>
         <SessionRelations tools={tools} candidates={candidates}/>
