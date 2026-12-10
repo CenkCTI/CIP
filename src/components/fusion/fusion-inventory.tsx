@@ -27,7 +27,7 @@ export function FusionInventory({projectId,items,count,labels,filters,assignment
  assignmentReady?:boolean;focusedItem?:FusionInventoryItem|null
 }){
  const [selected,setSelected]=useState<FusionInventoryItem|null>(focusedItem);
- const groups=groupInventory(items,filters.group,labels);
+ const groups=groupInventory(items,filters.group,labels,filters.requirementScope??"direct");
  const totalPages=Math.max(1,Math.ceil(count/50));
  const pageUrl=(page:number)=>{
   const p=new URLSearchParams();
@@ -79,8 +79,18 @@ export function FusionInventory({projectId,items,count,labels,filters,assignment
        <input name="source" defaultValue={filters.source} placeholder="Source identifier" className="mt-1 w-full rounded border border-stone-700 bg-[#101417] px-2 py-2 text-stone-100"/></label>
       <label className="text-xs text-stone-400">Gap UUID (optional)
        <input name="gap" defaultValue={filters.gap} placeholder="Gap identifier" className="mt-1 w-full rounded border border-stone-700 bg-[#101417] px-2 py-2 text-stone-100"/></label>
-      <label className="text-xs text-stone-400">Requirement UUID (optional)
-       <input name="requirement" defaultValue={filters.requirement} placeholder="Collection requirement" className="mt-1 w-full rounded border border-stone-700 bg-[#101417] px-2 py-2 text-stone-100"/></label>
+      <label className="text-xs text-stone-400">Collection requirement
+       <select name="requirement" defaultValue={filters.requirement} className="field mt-1">
+        <option value="">All requirements</option>
+        {filters.requirement && !labels.requirement[filters.requirement] && <option value={filters.requirement}>Selected requirement (unavailable)</option>}
+        {Object.entries(labels.requirement).map(([id,title])=><option key={id} value={id}>{title}</option>)}
+       </select></label>
+      <label className="text-xs text-stone-400">Requirement scope
+       <select name="requirementScope" defaultValue={filters.requirementScope??"direct"} className="field mt-1">
+        <option value="direct">Direct — passage or manual link</option>
+        <option value="inherited">Inherited — source-only association</option>
+        <option value="all">All — direct and inherited</option>
+       </select></label>
       <label className="text-xs text-stone-400">Country
        <select name="country" defaultValue={filters.country} className="mt-1 w-full rounded border border-stone-700 bg-[#101417] px-2 py-2 text-stone-100">
         <option value="">All countries</option>{countries.map(c=><option key={c.iso2} value={c.iso2}>{c.name}</option>)}
@@ -90,6 +100,7 @@ export function FusionInventory({projectId,items,count,labels,filters,assignment
          <option value="updated_at">Last updated</option><option value="created_at">Created</option><option value="title">Title</option>
        </select></label>
     </div>
+    <p className="mt-2 text-xs text-stone-500">Requirement scope applies to the requirement filter and grouping. Direct includes passage-linked extractions and explicit assignments; inherited excludes direct matches for the same requirement. Source-level links do not establish claim-level evidence.</p>
     <div className="mt-3 flex gap-2"><button type="submit" className="citem-button">Apply filters</button>
       <Link href={`/projects/${projectId}/fusion?view=inventory`} className="citem-button-ghost">Reset</Link></div>
   </form>
