@@ -53,5 +53,15 @@ describe("PREVIEW-3.3E detection semantics",()=>{
   const extra={...f.entries.find(e=>e.id===id(10))!,id:id(99)},duplicate=[...f.entries,extra];
   expect(projectPyramid(f.session,duplicate,projectSession(f.session,duplicate,f.current)).status).toBe("unavailable");
   expect(projectSession({...f.session,method:"CKC"},f.entries,f.current).status).toBe("unavailable");
+  const template=f.entries.find(e=>e.id===id(8))!,many=Array.from({length:201},(_,i)=>({...template,id:id(1000+i)})),bounded=[...f.entries.filter(e=>e.kind==="MATERIAL"),...many];
+  expect(projectPyramid(f.session,bounded,projectSession(f.session,bounded,f.current)).status).toBe("unavailable");
+ });
+ it("keeps due reviews and unavailable provenance out of current verification",()=>{
+  const f=pyramidFixture();
+  for(const current of [f.current,null]){
+   const d=projectPyramid(f.session,f.entries,projectSession(f.session,f.entries,current,new Set([id(8)])));
+   if(d.status!=="ready")throw Error("projection unavailable");
+   expect(effectiveCoverage(d.rows.find(r=>r.data.tier==="HASH")!)).toBe("REVIEW_REQUIRED");
+  }
  });
 });
