@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { requireOwnedProject } from "@/lib/projects/ownership";
 import { materialTypes } from "./schema";
+import { loadAnnotationQuality } from "@/lib/analysis/annotation-credibility/queries";
 
 type Context = Awaited<ReturnType<typeof requireOwnedProject>>;
 export type Search = Record<string, string | string[] | undefined>;
@@ -9,7 +10,8 @@ export const value = (input: unknown) => typeof input === "string" ? input : "";
 export const pageOf = (input: unknown) => Math.max(1, Math.min(500, Math.floor(Number(value(input)) || 1)));
 export const searchTerm = (input: unknown) => value(input).slice(0, 100).replace(/[(),.*%_\\]/g, " ").trim();
 
-export async function materialChoices({ supabase, projectId }: Context, options: Search) {
+export async function materialChoices(context: Context, options: Search) {
+  const {supabase,projectId}=context;
   const page = pageOf(options.materialPage);
   const family = z.enum(materialTypes).safeParse(options.type);
   const type = family.success ? family.data : "ANNOTATION";
@@ -56,16 +58,17 @@ export async function materialChoices({ supabase, projectId }: Context, options:
   const annotations = type === "ANNOTATION";
   const scoped = requirement.success;
   const table = scoped ? "fusion_inventory_requirement_scope_v1" : annotations ? "fusion_inventory_annotation_quality_v1" : "fusion_inventory_items";
-  const columns = "record_id,title,preview_text,source_id" + (annotations && !scoped ? ",annotation_credibility" : "");
+  const columns = "record_id,title,preview_text,source_id,source_ids" + (annotations && !scoped ? ",annotation_credibility" : "");
   let query = supabase.from(table).select(columns, { count: "exact" }).eq("project_id", projectId).eq("record_type", type);
   if (terms) query = query.or(`title.ilike.%${terms}%,preview_text.ilike.%${terms}%`);
   if (source.success) query = query.contains("source_ids", [source.data]);
   if (requirement.success) query = query.contains(scope === "all" ? "all_requirement_ids" : scope === "inherited" ? "inherited_requirement_ids" : "direct_requirement_ids", [requirement.data]);
-  const result = await query.order("record_id").range(offset, offset + pageSize - 1);
+  const result = await query.order("title").order("record_id").range(offset, offset + pageSize - 1);
   const rows = result.data as unknown as {
-    record_id: string; title: string; preview_text: string | null; source_id: string | null; annotation_credibility?: number
+    record_id: string; title: string; preview_text: string | null; source_id: string | null; source_ids?: string[]; annotation_credibility?: number
   }[] | null;
+  const quality=annotations&&scoped&&!result.error?await loadAnnotationQuality(context,(rows??[]).map(row=>row.record_id)):null;
   return { ...facets, type, page, count: result.count, error: result.error, items: (rows ?? []).map(row => ({
-    id: row.record_id, title: row.title, preview: row.preview_text?.slice(0, 280) ?? "", source: row.source_id ?? "", grade: row.annotation_credibility ?? null,
+    id: row.record_id, title: row.title, preview: row.preview_text?.slice(0, 280) ?? "", source: row.source_id ?? row.source_ids?.[0] ?? "", grade: row.annotation_credibility ?? quality?.[row.record_id]?.credibility ?? null,
   })) };
 }
