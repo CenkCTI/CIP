@@ -7,7 +7,7 @@ import { loadJudgmentVisual } from "@/lib/analysis/structured/visual/judgment-vi
 import { judgmentChoices } from "@/lib/analysis/structured/judgment-queries";
 import { pageOf, type Search } from "@/lib/analysis/structured/queries";
 import { label } from "@/lib/analysis/structured/schema";
-import type { Judgment, JudgmentBasis } from "@/lib/analysis/structured/judgments";
+import { judgmentEditHref, judgmentEditRequested, type Judgment, type JudgmentBasis } from "@/lib/analysis/structured/judgments";
 import { JudgmentBasisList, JudgmentEditor } from "@/components/analysis/structured/judgment-editor";
 
 export default async function JudgmentDetail({params,searchParams}:{params:Promise<{id:string;judgmentId:string}>;searchParams:Promise<Search>}) {
@@ -37,7 +37,8 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
   const basis=await supabase.from(historic?"structured_judgment_basis":"structured_judgment_dependencies_v1").select("*")
     .eq("project_id",projectId).eq("judgment_id",judgmentId).eq("version_id",shown.id).order("role").order("record_id").limit(180);
   const basisRows=(basis.data??[]) as JudgmentBasis[];
-  const mode=filters.workspace==="records"||filters.attach?"records":filters.workspace==="history"?"history":filters.workspace==="output"?"output":"visual";
+  const editing=judgmentEditRequested(filters.edit,historic);
+  const mode=editing||filters.workspace==="records"||filters.attach?"records":filters.workspace==="history"?"history":filters.workspace==="output"?"output":"visual";
   const nav:JudgmentNavigation={base:root,mode,page,total:history.count??0,version:shown.id,compare:typeof filters.compare==="string"?filters.compare:"",context:typeof filters.contextSession==="string"?filters.contextSession:""};
   const liveHistoric=historic&&mode!=="records"&&!basis.error?await supabase.from("structured_judgment_dependencies_v1").select("*").eq("project_id",projectId).eq("judgment_id",judgmentId).eq("version_id",shown.id).limit(180):null;
   const liveById=new Map((liveHistoric?.error?[]:liveHistoric?.data??[]).map(r=>[r.id,r.current_binding]));
@@ -50,7 +51,10 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
     <header className="card">
       <Link className="text-sm text-amber-300 underline" href={`/projects/${projectId}/judgments`}>Analytical Judgments</Link>
       <p className="citem-label mt-2">{label(shown.status)} · Revision {shown.revision} {historic&&"· Historical"}</p>
-      <h1 className="mt-1 break-words text-2xl font-semibold">{shown.title}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h1 className="mt-1 min-w-0 flex-1 break-words text-2xl font-semibold">{shown.title}</h1>
+        {!historic&&<Link className="citem-button-ghost shrink-0" href={judgmentEditHref(projectId,judgmentId)}>Edit judgment</Link>}
+      </div>
       {saved.review_required&&!historic&&<p className="mt-2 font-semibold text-amber-300">Review Required</p>}
       {historic&&<Link className="text-sm text-amber-300 underline" href={root}>Open current judgment</Link>}
     </header>
@@ -58,6 +62,11 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
     <nav aria-label="Judgment workspace modes" className="card flex flex-wrap gap-2">{([["visual","Visual"],["records","Table / Records"],["output","Output"],["history","History"]] as const).map(([m,title])=><Link className="citem-button-ghost" aria-current={mode===m?"page":undefined} key={m} href={root+"?"+new URLSearchParams({workspace:m,...(historic?{version:shown.id}:{}),page:String(page)}).toString()}>{title}</Link>)}</nav>
     {visual?<JudgmentVisual data={visual} nav={nav}/>:<div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,1fr)]">
       <div className="min-w-0 space-y-3">
+        {!historic&&choices&&!basis.error&&<details id="edit-judgment" className="card scroll-mt-4" open={editing||Boolean(toAttach)}>
+          <summary className="cursor-pointer font-semibold">{toAttach?"Attach session to this judgment":"Edit judgment / revise"}</summary>
+          <div className="mt-3"><JudgmentEditor projectId={projectId} judgment={editable} key={`${saved.id}:${toAttach??""}`}
+            choices={{...choices,replacements:choices.replacements.filter(item=>item.value!==judgmentId)}} basis={basisRows}/></div>
+        </details>}
         <article className="card space-y-3">
           <h2 className="font-semibold">Analytical judgment</h2>
           {([
@@ -71,12 +80,8 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
           {shown.data.replacementId&&<Link className="text-sm text-amber-300 underline"
             href={`/projects/${projectId}/judgments/${shown.data.replacementId}`}>Replacement judgment</Link>}
         </article>
-        {!historic&&choices&&!basis.error&&<details className="card" open={Boolean(toAttach)}>
-          <summary className="cursor-pointer font-semibold">{toAttach?"Attach session to this judgment":"Reevaluate or revise"}</summary>
-          <div className="mt-3"><JudgmentEditor projectId={projectId} judgment={editable}
-            choices={{...choices,replacements:choices.replacements.filter(item=>item.value!==judgmentId)}} basis={basisRows}/></div>
-        </details>}
-        {!choices&&<p className="card text-amber-200" role="alert">Basis choices unavailable.</p>}
+        {!choices&&<p className="card text-amber-200" role="alert">Basis choices unavailable. Editing is disabled until the choices can be loaded.</p>}
+        {!historic&&basis.error&&<p className="card text-amber-200" role="alert">Current basis unavailable. Editing is disabled to protect existing links.</p>}
       </div>
       <aside className="min-w-0 space-y-3">
         <section className="card space-y-2">
