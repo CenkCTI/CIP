@@ -7,7 +7,7 @@ import { loadJudgmentVisual } from "@/lib/analysis/structured/visual/judgment-vi
 import { judgmentChoices } from "@/lib/analysis/structured/judgment-queries";
 import { pageOf, type Search } from "@/lib/analysis/structured/queries";
 import { label } from "@/lib/analysis/structured/schema";
-import type { Judgment, JudgmentBasis } from "@/lib/analysis/structured/judgments";
+import { judgmentEditHref, judgmentEditRequested, type Judgment, type JudgmentBasis } from "@/lib/analysis/structured/judgments";
 import { JudgmentBasisList, JudgmentEditor } from "@/components/analysis/structured/judgment-editor";
 
 export default async function JudgmentDetail({params,searchParams}:{params:Promise<{id:string;judgmentId:string}>;searchParams:Promise<Search>}) {
@@ -37,7 +37,7 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
   const basis=await supabase.from(historic?"structured_judgment_basis":"structured_judgment_dependencies_v1").select("*")
     .eq("project_id",projectId).eq("judgment_id",judgmentId).eq("version_id",shown.id).order("role").order("record_id").limit(180);
   const basisRows=(basis.data??[]) as JudgmentBasis[];
-  const editing=filters.edit==="1"&&!historic;
+  const editing=judgmentEditRequested(filters.edit,historic);
   const mode=editing||filters.workspace==="records"||filters.attach?"records":filters.workspace==="history"?"history":filters.workspace==="output"?"output":"visual";
   const nav:JudgmentNavigation={base:root,mode,page,total:history.count??0,version:shown.id,compare:typeof filters.compare==="string"?filters.compare:"",context:typeof filters.contextSession==="string"?filters.contextSession:""};
   const liveHistoric=historic&&mode!=="records"&&!basis.error?await supabase.from("structured_judgment_dependencies_v1").select("*").eq("project_id",projectId).eq("judgment_id",judgmentId).eq("version_id",shown.id).limit(180):null;
@@ -53,7 +53,7 @@ export default async function JudgmentDetail({params,searchParams}:{params:Promi
       <p className="citem-label mt-2">{label(shown.status)} · Revision {shown.revision} {historic&&"· Historical"}</p>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h1 className="mt-1 min-w-0 flex-1 break-words text-2xl font-semibold">{shown.title}</h1>
-        {!historic&&<Link className="citem-button-ghost shrink-0" href={`${root}?workspace=records&edit=1#edit-judgment`}>Edit judgment</Link>}
+        {!historic&&<Link className="citem-button-ghost shrink-0" href={judgmentEditHref(projectId,judgmentId)}>Edit judgment</Link>}
       </div>
       {saved.review_required&&!historic&&<p className="mt-2 font-semibold text-amber-300">Review Required</p>}
       {historic&&<Link className="text-sm text-amber-300 underline" href={root}>Open current judgment</Link>}
