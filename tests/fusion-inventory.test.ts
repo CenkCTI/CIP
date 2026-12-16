@@ -36,3 +36,18 @@ describe("Fusion canonical inventory",()=>{
   expect(inventoryDetailUrl("p",i)).toBe("/projects/p/sources/s1?annotation=a");
  });
 });
+
+describe("Requirement association scope",()=>{
+ const record={...item("scoped",["s1"]),requirement_ids:["ir1","ir2"],assigned_requirement_ids:["ir3"],
+  direct_requirement_ids:["ir1","ir3"],inherited_requirement_ids:["ir2"],all_requirement_ids:["ir1","ir2","ir3"]};
+ it("defaults to precise passage/manual links, without source-wide inflation",()=>{
+  expect(groupInventory([record],"requirement").map(g=>g.key)).toEqual(["requirement:ir1","requirement:ir3"]);
+ });
+ it("shows inherited-only and combined memberships without duplication",()=>{
+  expect(groupInventory([record],"requirement",undefined,"inherited").map(g=>g.key)).toEqual(["requirement:ir2"]);
+  expect(groupInventory([record],"requirement",undefined,"all").map(g=>g.key)).toEqual(["requirement:ir1","requirement:ir2","requirement:ir3"]);
+ });
+ it("does not mistake legacy source provenance for direct evidence",()=>{
+  expect(groupInventory([{...item("legacy",["s1"]),requirement_ids:["ir2"]}],"requirement")[0].key).toBe("unlinked");
+ });
+});

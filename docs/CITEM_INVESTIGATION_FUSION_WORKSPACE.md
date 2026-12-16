@@ -118,3 +118,16 @@ When embedded, the Source Reader hides its navigation back to Sources and the AI
 Implementation: src/lib/fusion/source-reader-data.ts, src/app/api/projects/[id]/fusion/processing/route.ts, src/components/fusion/fusion-inventory-processing.tsx, reused Source Reader and Processing components. Test: tests/fusion-inventory-processing.test.tsx plus existing Source Reader and Fusion regressions.
 
 **Remaining acceptance:** run a signed-in browser test of PDF text highlights, region annotations, Process/Extract, mark processed, Timeline/IOC creation, source-claim linking and provenance/audit readback. No production deployment, main merge or AI Copilot reactivation has been authorized.
+
+
+## Requirement association scope (IR-focused analysis)
+
+Migration `202612100200_fusion_requirement_scope.sql` adds an authenticated, security-invoker, one-row-per-record view above the existing ATT&CK/annotation-quality inventory. It preserves canonical source provenance and manual assignments. Apply it after the existing migrations, before deploying the new IR filter.
+
+- **Direct (default):** explicit record assignments, annotation-to-IR links and the records extracted from those annotations; source-level IR links count as direct only on SOURCE records.
+- **Inherited:** source-derived requirement associations not already direct for the same record/IR.
+- **All:** the deduplicated union of both, preserving the previous broad matching semantics.
+
+The named requirement selector is scoped to the current investigation. The selected scope applies to server-side filters before the exact count and 50-row pagination, and to grouping on the current page. Existing country, source, gap, ATT&CK, credibility and type filters remain available. Missing scoped view fails closed rather than returning misleading broad results. Unrelated inventory queries still use their existing views and fallback paths. Popup canonical provenance remains separate from the scoped membership. No existing records, links, ratings or audit history are rewritten.
+
+Acceptance: with a source linked to IR-1 and IR-2, an annotation linked only to IR-1, and its claim, the claim matches IR-1 Direct, IR-2 Inherited, and either All. An explicit assignment of that claim to IR-2 moves that membership to Direct without creating another canonical record. Verify project isolation/RLS, combinations with ATT&CK and credibility, counts before pagination, and browser behavior. Run the existing Fusion/annotation tests and migration chain in a disposable database before production rollout.
