@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { tiptapDocSchema } from "@/lib/reports/schema";
+import { metadataSchema } from "@/lib/reports/publication";
 import { z } from "zod";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -22,6 +23,7 @@ const transfer = z
           .strict(),
       )
       .max(25),
+    metadata: metadataSchema.optional(),
     document: tiptapDocSchema.nullable(),
     remove: z.string().max(140).optional(),
   })
@@ -188,6 +190,7 @@ export async function POST(req: Request, ctx: Ctx) {
     selection: x.selection,
     document: x.document,
     link_items: x.link,
+    attributes: x.metadata ?? null,
     remove_key: x.remove ?? null,
   });
   if (error)
