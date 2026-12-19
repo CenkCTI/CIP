@@ -1,4 +1,5 @@
 "use client";
+import { DisseminationPreview } from "./dissemination-preview";
 
 import { AttackMatrixPicker } from "@/components/attack/attack-matrix-picker";
 import { FusionDocumentPicker } from "@/components/fusion/fusion-document-picker";
@@ -605,6 +606,11 @@ export function ReportEditor({
             <div hidden={panel !== "Settings"}>{management}</div>
           </div>
           <div hidden={panel !== "Export"}>
+            <DisseminationPreview
+              base={`/api/projects/${projectId}/reports/${s(report.id)}/export`}
+              flush={autosave.flush}
+              versions={versions}
+            />
             <Exports
               projectId={projectId}
               reportId={s(report.id)}
