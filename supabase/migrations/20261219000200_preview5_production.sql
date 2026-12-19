@@ -2,14 +2,14 @@
 create view public.report_materials_v1 with (security_invoker=true) as
 with items(project_id,kind,id,title,summary,stamp,details,scope_type,scope_id) as (
  select f.project_id,f.record_type::text,f.record_id,f.title::text,left(f.summary,2000),f.updated_at,
- jsonb_strip_nulls(jsonb_build_object('status',f.processing_state,'source',f.source_id,
+ jsonb_strip_nulls(jsonb_build_object('status',f.processing_state,'source',s.id,
  'publisher',s.publisher,'verification',s.verification_state,'sourceTitle',s.title,
  'published',s.published_at,'accessed',s.accessed_at,'sourceUpdated',s.updated_at,
  'url',case when s.url ~ '^https?://[^?@#[:space:]]+$' then s.url end,
  'page',a.page_number,'claim',c.claim_summary,'annotation',left(a.selected_text,1200))),
  f.record_type::text,f.record_id
  from public.fusion_inventory_requirement_scope_v1 f
- left join public.sources s on s.project_id=f.project_id and s.id=case when f.record_type='SOURCE' then f.record_id else f.source_id end
+ left join public.sources s on s.project_id=f.project_id and s.id=case when f.record_type='SOURCE' then f.record_id else coalesce(f.source_id,case when cardinality(f.source_ids)=1 then f.source_ids[1] end) end
  left join public.source_annotations a on a.project_id=f.project_id and f.record_type='ANNOTATION' and a.id=f.record_id
  left join public.source_claims c on c.project_id=f.project_id and f.record_type='SOURCE_CLAIM' and c.id=f.record_id
  where f.record_type not in ('INDICATOR','MITRE','TIMELINE_EVENT','EVIDENCE')
