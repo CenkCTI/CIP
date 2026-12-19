@@ -1,3 +1,5 @@
+import { readFigures } from "@/lib/reports/figure-png";
+import { FigureGallery } from "@/components/reports/figure-gallery";
 import { ReportPdfExportLink } from "@/components/reports/report-pdf-export-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -35,6 +37,7 @@ export default async function VersionPage({
     .eq("report_id", reportId)
     .eq("version_id", versionId)
     .maybeSingle();
+  const gallery = readFigures(production?.figures);
   return (
     <main className="mx-auto max-w-5xl">
       <Link
@@ -80,6 +83,10 @@ export default async function VersionPage({
           className="prose prose-invert mt-6"
           dangerouslySetInnerHTML={{ __html: tiptapToHtml(doc.data) }}
         />
+        {gallery.invalid && (
+          <p role="alert">Invalid figure data has been withheld.</p>
+        )}
+        <FigureGallery figures={gallery.figures} />
         <h2 className="mt-6 text-xl font-semibold">
           Referenced-record appendix
         </h2>
