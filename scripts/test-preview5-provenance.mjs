@@ -202,6 +202,95 @@ grant select on all tables in schema public to authenticated;
     ),
     "example.test",
   );
+  // Exercise the real review gate inside this disposable transaction.
+  await db.exec(`alter table report_versions add column version_status text default 'SAVED',add column published_at timestamptz,add column superseded_at timestamptz;
+  alter table reports add column authoritative_version_id uuid,add column published_at timestamptz;`);
+  const startPublish = legacy.indexOf(
+    "create function public.publish_report_version(",
+  );
+  await db.exec(
+    legacy.slice(startPublish, legacy.indexOf("end $$;", startPublish) + 7),
+  );
+  await db.exec(
+    "create table public.report_version_references(id uuid,project_id uuid,report_id uuid,report_version_id uuid)",
+  );
+  await db.exec(sql("20261219000300_preview5_review"));
+  const reviewedVersion = randomUUID();
+  await db.exec(`insert into report_versions(id,project_id,report_id,content_snapshot,confidence_snapshot)
+   values('${reviewedVersion}','${p}','${r}','{"type":"doc","content":[{"type":"paragraph"}]}','Moderate')`);
+  await login(owner);
+  const quality = () =>
+    val("read_report_quality_v1($1,$2,$3)", [p, r, reviewedVersion]);
+  const publish = (hash) =>
+    val("publish_reviewed_report_v1($1,$2,$3,$4)", [
+      p,
+      r,
+      reviewedVersion,
+      hash,
+    ]);
+  const decide = (hash, ids) =>
+    val(
+      "review_report_version_v1($1,$2,$3,$4,'APPROVE',$5,'Reviewed evidence')",
+      [p, r, reviewedVersion, hash, ids],
+    );
+  const started = performance.now();
+  for (let i = 0; i < 20; i++) await quality();
+  console.log(
+    "Review fixture 20 reads (ms)",
+    Math.round(performance.now() - started),
+  );
+  await db.exec("savepoint legacy_block");
+  const legacyQuality = await val("read_report_quality_v1($1,$2,$3)", [
+    p,
+    r,
+    old,
+  ]);
+  assert.ok(legacyQuality.findings.some((f) => f.severity === "BLOCK"));
+  await denied(
+    () =>
+      val(
+        "review_report_version_v1($1,$2,$3,$4,'APPROVE',array[]::text[],'review')",
+        [p, r, old, legacyQuality.fingerprint],
+      ),
+    "22023",
+  );
+  await db.exec("rollback to legacy_block");
+  const findings = await quality();
+  assert.ok(findings.findings.some((f) => f.severity === "REVIEW"));
+  await db.exec("savepoint gate");
+  await denied(() => publish(findings.fingerprint), "42501");
+  await db.exec("rollback to gate; savepoint acknowledgements");
+  await denied(() => decide(findings.fingerprint, []), "40001");
+  await db.exec("rollback to acknowledgements");
+  const approved = await decide(
+    findings.fingerprint,
+    findings.findings.filter((f) => f.severity === "REVIEW").map((f) => f.id),
+  );
+  assert.equal(approved.review.decision, "APPROVE");
+  await db.exec("savepoint direct");
+  await denied(
+    () => val("publish_report_version($1,$2,$3)", [p, r, reviewedVersion]),
+    "42501",
+  );
+  await db.exec("rollback to direct");
+  await db.exec("savepoint changed_basis; reset role");
+  await db.exec(
+    `update structured_judgment_revisions set revision=2 where id='${pin}'`,
+  );
+  await login(owner);
+  await db.exec("savepoint stale_publication");
+  await denied(() => publish(findings.fingerprint), "42501");
+  await db.exec("rollback to changed_basis");
+  await login(owner);
+  await publish(findings.fingerprint);
+  assert.equal((await quality()).status, "PUBLISHED");
+  await login(other);
+  await db.exec("savepoint foreign_review");
+  await denied(quality, "42501");
+  await db.exec("rollback to foreign_review; reset role");
+  console.log(
+    "PASS review gate, acknowledgements, publication and owner isolation",
+  );
   await db.exec("rollback");
   console.log(
     "PASS atomic production transfer, stale rollback, scoped snapshots",
