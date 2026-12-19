@@ -34,17 +34,19 @@
     "@tiptap/react": "^3.28.0",
     "@tiptap/starter-kit": "^3.28.0",
     "@xyflow/react": "^12.11.2",
+    "docx": "^9.18.0",
     "fast-xml-parser": "^5.10.1",
     "ipaddr.js": "^2.4.0",
+    "jszip": "^3.10.2",
     "next": "latest",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.4.296",
     "react": "latest",
     "react-dom": "latest",
     "server-only": "^0.0.1",
     "tailwindcss": "latest",
     "undici": "^7.29.0",
-    "zod": "^4.2.1",
-    "pdf-lib": "^1.17.1",
-    "pdfjs-dist": "^5.4.296"
+    "zod": "^4.2.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1",
