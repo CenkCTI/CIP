@@ -1,3 +1,5 @@
+import { validatedFigures, readFigures } from "@/lib/reports/figure-png";
+import { figuresSchema } from "@/lib/reports/visuals";
 import { requireUser } from "@/lib/auth";
 import { tiptapDocSchema } from "@/lib/reports/schema";
 import { metadataSchema } from "@/lib/reports/publication";
@@ -23,6 +25,7 @@ const transfer = z
           .strict(),
       )
       .max(25),
+    figures: figuresSchema.optional(),
     metadata: metadataSchema.optional(),
     document: tiptapDocSchema.nullable(),
     remove: z.string().max(140).optional(),
@@ -82,6 +85,53 @@ export async function GET(req: Request, ctx: Ctx) {
   if (!auth) return fail(404);
   const { db, p, r } = auth;
   const params = new URL(req.url).searchParams;
+  if (params.has("matrix")) {
+    const session = params.get("matrix"),
+      rev = Number(params.get("revision"));
+    if (
+      !uuid.safeParse(session).success ||
+      !session ||
+      !Number.isSafeInteger(rev)
+    )
+      return fail(400);
+    const { data: entries, error } = await db
+      .from("structured_analysis_entries")
+      .select("id,kind,revision,data")
+      .eq("project_id", p)
+      .eq("session_id", session)
+      .eq("archived", false)
+      .in("kind", ["ACH_HYPOTHESIS", "ACH_EVIDENCE", "ACH_CELL"])
+      .order("id")
+      .limit(801);
+    const { data: header } = await db
+      .from("structured_analysis_sessions")
+      .select("revision")
+      .eq("project_id", p)
+      .eq("id", session)
+      .maybeSingle();
+    if (error || !header || header.revision !== rev || entries.length > 800)
+      return fail(409);
+    return Response.json(
+      entries.map((x) => ({
+        ...x,
+        data: Object.fromEntries(
+          Object.entries(x.data).filter(([k]) =>
+            [
+              "title",
+              "statement",
+              "order",
+              "diagnosticity",
+              "memberId",
+              "hypothesisVersion",
+              "evidenceId",
+              "evidenceRevision",
+              "state",
+            ].includes(k),
+          ),
+        ),
+      })),
+    );
+  }
   if (params.get("state") === "1") {
     const [state, basis, irs, sources, sessions] = await Promise.all([
       db
@@ -111,12 +161,18 @@ export async function GET(req: Request, ctx: Ctx) {
         .limit(200),
     ]);
     if (state.error || basis.error || !basis.data) return fail(503);
+    const gallery = readFigures(state.data?.figures);
+    if (
+      gallery.invalid ||
+      !metadataSchema.safeParse(state.data?.metadata ?? {}).success
+    )
+      return fail(422);
     return Response.json({
       revision: 0,
       pins: {},
       metadata: {},
-      figures: [],
       ...state.data,
+      figures: gallery.figures,
       generation: basis.data.generation,
       irs: irs.data ?? [],
       sources: sources.data ?? [],
@@ -172,8 +228,22 @@ export async function POST(req: Request, ctx: Ctx) {
   const auth = await owned(ctx);
   if (!auth) return fail(404);
   const { db, p, r } = auth;
-  const raw = await req.text();
-  if (raw.length > 400000) return fail(413);
+  const reader = req.body?.getReader();
+  if (!reader) return fail(400);
+  const decoder = new TextDecoder();
+  let raw = "",
+    bytes = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    bytes += part.value.byteLength;
+    if (bytes > 4400000) {
+      await reader.cancel();
+      return fail(413);
+    }
+    raw += decoder.decode(part.value, { stream: true });
+  }
+  raw += decoder.decode();
   const parsed = transfer.safeParse(
     await Promise.resolve()
       .then(() => JSON.parse(raw))
@@ -181,6 +251,12 @@ export async function POST(req: Request, ctx: Ctx) {
   );
   if (!parsed.success) return fail(400);
   const x = parsed.data;
+  let images = null;
+  try {
+    if (x.figures) images = validatedFigures(x.figures);
+  } catch {
+    return fail(400);
+  }
   const { data, error } = await db.rpc("transfer_report_material_v1", {
     p,
     r,
@@ -190,6 +266,7 @@ export async function POST(req: Request, ctx: Ctx) {
     selection: x.selection,
     document: x.document,
     link_items: x.link,
+    images,
     attributes: x.metadata ?? null,
     remove_key: x.remove ?? null,
   });
