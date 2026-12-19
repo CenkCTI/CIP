@@ -99,3 +99,16 @@ New migration `20261219000200_preview5_production.sql` adds the material view, p
 Tests use a partial database fixture and mocked browser authentication/API responses. Full Supabase migration replay, authenticated end-to-end testing and repository-wide CI remain outstanding. The live database lacks the earlier frozen-output migration. Review and apply the dependency chain in staging first. No production migrations or data writes were performed.
 
 Citation markers use existing bold/italic text formatting and are renumbered through the explicit rebuild action. Manually styled numeric markers can be interpreted as citations. Figures appear after the document body. The PNG path accepts bounded non-interlaced RGB/RGBA images. Canvas/graph output is a selected edge diagram with a corresponding table. Existing export formats remain available. Full DOCX, external disclosure enforcement and publication quality checks are scheduled for later phases. The existing version form still uses the legacy save workflow. No merge or deployment was performed.
+
+
+## Phase 6 — Export and dissemination
+
+Added a shared document projection, A4 browser preview, PDF contents outline and editable DOCX output using docx 9.18 (MIT). Word output uses native paragraphs, headings, tables, headers, footers, page fields and embedded approved figures. PDF, HTML and Markdown remain available. Preview supports draft, selected and authoritative versions.
+
+The external profile removes links, UUIDs, email addresses, selected storage paths, internal metadata, reference appendices and figures. It defangs IPs and domain-like text. External downloads require a matching preview digest and explicit confirmation. Text still needs human review for sensitive prose and unfamiliar identifiers. External figures are currently excluded. No source is automatically approved for public disclosure.
+
+Changed files include `src/lib/reports/dissemination.ts`, `src/lib/reports/docx.ts`, the export route, PDF renderer, preview component, workspace styles, dependency manifests and `tests/report-dissemination.test.ts`.
+
+Verification passed for targeted TypeScript/ESLint, 13 Vitest tests and synthetic exports in all four formats for draft and selected version. Tests inspected editable Word XML and rejected unreviewed external downloads. Dependency audit reported zero vulnerabilities in the tested local installation.
+
+Browser pagination is approximate. Full authenticated E2E, full Supabase migration replay, large-table PDF pagination and repository-wide CI remain unverified. No production migration, deployment or merge was performed.
