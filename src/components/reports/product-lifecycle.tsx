@@ -1,11 +1,11 @@
 "use client";
 
+import { QualityReview } from "./quality-review";
 import { ReportPdfExportLink } from "@/components/reports/report-pdf-export-link";
 import Link from "next/link";
 import { useState } from "react";
 import {
   createReportVersion,
-  publishReportVersion,
   updateProductMetadata,
 } from "@/app/projects/[id]/reports/version-actions";
 import { requestAutosaveFlush } from "@/components/document-workspace/use-autosave";
@@ -178,27 +178,14 @@ export function ProductLifecycle({
                   {v.id === report.authoritative_version_id && (
                     <strong>Authoritative</strong>
                   )}
-                  {v.version_status === "SAVED" && (
-                    <button
-                      className="rounded border border-amber-400 px-3 py-1"
-                      type="button"
-                      onClick={() =>
-                        confirm(
-                          "Publishing creates an immutable intelligence record. Later edits require a new version. Continue?",
-                        ) &&
-                        act(
-                          publishReportVersion(
-                            projectId,
-                            String(report.id),
-                            String(v.id),
-                          ),
-                        )
-                      }
-                    >
-                      Publish Version
-                    </button>
-                  )}
                 </div>
+                {(!view || view === "History") && (
+                  <QualityReview
+                    project={projectId}
+                    report={String(report.id)}
+                    version={String(v.id)}
+                  />
+                )}
                 <p>{String(v.change_summary)}</p>
                 <p className="text-xs text-slate-400">
                   {String(v.product_type_snapshot)} ·{" "}
@@ -209,6 +196,24 @@ export function ProductLifecycle({
           )}
         </div>
       </section>
+      {view === "Review" && (
+        <section className="card">
+          <h2 className="text-xl font-semibold">Review saved versions</h2>
+          {versions.length === 0 && <p>No saved versions yet.</p>}
+          {versions
+            .filter((v) => v.version_status === "SAVED")
+            .map((v) => (
+              <div key={String(v.id)}>
+                <h3>Version {String(v.version_number)}</h3>
+                <QualityReview
+                  project={projectId}
+                  report={String(report.id)}
+                  version={String(v.id)}
+                />
+              </div>
+            ))}
+        </section>
+      )}
       <section hidden={!!view && view != "Review"} className="card">
         <h2 className="text-xl font-semibold">Change awareness</h2>
         <p className="text-sm text-slate-400">
