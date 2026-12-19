@@ -1,4 +1,5 @@
 "use client";
+import { PublicationControls } from "./publication-controls";
 import { useEffect, useRef, useState } from "react";
 import type { Editor, JSONContent } from "@tiptap/react";
 import { parseJsonDoc } from "@/lib/reports/schema";
@@ -253,6 +254,15 @@ function Picker({
       </div>
       {notice && <p role="alert">{notice}</p>}
       <fieldset disabled={busy} className="min-w-0">
+        {state && editor && (
+          <PublicationControls
+            state={state}
+            editor={editor}
+            commit={commit}
+            tell={tell}
+            selected={selected}
+          />
+        )}
         <div className="prod-grid">
           <div>
             <div className="prod-fields">
