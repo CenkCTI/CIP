@@ -1,0 +1,247 @@
+// Disposable PostgreSQL contract fixture. Run with @electric-sql/pglite installed locally.
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import { strict as assert } from "node:assert";
+import { randomUUID } from "node:crypto";
+// Optional --native runs on a private, disposable loopback instance. Never accept a database URL.
+async function startNative() {
+  const { Client } = await import("pg");
+  const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+  const { execFileSync } = await import("node:child_process");
+  const root = mkdtempSync("/tmp/preview5-");
+  const dir = root + "/data";
+  const run = (name, args) =>
+    execFileSync(name, ["-D", dir, ...args], { stdio: "pipe" });
+  const password = randomUUID();
+  const port = 50000 + Math.floor(Math.random() * 10000);
+  writeFileSync(root + "/pw", password + "\n", { mode: 0o600 });
+  run("initdb", [
+    "-U",
+    "fixture",
+    "--no-locale",
+    "-E",
+    "UTF8",
+    "-A",
+    "scram-sha-256",
+    "--pwfile=" + root + "/pw",
+  ]);
+  run("pg_ctl", [
+    "-l",
+    root + "/log",
+    "-o",
+    "-h 127.0.0.1 -k '' -p " + port,
+    "-w",
+    "start",
+  ]);
+  const connect = async () => {
+    const client = new Client({
+      host: "127.0.0.1",
+      password,
+      port,
+      user: "fixture",
+      database: "postgres",
+      ssl: false,
+      statement_timeout: 5000,
+    });
+    await client.connect();
+    return client;
+  };
+  const primary = await connect();
+  return {
+    query: primary.query.bind(primary),
+    exec: primary.query.bind(primary),
+    connect,
+    async close() {
+      await primary.end();
+      run("pg_ctl", ["-m", "immediate", "-w", "stop"]);
+      rmSync(root, { recursive: true });
+    },
+  };
+}
+const db = process.argv.includes("--native")
+  ? await startNative()
+  : new PGlite();
+
+const sql = (name) =>
+  readFileSync(
+    new URL("../supabase/migrations/" + name + ".sql", import.meta.url),
+    "utf8",
+  );
+const migration = sql("20261219000100_preview5_report_provenance");
+const legacy = sql("202607300022_phase2_1f_intelligence_products_versioning");
+const [owner, other, p, q, r, j, pin, s, out, old, bad] = Array.from(
+  { length: 11 },
+  randomUUID,
+);
+const val = async (expr, args = []) =>
+  (await db.query("select " + expr + " as value", args)).rows[0].value;
+const denied = (fn, code) => assert.rejects(fn, (e) => e.code === code);
+try {
+  await assert.rejects(db.exec(migration), /preview5_requires/);
+  await db.exec(`
+create role anon; create role authenticated; create role service_role;
+create schema auth;
+create function auth.uid() returns uuid language sql as $$select current_setting('fixture.uid')::uuid$$;
+create table projects(id uuid primary key,owner_id uuid);
+create function project_is_owned(uuid) returns boolean language sql security definer as $$select exists(select from public.projects where id=$1 and owner_id=auth.uid())$$;
+create table reports(project_id uuid,id uuid primary key,draft_revision bigint,lifecycle_status text,current_version_number int,title text,product_type text,content jsonb,unique(project_id,id));
+create table report_versions(id uuid primary key default gen_random_uuid(),project_id uuid,report_id uuid,version_number int,title_snapshot text,product_type_snapshot text,content_snapshot jsonb,executive_summary_snapshot text,key_judgments_snapshot text,confidence_snapshot text,intelligence_gaps_snapshot text,recommendations_snapshot text,change_summary text,created_by uuid,unique(project_id,report_id,id));
+create table report_references(id uuid,project_id uuid,report_id uuid);
+create table structured_judgment_revisions(project_id uuid,judgment_id uuid,id uuid,revision int,title text,status text,confidence text,question_id uuid,saved_at timestamptz,data jsonb,basis_hash text,unique(project_id,judgment_id,id));
+create table structured_judgment_basis(project_id uuid,judgment_id uuid,version_id uuid,role text,record_id uuid,binding jsonb);
+create table structured_analysis_sessions(project_id uuid,id uuid,revision int);
+create table structured_frozen_outputs(project_id uuid,session_id uuid,id uuid,source_kind text,source_revision int,source_token text,output_type text,renderer_version int,schema_version int,selection jsonb,content_fingerprint text,payload jsonb,created_at timestamptz);
+grant select on all tables in schema public to authenticated;
+insert into projects values('${p}','${owner}'),('${q}','${owner}');
+insert into reports values('${p}','${r}',2,'DRAFT',1,'Test','OTHER','{}');
+insert into report_versions(id,project_id,report_id) values('${old}','${p}','${r}');
+insert into structured_judgment_revisions values('${p}','${j}','${pin}',1,'Test','IN_REVIEW','LOW',null,now(),'{}','hash'),('${q}','${j}','${bad}',2,'Foreign','DRAFT',null,null,now(),'{}','hash');
+insert into structured_judgment_basis values('${p}','${j}','${pin}','LIMITATION',gen_random_uuid(),'{}');
+insert into structured_analysis_sessions values('${p}','${s}',3);
+insert into structured_frozen_outputs values('${p}','${s}','${out}','SESSION',2,'token','ACH',1,1,'{}','hash','{"contract":"citem.analytical-output.v1","captureMode":"FROZEN","outputId":"${out}","source":{"revision":2}}',now());
+`);
+  for (const name of ["guard_version_reference", "create_report_version"]) {
+    const start = legacy.indexOf("create function public." + name + "(");
+    assert(start >= 0);
+    await db.exec(
+      legacy.slice(
+        start,
+        legacy.indexOf("$$;", legacy.indexOf("$$", start) + 2) + 3,
+      ),
+    );
+  }
+  await db.exec(migration);
+  const login = (uid) =>
+    db.exec(`reset role; set fixture.uid='${uid}'; set role authenticated`);
+  const read = (v = null) => val("read_report_basis_v1($1,$2,$3)", [p, r, v]);
+  const change = (g, op, t, id = null, d = 2) =>
+    val("change_report_basis_v1($1,$2,$3,$4,$5,$6,$7,$8)", [
+      p,
+      r,
+      d,
+      g,
+      op,
+      t,
+      id,
+      id ? "CONTEXT" : null,
+    ]);
+  await login(owner);
+  assert.deepEqual(await read(old), { legacy: true });
+  await denied(() => change(0, "JUDGMENT", j, bad), "42501");
+  await denied(() => change(0, "JUDGMENT", j, pin, 1), "40001");
+  const first = await change(0, "JUDGMENT", j, pin);
+  assert.deepEqual(await change(0, "JUDGMENT", j, pin), first);
+  assert.equal(first.generation, 1);
+  await denied(() => change(0, "SESSION", s, out), "40001");
+  await change(1, "SESSION", s, out);
+  assert.equal(
+    (await read()).bindings.find((x) => x.kind === "SESSION").latestRevision,
+    3,
+  );
+  const save = (g) =>
+    val("(create_checked_report_version_v1($1,$2,2,$3,1,$4)).id", [
+      p,
+      r,
+      g,
+      JSON.stringify({
+        changeSummary: "v",
+        executiveSummary: "e",
+        keyJudgments: "k",
+        confidence: "c",
+        intelligenceGaps: "g",
+        recommendations: "r",
+      }),
+    ]);
+  await denied(() => save(1), "40001");
+  const version = await save(2);
+  await denied(() => save(2), "40001");
+  const frozen = await read(version);
+  assert.equal(frozen.bindings.length, 2);
+  assert.equal(
+    frozen.bindings.find((x) => x.judgment_id).snapshot.basis[0].role,
+    "LIMITATION",
+  );
+  await change(2, "UNLINK", first.bindingId);
+  assert.deepEqual(await read(version), frozen);
+  await denied(() => db.exec("delete from report_version_provenance"), "42501");
+  await login(other);
+  assert.equal(await read(), null);
+  assert.equal(
+    await val("(select count(*)::int from report_version_provenance)"),
+    0,
+  );
+  await denied(() => change(3, "JUDGMENT", j, pin), "42501");
+  await db.exec("reset role");
+  await denied(
+    () => db.exec("update report_version_provenance set bindings='[]'"),
+    "55000",
+  );
+  await db.exec(
+    `insert into report_references values(gen_random_uuid(),'${p}','${r}');delete from report_references;`,
+  );
+  await login(owner);
+  assert.equal((await read()).generation, 5);
+  await db.exec("reset role");
+  await db.exec(
+    "insert into structured_judgment_basis select '" +
+      p +
+      "','" +
+      j +
+      "','" +
+      pin +
+      "','SUPPORTING',gen_random_uuid(),jsonb_build_object('text',repeat('x',7700)) from generate_series(1,170)",
+  );
+  await login(owner);
+  await denied(() => change(5, "JUDGMENT", j, pin), "23514");
+  assert.equal((await read()).generation, 5);
+  await db.exec("reset role; set role anon");
+  await denied(() => read(), "42501");
+  await login(owner);
+  await change(5, "UNLINK", (await read()).bindings[0].id);
+  await db.exec("reset role; delete from structured_frozen_outputs;");
+  await login(owner);
+  assert.deepEqual(await read(version), frozen);
+  if (db.connect) {
+    const second = await db.connect();
+    try {
+      await second.query(`set fixture.uid='${owner}';set role authenticated`);
+      await db.exec("reset role; delete from structured_judgment_basis");
+      await login(owner);
+      const linked = await change(6, "JUDGMENT", j, pin);
+      await db.exec("begin");
+      await change(7, "UNLINK", linked.bindingId);
+      const pending = denied(
+        () =>
+          second.query(
+            "select create_checked_report_version_v1($1,$2,2,7,2,'{}')",
+            [p, r],
+          ),
+        "40001",
+      );
+      const blocked = await val(
+        "exists(select from pg_locks where pid=$1 and not granted)",
+        [second.processID],
+      );
+      if (!blocked) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        assert.equal(
+          await val(
+            "exists(select from pg_locks where pid=$1 and not granted)",
+            [second.processID],
+          ),
+          true,
+        );
+      }
+      await db.exec("commit");
+      await pending;
+      assert.equal((await read()).versionNumber, 2);
+
+      console.log("PASS concurrent unlink vs checked version");
+    } finally {
+      await second.end();
+    }
+  }
+  console.log("PASS preview5 provenance contract");
+} finally {
+  await db.close();
+}
