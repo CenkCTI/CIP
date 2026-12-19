@@ -310,3 +310,92 @@
 .pw .pw-grid > aside {
   scrollbar-gutter: stable;
 }
+.production-dialog {
+  margin: auto;
+  width: min(1140px, 96vw);
+  max-height: 92dvh;
+  background: #101914;
+  color: #e3ebe5;
+  border: 1px solid #536554;
+  border-radius: 12px;
+  padding: 18px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.production-dialog::backdrop {
+  background: #050a08cc;
+}
+.production-dialog :is(h2, h3, summary) {
+  color: #e5c785;
+  font-weight: 600;
+  cursor: pointer;
+  margin: 8px 0;
+}
+.production-dialog h2 {
+  font-size: 18px;
+}
+.production-dialog button {
+  padding: 6px 9px;
+  border: 1px solid #475447;
+  border-radius: 5px;
+  margin: 3px 0;
+  text-align: left;
+}
+.production-dialog button:hover {
+  background: #304434;
+}
+.production-dialog [role="alert"] {
+  position: sticky;
+  top: 0;
+  background: #4b251e;
+  color: #ffe4c1;
+  padding: 8px;
+  z-index: 2;
+}
+.prod-grid,
+.prod-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 10px 0;
+}
+.prod-fields :is(input:not([type="checkbox"]), select, textarea) {
+  display: block;
+  width: 100%;
+}
+.prod-item {
+  padding: 9px 0;
+  border-bottom: 1px solid #35443b;
+}
+.prod-item small {
+  display: block;
+  color: #a6c1b2;
+}
+.prod-preview {
+  overflow: auto;
+  max-height: 300px;
+  margin: 12px 0;
+}
+.prod-preview td {
+  border: 1px solid #425345;
+  padding: 6px;
+  min-width: 105px;
+  vertical-align: top;
+}
+.prod-preview tr:first-child {
+  color: #efcc91;
+  background: #233627;
+}
+@media (max-width: 760px) {
+  .prod-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .prod-grid > div:first-child {
+    max-height: 42dvh;
+    overflow: auto;
+  }
+  .production-dialog {
+    padding: 10px;
+  }
+}
