@@ -1,3 +1,4 @@
+import { outline } from "./dissemination";
 import type { Figure } from "./visuals";
 import React from "react";
 import {
@@ -406,6 +407,19 @@ export function BrandedReportPdf({
             `PAGE ${pageNumber} / ${totalPages}`
           }
         />
+        <SectionHeading styles={s} number="00" title="Contents" />
+        {outline(content as import("@tiptap/react").JSONContent).map((h, i) => (
+          <Text
+            key={i}
+            style={{
+              fontSize: 10,
+              marginLeft: (h.level - 1) * 12,
+              marginBottom: 4,
+            }}
+          >
+            {h.text}
+          </Text>
+        ))}
         <SectionHeading styles={s} number="00" title="Document information" />
         <View style={s.metaBox}>
           <View style={s.metaRow}>
