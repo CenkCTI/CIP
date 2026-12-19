@@ -73,3 +73,29 @@ Both passed. Native mode requires initdb and pg_ctl on PATH under a non-root acc
 - Isolated Chromium smoke passed at 1370×850 and 375×760 with real TipTap, autosave, CSS and synthetic data. Checked cursor continuity after toggles, heading append/jump, reference type selection, mobile overflow, preview and conflict-blocked navigation. Mocked navigation and server responses. No authenticated full-app E2E, full build, repository-wide CI, assistive technology or live export verification performed locally.
 
 **Known limitations and next phase.** Manual checks reset when the report closes or a heading changes. Search matches exact text within individual text nodes. Preview lists are bounded. Source coverage per section needs citation bindings. Templates, visual insertion and A4 preview remain in their later phases. Phase 3 requires approval before adding the unified IR-aware picker and transactional insertion/linking. The deployment prerequisite from Phase 1 remains open.
+
+
+## Phases 3–5 — Material transfer, publication and visuals
+
+### Phase 3
+Added a paginated project-scoped material picker with direct/inherited IR filters, source, status, confidence, method, date and text filters. Selections persist across pages. Insert, link and combined actions use a report lock and revision checks. Judgment revisions and frozen session outputs retain their pinned identity. IOC tables support display defanging, selected columns and CSV export. ATT&CK output distinguishes reviewed behavior from catalog entries.
+
+### Phase 4
+Added citation registration, first-use numbering, bibliography rebuilding and orphan checks. Source claims and annotations can reuse their source's bibliography identity. Added product metadata, manual TLP selection and seven editable English/Turkish outlines. TLP follows FIRST TLP 2.0 and grants no access rights. Snapshot metadata and figures are captured with each new version.
+
+### Phase 5
+Added attack-chain and selected graph diagrams, timeline tables and diagrams, KAC/QIC/ISC tables and ACH matrix rendering. ACH preserves all loaded evidence and hypothesis coordinates, labels missing cells and supports explicitly excluded evidence for sensitivity views. PNG upload/paste is bounded and decoded on the server, with ancillary metadata removed. Figure captions, alternative text, size, alignment and export inclusion are stored with version snapshots. PDF, HTML and Markdown include opted-in figures.
+
+### Changed files and database
+New migration `20261219000200_preview5_production.sql` adds the material view, production state, immutable version capture and transactional transfer RPC. Application changes are in `src/lib/reports`, `src/components/reports`, report page/API routes and `use-autosave.ts`. Tests are in `tests/production-*.test.tsx` and `scripts/test-preview5-provenance.mjs`.
+
+### Verification
+- Targeted TypeScript and ESLint passed. Vitest passed 11/11 across four files.
+- Disposable PostgreSQL 17.12 and PGlite contract tests passed, including stale transfer rollback, owner isolation, immutable snapshots and concurrent version rejection.
+- Chromium synthetic-data smoke tests passed on desktop and mobile, including IOC insertion, citation generation, visual insertion and autosave continuity.
+- Synthetic draft/version PDF, HTML and Markdown exports passed. PDF text and embedded image inspection confirmed Turkish text and figure inclusion settings.
+
+### Limitations and rollout
+Tests use a partial database fixture and mocked browser authentication/API responses. Full Supabase migration replay, authenticated end-to-end testing and repository-wide CI remain outstanding. The live database lacks the earlier frozen-output migration. Review and apply the dependency chain in staging first. No production migrations or data writes were performed.
+
+Citation markers use existing bold/italic text formatting and are renumbered through the explicit rebuild action. Manually styled numeric markers can be interpreted as citations. Figures appear after the document body. The PNG path accepts bounded non-interlaced RGB/RGBA images. Canvas/graph output is a selected edge diagram with a corresponding table. Existing export formats remain available. Full DOCX, external disclosure enforcement and publication quality checks are scheduled for later phases. The existing version form still uses the legacy save workflow. No merge or deployment was performed.
