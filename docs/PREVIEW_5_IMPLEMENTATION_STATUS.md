@@ -48,3 +48,28 @@ Both passed. Native mode requires initdb and pg_ctl on PATH under a non-root acc
 **Limitations and rollout.** The live schema lacks migration 101's frozen-output contract. The new migration stops before creating objects when that table is absent. Reconcile dependencies in staging and rerun against the complete migration chain before deployment. No automatic backfill. Disable new writes first on rollback and preserve snapshot readers. Legacy save clients benefit from automatic snapshots but do not send expected counters. Checked clients must flush autosave and submit the counters from the reviewed state. New reads expose revision differences, not a full dependency freshness audit. Legacy delete lock ordering and end-to-end autosave contention still need integration tests.
 
 **Deferred work and next phase.** Phase 2 workspace UI requires approval. Phase 3 owns the picker, combined document insertion and binding, and complete matrix handling beyond existing packet limits. No merge, production migration, deployment or publication approved.
+
+## Phase 2 · Production workspace UI
+
+**Scope and implementation.** One keyed report editor hosts the report navigator, H1–H3 jumps and validated section append, word count, text search, focus and read-only draft preview. Desktop rails collapse independently. Below 1000 px of workspace width, each rail opens in place with a document return control. The inspector groups material previews, legacy insertion and reference actions, metadata, review, history, exports and management. Confidence is labelled as the latest saved version's value. Editor and lifecycle states remain distinct.
+
+**Architecture decisions.** Keep the TipTap instance, autosave hook and version form mounted across panel switches. Flush before changing reports. Block failed or conflicted navigation. Use existing node types and renderers. Manual completion is session-only and keyed to the heading node. No analytical sufficiency inference. The existing lifecycle form still uses the legacy save RPC. Preview is a read-only document view, not a paginated export proof.
+
+**Changed files**
+- src/components/reports/report-editor.tsx
+- src/components/reports/analytical-references.tsx
+- src/components/reports/product-lifecycle.tsx
+- src/app/projects/[id]/reports/[reportId]/page.tsx
+- src/components/reports/report-navigator.tsx
+- src/components/reports/production-workspace.css
+- tests/report-production-workspace.test.tsx
+- docs/PREVIEW_5_IMPLEMENTATION_STATUS.md
+
+**Database and security.** No new migration or production write. Owner check precedes scoped reads. Read minimal fields for up to 100 recent report files and 50 judgments, sessions or claims per category. Current source selector retains its 200-row bound. Missing optional data or absent Phase 1 RPC does not block the original editor. Do not treat legacy counts as complete provenance. Material text is rendered as React text. New tabs use isolated opener behavior.
+
+**Verification and results.**
+- Targeted ESLint on all six changed TSX files and strict TypeScript for the report page, component dependencies and test passed. Partial local checkout with a declaration for the unrelated delete action and CSS import. Local lint used TypeScript 6 for compatibility. No dependency changes committed.
+- Vitest report-production-workspace.test.tsx passed 3/3. Covered retained editor and form state, manual checks, pinned revision warning, read-only toggle, conflict handling and successful navigation after flush.
+- Isolated Chromium smoke passed at 1370×850 and 375×760 with real TipTap, autosave, CSS and synthetic data. Checked cursor continuity after toggles, heading append/jump, reference type selection, mobile overflow, preview and conflict-blocked navigation. Mocked navigation and server responses. No authenticated full-app E2E, full build, repository-wide CI, assistive technology or live export verification performed locally.
+
+**Known limitations and next phase.** Manual checks reset when the report closes or a heading changes. Search matches exact text within individual text nodes. Preview lists are bounded. Source coverage per section needs citation bindings. Templates, visual insertion and A4 preview remain in their later phases. Phase 3 requires approval before adding the unified IR-aware picker and transactional insertion/linking. The deployment prerequisite from Phase 1 remains open.
