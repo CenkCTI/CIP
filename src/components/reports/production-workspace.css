@@ -399,3 +399,11 @@
     padding: 10px;
   }
 }
+.dissemination{position:fixed;inset:4vh 2vw auto auto;z-index:100;box-shadow:0 10px 40px #0009;max-width:96vw}
+.a4-preview{background:white;color:#18221c;width:min(210mm,100%);min-height:120mm;margin:1rem auto;padding:14mm;overflow-wrap:anywhere;box-sizing:border-box}
+.a4-preview.forest{background:#19261c;color:#eef6ed}
+.a4-preview.night{background:#101317;color:#f2f2f2}
+.a4-preview h1{font-size:2rem;font-weight:bold}
+.a4-preview h2,.a4-preview h3{font-size:1.3rem;font-weight:600;margin-top:1rem}
+.a4-preview table{width:100%;border-collapse:collapse;table-layout:fixed}
+.a4-preview td,.a4-preview th{border:1px solid #87958a;padding:4px}
