@@ -8,6 +8,7 @@ import {
 } from "@/lib/attack/editor-insert";
 import { ReportPdfExportLink } from "@/components/reports/report-pdf-export-link";
 
+import { MaterialPicker } from "./material-picker";
 import { ReportNavigator } from "./report-navigator";
 import { ProductLifecycle } from "./product-lifecycle";
 import "./production-workspace.css";
@@ -404,6 +405,18 @@ export function ReportEditor({
           <div hidden={preview}>
             <Toolbar editor={editor} />
             <div className="pw-row pw-tools">
+              <MaterialPicker
+                editor={editor}
+                projectId={projectId}
+                reportId={s(report.id)}
+                flush={autosave.flush}
+                revision={autosave.revision}
+                onCommit={(revision, doc) => {
+                  autosave.adopt(revision, (next) => next.content === doc);
+                  setContent(doc);
+                }}
+                refresh={() => router.refresh()}
+              />
               <AttackMatrixPicker
                 projectId={projectId}
                 mode="document"
