@@ -5,9 +5,9 @@ import { ReportPdfExportLink } from "@/components/reports/report-pdf-export-link
 import Link from "next/link";
 import { useState } from "react";
 import {
-  createReportVersion,
   updateProductMetadata,
 } from "@/app/projects/[id]/reports/version-actions";
+import { createCheckedReportVersion, readReportBasis } from "@/app/projects/[id]/reports/provenance-actions";
 import { requestAutosaveFlush } from "@/components/document-workspace/use-autosave";
 import { lifecycleStatuses, productTypes } from "@/lib/reports/versioning";
 type Row = Record<string, unknown>;
@@ -17,8 +17,10 @@ export function ProductLifecycle({
   versions,
   authoritativeVersion,
   view,
+  draftRevision,
 }: {
   view?: "Settings" | "Review" | "History";
+  draftRevision?: () => number;
   projectId: string;
   report: Row;
   versions: Row[];
@@ -32,6 +34,22 @@ export function ProductLifecycle({
     if (!saved) setMessage("Save the current report draft before continuing.");
     return saved;
   };
+  async function saveVersion(fd: FormData) {
+    if (!(await flushDraft()) || !draftRevision) return;
+    const draft = draftRevision();
+    const scope = { projectId, reportId: String(report.id) };
+    const basis = await readReportBasis(scope);
+    if (!basis.ok || Number(basis.basis.draft) !== draft) {
+      setMessage("Report basis changed. Reload and review before creating a version.");
+      return;
+    }
+    const result = await createCheckedReportVersion({
+      ...scope, draft, generation: Number(basis.basis.generation),
+      versionNumber: Number(basis.basis.versionNumber),
+      fields: Object.fromEntries(fd),
+    });
+    setMessage(result.ok ? `Version ${result.versionNumber} created.` : result.error);
+  }
   return (
     <div className="mt-6 space-y-6">
       <section hidden={!!view && view != "Settings"} className="card">
@@ -114,12 +132,7 @@ export function ProductLifecycle({
         </p>
         <form
           className="mt-3 grid gap-3"
-          action={async (fd) => {
-            if (await flushDraft())
-              await act(
-                createReportVersion(projectId, String(report.id), {}, fd),
-              );
-          }}
+          action={saveVersion}
         >
           {[
             ["changeSummary", "Change summary"],

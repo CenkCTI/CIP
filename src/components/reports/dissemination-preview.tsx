@@ -223,6 +223,9 @@ export function DisseminationPreview({
                       {k} · {v}
                     </p>
                   ))}
+                {Object.entries(result.model.assessment ?? {}).map(([label, value]) => (
+                  <section key={label}><h2>{label}</h2><p>{value}</p></section>
+                ))}
                 <h2>Contents</h2>
                 <Node node={result.model.content} />
                 <FigureGallery

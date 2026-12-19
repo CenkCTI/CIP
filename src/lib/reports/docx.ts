@@ -115,6 +115,10 @@ export async function renderDocx(model: DocumentModel) {
       pageBreakBefore: true,
       text: model.type + " · " + model.status,
     }),
+    ...Object.entries(model.assessment ?? {}).flatMap(([label, value]) => [
+      new Paragraph({ text: label, heading: HeadingLevel.HEADING_2 }),
+      new Paragraph(value),
+    ]),
     ...nodes(model.content),
   ];
   for (const [i, f] of model.figures.entries())
@@ -150,7 +154,10 @@ export async function renderDocx(model: DocumentModel) {
         ),
       );
     }
-  children.push(...model.references.map((r) => new Paragraph(r)));
+  if (model.references.length) {
+    children.push(new Paragraph({ text: "Referenced-record appendix", heading: HeadingLevel.HEADING_1 }));
+    children.push(...model.references.map((r) => new Paragraph(r)));
+  }
   const doc = new Document({
     creator: "CİTEM",
     title: model.title,

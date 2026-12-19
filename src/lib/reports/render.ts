@@ -129,7 +129,7 @@ function inlineMd(ns?: TNode[]) {
 function blockMd(n: TNode, depth = 0, ordered = false, index = 1): string {
   switch (n.type) {
     case "paragraph":
-      return inlineMd(n.content);
+      return inlineMd(n.content) + "\n\n";
     case "heading":
       return `${"#".repeat(Math.min(3, Math.max(1, Number(n.attrs?.level) || 1)))} ${inlineMd(n.content)}\n\n`;
     case "bulletList":

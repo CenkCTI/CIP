@@ -68,3 +68,18 @@ it("keeps undated events explicitly unknown", () => {
   expect(rows[1][0]).toBe("2025-02-01");
   expect(rows[2][0]).toBe("Unknown");
 });
+
+it("renders each SAT table with its method-specific fields", () => {
+  const cases: [string, string][] = [
+    ["ASSUMPTION", "statement"], ["QIC_DIMENSION", "dimension"],
+    ["SIGNPOST", "trigger"], ["FINDING", "limitations"], ["OBSERVATION", "observation"],
+  ];
+  for (const [kind, field] of cases) {
+    const rows = visualRows(kind, [{
+      kind, id: "fixture", token: "r1", title: "Synthetic", summary: null,
+      details: { [field]: "Reviewed sample" },
+    }]);
+    expect(rows[0]).toContain(field);
+    expect(rows[1]).toContain("Reviewed sample");
+  }
+});

@@ -602,6 +602,7 @@ export function ReportEditor({
               versions={versions}
               authoritativeVersion={authoritativeVersion}
               view={panel as "Settings" | "Review" | "History"}
+              draftRevision={autosave.revision}
             />
             <div hidden={panel !== "Settings"}>{management}</div>
           </div>

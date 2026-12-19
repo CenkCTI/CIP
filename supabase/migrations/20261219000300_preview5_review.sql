@@ -149,3 +149,8 @@ begin
 end $$;
 revoke all on function public.publish_reviewed_report_v1(uuid,uuid,uuid,text) from public,anon,authenticated,service_role;
 grant execute on function public.publish_reviewed_report_v1(uuid,uuid,uuid,text) to authenticated;
+
+-- Checked creation is the only supported client path after this migration.
+-- The security-definer wrapper retains permission to call the underlying RPC.
+revoke execute on function public.create_report_version(uuid,uuid,text,text,text,text,text,text)
+ from public,anon,authenticated,service_role;

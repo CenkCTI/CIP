@@ -1,5 +1,6 @@
 "use client";
 import { PublicationControls } from "./publication-controls";
+import { VisualControls } from "./visual-controls";
 import { useEffect, useRef, useState } from "react";
 import type { Editor, JSONContent } from "@tiptap/react";
 import { parseJsonDoc } from "@/lib/reports/schema";
@@ -261,6 +262,15 @@ function Picker({
             commit={commit}
             tell={tell}
             selected={selected}
+          />
+        )}
+        {state && (
+          <VisualControls
+            selected={selected}
+            state={state}
+            commit={commit}
+            tell={tell}
+            url={url}
           />
         )}
         <div className="prod-grid">

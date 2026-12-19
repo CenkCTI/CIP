@@ -122,7 +122,7 @@ export async function GET(
   }
   let assets = supabase
     .from(versioned ? "report_version_production" : "report_production")
-    .select("figures,metadata")
+    .select("figures,metadata,pins")
     .eq("project_id", id)
     .eq("report_id", reportId);
   if (versioned) assets = assets.eq("version_id", String(record.id));
@@ -140,6 +140,33 @@ export async function GET(
       { error: "Invalid report figures." },
       { status: 422 },
     );
+  }
+  if (versioned) {
+    const { data: provenance, error: provenanceError } = await supabase
+      .from("report_version_provenance")
+      .select("bindings")
+      .eq("project_id", id)
+      .eq("report_id", reportId)
+      .eq("version_id", String(record.id))
+      .maybeSingle();
+    if (provenanceError && !["PGRST205", "42P01"].includes(provenanceError.code))
+      return NextResponse.json({ error: "Unable to verify version provenance." }, { status: 503 });
+    const extra: Row[] = [];
+    for (const binding of (provenance?.bindings ?? []) as Row[]) {
+      const snapshot = (binding.snapshot ?? {}) as Row;
+      extra.push({
+        reference_type: snapshot.kind ?? "ANALYTICAL",
+        label_snapshot: snapshot.title ?? snapshot.outputType ?? "Analytical output",
+        source_updated_at: snapshot.savedAt,
+        state_snapshot: { revision: snapshot.revision, purpose: binding.purpose, status: snapshot.status },
+      });
+    }
+    for (const pin of Object.values(production?.pins ?? {}) as Row[])
+      extra.push({ reference_type: pin.kind, label_snapshot: pin.title,
+        source_updated_at: pin.stamp, state_snapshot: { revision: (pin.details as Row | undefined)?.revision } });
+    record = { ...record, report_version_references: [
+      ...((record.report_version_references ?? []) as Row[]), ...extra,
+    ] };
   }
   const appearanceParam = url.searchParams.get("appearance");
   if (
@@ -195,6 +222,7 @@ export async function GET(
     content: parsed.data as JSONContent,
     figures,
     references: versioned ? appendix(record) : [],
+    assessment: versioned ? Object.fromEntries(assessmentFields.map(([label, key]) => [label, String(record[key] ?? "Not provided")])) : undefined,
   };
   const model = projectDocument(rawModel, profile as Profile);
   const digest = createHash("sha256")

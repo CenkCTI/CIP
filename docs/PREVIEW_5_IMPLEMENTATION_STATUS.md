@@ -122,3 +122,9 @@ The review checks frozen reference and citation integrity, figure metadata and s
 Targeted TypeScript and ESLint passed. Six Vitest files passed with 14 tests. Disposable PostgreSQL and PGlite contract tests passed for review approval, owner isolation, publication bypass denial, changed review basis and existing transfer/concurrency checks. The review timing is a small synthetic fixture and does not establish production performance.
 
 Full Supabase migration replay, authenticated end-to-end testing and repository-wide CI remain outstanding. Stage the complete migration chain and updated clients together because legacy publication calls will lose permission. No production migration, deployment or merge was performed.
+
+## Phase 8 — Final acceptance and release readiness
+
+Fixed the npm lockfile and PostgreSQL CI setup, mounted visual controls, and routed version creation through the checked workflow. The proposed review migration revokes direct legacy creation and publication RPC access. Internal DOCX and version exports now include frozen analytical provenance.
+
+See [release readiness](PREVIEW_5_RELEASE_READINESS.md) for the 25-check traceability matrix, test evidence, and remaining staging blockers. Full repository migration replay passed on disposable PostgreSQL 16 with a Supabase-compatible fixture. Live inspection was read-only. The live schema lacks the frozen-output contract and its migration history differs from the repository. No production changes, merge or deployment were performed.

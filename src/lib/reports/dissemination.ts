@@ -11,6 +11,7 @@ export type DocumentModel = {
   content: JSONContent;
   figures: Figure[];
   references: string[];
+  assessment?: Record<string, string>;
   warnings: string[];
 };
 const uuid = /\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi;
@@ -71,6 +72,7 @@ export function projectDocument(
     content: visit(input.content),
     figures: [],
     references: [],
+    assessment: undefined,
     warnings,
   };
 }

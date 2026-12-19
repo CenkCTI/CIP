@@ -113,7 +113,7 @@ export async function createCheckedReportVersion(input: unknown) {
     g: x.generation,
     expected_number: x.versionNumber,
     fields: x.fields,
-  });
+  }).single();
   const saved = z
     .object({ id: idSchema, version_number: counter })
     .safeParse(data);
