@@ -72,13 +72,14 @@ jobs:
             else
               code=$?
               echo "${name}=failed (exit ${code})" | tee -a validation-logs/summary.txt
+              tail -n 120 "validation-logs/${name}.log"
               failed=1
             fi
           }
 
           run_check lint npm run lint
           run_check typecheck npm run typecheck
-          run_check test npm test
+          run_check test npm test -- --maxWorkers=2
           run_check build npm run build
           run_check phase2-2a-migration scripts/test-phase2-2a-migration.sh
           run_check phase2-2b-migration scripts/test-phase2-2b-migration.sh
