@@ -112,3 +112,13 @@ Changed files include `src/lib/reports/dissemination.ts`, `src/lib/reports/docx.
 Verification passed for targeted TypeScript/ESLint, 13 Vitest tests and synthetic exports in all four formats for draft and selected version. Tests inspected editable Word XML and rejected unreviewed external downloads. Dependency audit reported zero vulnerabilities in the tested local installation.
 
 Browser pagination is approximate. Full authenticated E2E, full Supabase migration replay, large-table PDF pagination and repository-wide CI remain unverified. No production migration, deployment or merge was performed.
+
+## Phase 7 — Quality review and publication gate
+
+Added a version-specific quality review with blocking integrity findings, advisory findings and an explicit analyst rationale. Approval is bound to the reviewed fingerprint. Publication recomputes the fingerprint and rejects changed or unapproved versions. The proposed migration removes authenticated access to the legacy publication RPC and exposes the reviewed publication wrapper.
+
+The review checks frozen reference and citation integrity, figure metadata and selected source revision changes. These checks do not establish analytical correctness or automatically authorize external disclosure. Review decisions are immutable and owner-scoped.
+
+Targeted TypeScript and ESLint passed. Six Vitest files passed with 14 tests. Disposable PostgreSQL and PGlite contract tests passed for review approval, owner isolation, publication bypass denial, changed review basis and existing transfer/concurrency checks. The review timing is a small synthetic fixture and does not establish production performance.
+
+Full Supabase migration replay, authenticated end-to-end testing and repository-wide CI remain outstanding. Stage the complete migration chain and updated clients together because legacy publication calls will lose permission. No production migration, deployment or merge was performed.
