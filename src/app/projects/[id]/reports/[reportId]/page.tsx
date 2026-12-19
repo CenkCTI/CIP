@@ -1,3 +1,4 @@
+import { readFigures } from "@/lib/reports/figure-png";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReportDeleteForm } from "@/components/reports/report-delete";
@@ -252,42 +253,54 @@ export default async function ReportPage({
         </div>
       </section>
     );
-  const [files, judgments, sessions, claims, basis] = await Promise.all([
-    supabase
-      .from("reports")
-      .select("id,title")
-      .eq("project_id", id)
-      .order("updated_at", { ascending: false })
-      .order("id")
-      .limit(100),
-    supabase
-      .from("structured_judgment_current_v1")
-      .select("judgment_id,title,status,confidence,revision,review_required")
-      .eq("project_id", id)
-      .order("saved_at", { ascending: false })
-      .limit(50),
-    supabase
-      .from("structured_analysis_sessions")
-      .select("id,title,method,status,revision")
-      .eq("project_id", id)
-      .order("updated_at", { ascending: false })
-      .limit(50),
-    supabase
-      .from("source_claims")
-      .select("id,claim_summary,claim_kind")
-      .eq("project_id", id)
-      .order("updated_at", { ascending: false })
-      .limit(50),
-    supabase.rpc("read_report_basis_v1", { p: id, r: reportId, v: null }),
-  ]);
+  const [files, judgments, sessions, claims, basis, production] =
+    await Promise.all([
+      supabase
+        .from("reports")
+        .select("id,title")
+        .eq("project_id", id)
+        .order("updated_at", { ascending: false })
+        .order("id")
+        .limit(100),
+      supabase
+        .from("structured_judgment_current_v1")
+        .select("judgment_id,title,status,confidence,revision,review_required")
+        .eq("project_id", id)
+        .order("saved_at", { ascending: false })
+        .limit(50),
+      supabase
+        .from("structured_analysis_sessions")
+        .select("id,title,method,status,revision")
+        .eq("project_id", id)
+        .order("updated_at", { ascending: false })
+        .limit(50),
+      supabase
+        .from("source_claims")
+        .select("id,claim_summary,claim_kind")
+        .eq("project_id", id)
+        .order("updated_at", { ascending: false })
+        .limit(50),
+      supabase.rpc("read_report_basis_v1", { p: id, r: reportId, v: null }),
+      supabase
+        .from("report_production")
+        .select("figures")
+        .eq("project_id", id)
+        .eq("report_id", reportId)
+        .maybeSingle(),
+    ]);
+  const gallery = readFigures(production.data?.figures);
   return (
     <section className="min-w-0">
       <h1 className="sr-only">Edit report</h1>
+      {gallery.invalid && (
+        <p role="alert">Invalid figure data has been withheld.</p>
+      )}
       <ReportEditor
         key={reportId}
         projectId={id}
         report={{ ...(report as Row), content: parsed.data }}
         insertables={insertables}
+        figures={gallery.figures}
         files={files.data}
         versions={versions ?? []}
         authoritativeVersion={authoritativeVersion}
