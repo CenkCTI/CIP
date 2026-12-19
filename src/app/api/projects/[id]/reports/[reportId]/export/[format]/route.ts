@@ -1,3 +1,11 @@
+import { createHash } from "node:crypto";
+import {
+  projectDocument,
+  outline,
+  type Profile,
+} from "@/lib/reports/dissemination";
+import { renderDocx } from "@/lib/reports/docx";
+import type { JSONContent } from "@tiptap/react";
 import { metadataSchema } from "@/lib/reports/publication";
 import { validatedFigures } from "@/lib/reports/figure-png";
 import React from "react";
@@ -133,13 +141,6 @@ export async function GET(
       { status: 422 },
     );
   }
-  const images = figures
-    .map((f, i) =>
-      f.include
-        ? `<figure style="text-align:${f.align}"><img width="${f.width}%" alt="${escapeHtml(f.alt)}" src="${f.data}"><figcaption>Figure ${i + 1} · ${escapeHtml(f.caption)} — ${escapeHtml(f.source)}</figcaption></figure>`
-        : "",
-    )
-    .join("");
   const appearanceParam = url.searchParams.get("appearance");
   if (
     format === "pdf" &&
@@ -163,13 +164,15 @@ export async function GET(
       { status: 422 },
     );
   const ext =
-    format === "md"
-      ? "md"
-      : format === "html"
-        ? "html"
-        : format === "pdf"
-          ? "pdf"
-          : "";
+    format === "docx"
+      ? "docx"
+      : format === "md"
+        ? "md"
+        : format === "html"
+          ? "html"
+          : format === "pdf"
+            ? "pdf"
+            : "";
   if (!ext)
     return NextResponse.json(
       { error: "Unsupported export format." },
@@ -181,28 +184,106 @@ export async function GET(
       { error: "Invalid product metadata." },
       { status: 422 },
     );
-  const marking = info.data.TLP ?? "";
-  const props = Object.entries(info.data)
+  const profile = url.searchParams.get("profile") ?? "internal";
+  if (profile !== "internal" && profile !== "external")
+    return NextResponse.json({ error: "Invalid profile." }, { status: 400 });
+  const rawModel = {
+    title: String(versioned ? record.title_snapshot : report.title),
+    type: String(versioned ? record.product_type_snapshot : report.type),
+    status: String(versioned ? record.version_status : report.status),
+    metadata: info.data,
+    content: parsed.data as JSONContent,
+    figures,
+    references: versioned ? appendix(record) : [],
+  };
+  const model = projectDocument(rawModel, profile as Profile);
+  const digest = createHash("sha256")
+    .update(
+      JSON.stringify({
+        model,
+        version: versioned ? record.id : report.draft_revision,
+      }),
+    )
+    .digest("hex");
+  if (url.searchParams.get("preview") === "1")
+    return NextResponse.json(
+      { model, digest, outline: outline(model.content) },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  if (
+    profile === "external" &&
+    (url.searchParams.get("reviewed") !== digest ||
+      url.searchParams.get("confirm") !== "yes")
+  )
+    return NextResponse.json(
+      { error: "Review the current external preview before downloading." },
+      { status: 409 },
+    );
+  const marking = model.metadata.TLP ?? "";
+  const props = Object.entries(model.metadata)
     .filter(([k, v]) => v && k !== "citationIndex")
     .map(([k, v]) => ({
       type: "paragraph",
       content: [{ type: "text", text: k + " · " + v }],
     }));
-  const doc = parsed.data as { type: string; content?: unknown[] };
-  const rendered = props.length
-    ? { ...doc, content: [...props, ...(doc.content ?? [])] }
-    : parsed.data;
+  const rendered = {
+    ...model.content,
+    content: [...props, ...(model.content.content ?? [])],
+  };
+  figures = model.figures;
+  const images = figures
+    .map((f, i) =>
+      f.include
+        ? `<figure style="text-align:${f.align}"><img width="${f.width}%" alt="${escapeHtml(f.alt)}" src="${f.data}"><figcaption>Figure ${i + 1} · ${escapeHtml(f.caption)} — ${escapeHtml(f.source)}</figcaption></figure>`
+        : "",
+    )
+    .join("");
   const stem = versioned
     ? `${String(record.title_snapshot)}-v${String(record.version_number)}`
     : String(record.title);
   const headers = {
     "Content-Disposition": `attachment; filename="${safeReportFilename(stem, ext)}"`,
   };
+  if (format === "docx") {
+    try {
+      const data = await renderDocx(model);
+      return new NextResponse(new Uint8Array(data), {
+        headers: {
+          ...headers,
+          "Content-Type":
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        },
+      });
+    } catch {
+      return NextResponse.json(
+        { error: "Unable to generate DOCX." },
+        { status: 500 },
+      );
+    }
+  }
+  if (profile === "external") {
+    // Use only projected fields for every format, including cover metadata.
+    record = {
+      title: model.title,
+      title_snapshot: model.title,
+      type: model.type,
+      product_type_snapshot: model.type,
+      status: model.status,
+      version_status: model.status,
+      version_number: versioned ? record.version_number : undefined,
+      created_at: "",
+      updated_at: "",
+      published_at: "",
+      created_by: "",
+      report_version_references: [],
+    };
+    versioned = false;
+  }
   if (format === "md")
     return new NextResponse(
       (versioned
         ? versionMarkdown(record, rendered)
-        : tiptapToMarkdown(rendered, String(report.title))) +
+        : tiptapToMarkdown(rendered, model.title)) +
         (images ? "\n\n" + images : ""),
       {
         headers: { ...headers, "Content-Type": "text/markdown; charset=utf-8" },
@@ -213,7 +294,7 @@ export async function GET(
       (versioned
         ? versionHtml(record, rendered)
         : standaloneHtml(rendered, {
-            title: String(report.title),
+            title: model.title,
             type: String(report.type),
             status: String(report.status),
             updated_at: String(report.updated_at ?? ""),
