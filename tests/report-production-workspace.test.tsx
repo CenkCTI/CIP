@@ -7,6 +7,9 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { ReportEditor } from "@/components/reports/report-editor";
+vi.mock("@/components/reports/quality-review", () => ({
+  QualityReview: () => null,
+}));
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/app/projects/[id]/reports/version-actions", () => ({
