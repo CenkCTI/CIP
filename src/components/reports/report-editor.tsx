@@ -8,6 +8,8 @@ import {
 } from "@/lib/attack/editor-insert";
 import { ReportPdfExportLink } from "@/components/reports/report-pdf-export-link";
 
+import { FigureGallery } from "./figure-gallery";
+import type { Figure } from "@/lib/reports/visuals";
 import { MaterialPicker } from "./material-picker";
 import { ReportNavigator } from "./report-navigator";
 import { ProductLifecycle } from "./product-lifecycle";
@@ -39,6 +41,7 @@ export function ReportEditor({
   projectId,
   report,
   insertables,
+  figures = [],
   files = null,
   versions = [],
   authoritativeVersion = null,
@@ -50,6 +53,7 @@ export function ReportEditor({
 }: {
   projectId: string;
   report: Row;
+  figures?: Figure[];
   files?: Row[] | null;
   versions?: Row[];
   authoritativeVersion?: Row | null;
@@ -459,6 +463,7 @@ export function ReportEditor({
           <div className="pw-scroll">
             <div className="mx-auto max-w-4xl">
               <EditorContent editor={editor} />
+              <FigureGallery figures={figures} />
             </div>
           </div>
         </section>
