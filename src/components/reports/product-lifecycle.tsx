@@ -35,8 +35,10 @@ export function ProductLifecycle({
   versions,
   authoritativeVersion,
   view,
+  draftRevision,
 }: {
   view?: "Settings" | "Review" | "History";
+  draftRevision: () => number;
   projectId: string;
   report: Row;
   versions: Row[];
@@ -109,7 +111,7 @@ export function ProductLifecycle({
           </button>
         </form>
         <p className="mt-2 text-sm text-slate-400">
-          Publication status:{" "}
+          Draft revision {draftRevision()} · Publication status:{" "}
           {authoritativeVersion
             ? `Version ${String(authoritativeVersion.version_number)} · ${String(authoritativeVersion.version_status)} · issued ${String(authoritativeVersion.published_at)}`
             : "No version has been issued"}
