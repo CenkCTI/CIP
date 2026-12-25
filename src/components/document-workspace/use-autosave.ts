@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type AutosaveStatus = "saved" | "dirty" | "saving" | "error" | "conflict";
+export type AutosaveStatus =
+  "saved" | "dirty" | "saving" | "error" | "conflict";
 
 type SaveResult = { revision: number };
 type FlushEvent = CustomEvent<{ promises: Promise<boolean>[] }>;
@@ -38,6 +39,7 @@ export function useAutosave<T>({
   const conflictRef = useRef(false);
   const inFlightRef = useRef<Promise<boolean> | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const accepted = useRef<((value: T) => boolean) | null>(null);
   const mountedRef = useRef(false);
   const [status, setStatus] = useState<AutosaveStatus>("saved");
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +58,10 @@ export function useAutosave<T>({
     }
 
     const request = (async () => {
-      while (!conflictRef.current && changeSeqRef.current !== savedSeqRef.current) {
+      while (
+        !conflictRef.current &&
+        changeSeqRef.current !== savedSeqRef.current
+      ) {
         const seq = changeSeqRef.current;
         const currentSnapshot = snapshotRef.current;
         const baseRevision = revisionRef.current;
@@ -68,7 +73,8 @@ export function useAutosave<T>({
           revisionRef.current = result.revision;
           savedSeqRef.current = seq;
         } catch (cause) {
-          const message = cause instanceof Error ? cause.message : "Autosave failed.";
+          const message =
+            cause instanceof Error ? cause.message : "Autosave failed.";
           setError(message);
           if (message === "EDIT_CONFLICT") {
             conflictRef.current = true;
@@ -96,6 +102,9 @@ export function useAutosave<T>({
       mountedRef.current = true;
       return;
     }
+    const matches = accepted.current;
+    accepted.current = null;
+    if (matches?.(snapshot)) return;
     changeSeqRef.current += 1;
     if (!conflictRef.current) setStatus("dirty");
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -144,5 +153,17 @@ export function useAutosave<T>({
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [status]);
 
-  return { status, error, flush, retry };
+  // Only for a server-committed document after a successful flush.
+  function adopt(revision: number, matches: (value: T) => boolean) {
+    revisionRef.current = revision;
+    accepted.current = matches;
+  }
+  return {
+    status,
+    error,
+    flush,
+    retry,
+    adopt,
+    revision: () => revisionRef.current,
+  };
 }

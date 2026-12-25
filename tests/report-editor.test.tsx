@@ -175,9 +175,9 @@ describe("ReportEditor autosave and insertion behavior", () => {
     await userEvent.click(screen.getByText("1.2.3.4"));
 
     expect(
-      screen.getByText(/content: Observed behavior details/i),
+      screen.getByText(/content: Observed behavior details/i, { selector: "p" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/value: 1\.2\.3\.4/i)).toBeInTheDocument();
+    expect(screen.getByText(/value: 1\.2\.3\.4/i, { selector: "p" })).toBeInTheDocument();
     expect(screen.getByText(/^Unsaved$/i)).toBeInTheDocument();
   });
 });
