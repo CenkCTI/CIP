@@ -161,6 +161,17 @@ export async function GET(req: Request, ctx: Ctx) {
         .limit(200),
     ]);
     if (state.error || basis.error || !basis.data) return fail(503);
+    // Never infer uniqueness from a truncated source list.
+    const catalog = params.has("resolveSources")
+      ? await db
+          .from("report_materials_v1")
+          .select("id,kind,title,details,token", { count: "exact" })
+          .eq("project_id", p)
+          .eq("kind", "SOURCE")
+          .limit(500)
+      : null;
+    const complete =
+      catalog && !catalog.error && catalog.count === catalog.data?.length;
     const gallery = readFigures(state.data?.figures);
     if (
       gallery.invalid ||
@@ -174,6 +185,8 @@ export async function GET(req: Request, ctx: Ctx) {
       ...state.data,
       figures: gallery.figures,
       generation: basis.data.generation,
+      versionNumber: basis.data.versionNumber,
+      ...(catalog ? { catalog: complete ? catalog.data : null } : {}),
       irs: irs.data ?? [],
       sources: sources.data ?? [],
       sessions: sessions.data ?? [],

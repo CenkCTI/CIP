@@ -202,3 +202,30 @@ describe("report export route", () => {
     }
   });
 });
+
+it("rejects a stale draft or figure revision before rendering",async()=>{
+ const {GET}=await import("@/app/api/projects/[id]/reports/[reportId]/export/[format]/route");
+ report={id:"r1",project_id:"p1",title:"Changed",type:"CTI",content:doc,draft_revision:5};
+ production={revision:8,figures:[],metadata:{},pins:{}};
+ const call=(query:string)=>GET(new Request("http://test?"+query),{params:Promise.resolve({id:"p1",reportId:"r1",format:"md"})});
+ expect((await call("revision=4&production=8")).status).toBe(409);
+ expect((await call("revision=5&production=7")).status).toBe(409);
+ expect((await call("revision=5&production=8")).status).toBe(200);
+});
+it("prints the issued snapshot once and keeps internal notes out of shared copies",async()=>{
+ const {GET}=await import("@/app/api/projects/[id]/reports/[reportId]/export/[format]/route");
+ const {para}=await import("@/lib/reports/production");
+ version={id:"v7",title_snapshot:"Test",version_number:7,version_status:"PUBLISHED",product_type_snapshot:"OTHER",published_at:"2026-12-01T10:00:00Z",created_by:"internal-owner",change_summary:"internal-note",executive_summary_snapshot:"Frozen assessment",content_snapshot:{...doc,content:[para("Durum: Taslak"),para("Yönetici özeti",2),para("Frozen assessment")]},report_version_references:[{label_snapshot:"private report"}]};
+ production={figures:[],metadata:{Language:"TR",TLP:"TLP:GREEN"},pins:{}};
+ const call=(query:string)=>GET(new Request("http://test?versionId=v7&"+query),{params:Promise.resolve({id:"p1",reportId:"r1",format:"html"})});
+ const html=await (await call("")).text();
+ expect(html).toContain("Yayımlandı");
+ expect(html).toContain("private report");
+ expect(html).toContain("TLP:GREEN");
+ expect(html.match(/Frozen assessment/g)).toHaveLength(1);
+ expect(html).not.toMatch(/internal-owner|internal-note|Taslak|OTHER/);
+ const {digest}=await (await call("profile=external&preview=1")).json();
+ const shared=await (await call("profile=external&confirm=yes&reviewed="+digest)).text();
+ expect(shared).toContain("Yayımlandı");
+ expect(shared).not.toMatch(/private report|Frozen judgment|internal-owner|internal-note|Taslak/);
+});
