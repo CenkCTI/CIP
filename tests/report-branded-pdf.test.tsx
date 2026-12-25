@@ -100,12 +100,12 @@ describe("CİTEM branded report PDF",()=>{
     expect(text[0].replace(/\s+/g,"")).toContain("CİTEM");
     expect(text[0]).toContain("APT28");
     const body=text.slice(1).join(" ");
-    expect(body).toContain("Document information");
+    expect(body).not.toContain("Analyst record ID");
     expect(body).toContain("Executive summary");
     expect(body).toContain("Intelligence gaps");
-    expect(body).toContain("Frozen report content");
+    expect(body).not.toContain("Frozen report content");
     expect(body).toContain("example.org");
-    expect(body).toContain("Referenced-record appendix");
+    expect(body).toContain("CERT Polska");
     expect(body).toContain("Polonya");
     expect(body).toContain("PAGE");
     expect(body).not.toContain("undefined");
@@ -127,3 +127,20 @@ describe("CİTEM branded report PDF",()=>{
     expect(pages[0]).toContain("WORKING / UNPUBLISHED COPY");
   },30000);
 });
+
+it("numbers the Turkish contents from real pages and preserves wide matrices",async()=>{
+ const {renderBrandedPdf}=await import("@/lib/reports/branded-pdf");
+ const {para,table}=await import("@/lib/reports/production");
+ const content={type:"doc",content:[para("Özet",2),para("Sonuç metni"),para("Matris",2),
+ table([["Kayıt","H1","H2","H3","H4","H5","H6"],...Array.from({length:18},(_,i)=>["Row"+i,"A","B","C","D","E","Last"+i])]),
+ para("Öneriler",2),para("Son paragraf")]};
+ const bytes=await renderBrandedPdf({record:{title:"Örnek",type:"CTI",status:"Taslak"},tr:true,versioned:false,content});
+ savePreview("citem-matrix-tr.pdf",bytes);
+ const pages=await extractText(bytes);
+ const combined=pages.join(" ");
+ const end=pages.findIndex(p=>p.includes("Son paragraf"))+1;
+ expect(combined).toContain("Last17");
+ expect(combined.match(/Kayıt/g)?.length).toBeGreaterThan(2);
+ expect(pages[1]).toMatch(new RegExp("Öneriler\\s+"+end+"\\b"));
+ expect(combined).not.toContain("No references");
+},15000);

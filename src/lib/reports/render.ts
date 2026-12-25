@@ -102,9 +102,9 @@ export function tiptapToHtml(doc: ReportDoc) {
 }
 export function standaloneHtml(
   doc: ReportDoc,
-  meta: { title: string; type: string; status: string; updated_at?: string },
+  meta: { title: string; type: string; status: string; updated_at?: string; language?: "tr"|"en" },
 ) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(meta.title)}</title><style>body{font-family:Inter,Arial,sans-serif;line-height:1.55;max-width:900px;margin:40px auto;color:#111827}table{border-collapse:collapse;width:100%}td,th{border:1px solid #cbd5e1;padding:6px;vertical-align:top}pre,code{background:#f1f5f9}pre{padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}blockquote{border-left:4px solid #38bdf8;margin-left:0;padding-left:16px;color:#475569}a{color:#0369a1}@media print{body{margin:0}}</style></head><body><h1>${escapeHtml(meta.title)}</h1><p><strong>Type:</strong> ${escapeHtml(meta.type)} · <strong>Status:</strong> ${escapeHtml(meta.status)}</p>${tiptapToHtml(doc)}</body></html>`;
+  return `<!doctype html><html lang="${meta.language??"en"}"><head><meta charset="utf-8"><title>${escapeHtml(meta.title)}</title><style>body{font-family:Inter,Arial,sans-serif;line-height:1.55;max-width:900px;margin:40px auto;color:#111827}table{border-collapse:collapse;width:100%}td,th{border:1px solid #cbd5e1;padding:6px;vertical-align:top}pre,code{background:#f1f5f9}pre{padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}blockquote{border-left:4px solid #38bdf8;margin-left:0;padding-left:16px;color:#475569}a{color:#0369a1}@media print{body{margin:0}}</style></head><body><h1>${escapeHtml(meta.title)}</h1><p><strong>${meta.language==="tr"?"Tür":"Type"}:</strong> ${escapeHtml(meta.type)} · <strong>${meta.language==="tr"?"Durum":"Status"}:</strong> ${escapeHtml(meta.status)}</p>${tiptapToHtml(doc)}</body></html>`;
 }
 const mdEsc = (s: string) => s.replace(/([\\`*_{}\[\]()#+\-.!|>])/g, "\\$1");
 function inlineMd(ns?: TNode[]) {
@@ -319,6 +319,11 @@ function pdfInline(ns?: TNode[], keyPrefix = "i", styles:Record<string,PdfStyle>
     ];
   });
 }
+function estimatedLines(row:TNode){
+ const cells=children(row);
+ const text=(node:TNode):string=>node.text??children(node).map(text).join(" ");
+ return 2+Math.max(1,...cells.map(c=>text(c).split("\n").reduce((n,line)=>n+Math.max(1,Math.ceil(line.length*Math.max(1,cells.length)/65)),0)));
+}
 function pdfBlock(
   n: TNode,
   key: string,
@@ -339,6 +344,7 @@ function pdfBlock(
         PdfText,
         {
           key,
+          id: key,
           minPresenceAhead: 52,
           style:
             Number(n.attrs?.level) === 1
@@ -399,16 +405,34 @@ function pdfBlock(
           .map((c) => c.text ?? "")
           .join(""),
       );
-    case "table":
-      return React.createElement(
-        PdfView,
-        { key, style: styles.table, wrap: true },
-        children(n).map((r, i) => pdfBlock(r, `${key}-${i}`, depth)),
-      );
+    case "table": {
+      const rows=children(n);
+      const width=Math.max(1,...rows.map(row=>children(row).length));
+      const groups:React.ReactNode[]=[];
+      // Repeat the identifying column on every horizontal slice of wide matrices.
+      for(let start=1;start<Math.max(width,2);start+=4){
+        const slice=rows.map(row=>({...row,content:children(row).filter((_,i)=>i===0||(i>=start&&i<start+4))}));
+        const header=slice[0]?.content.some(c=>c.type==="tableHeader")?slice.shift():undefined;
+        const chunks:TNode[][]=[];
+        let lines=0;
+        for(const row of slice){
+          const height=estimatedLines(row);
+          if(!chunks.length||lines+height>28){chunks.push([]);lines=0;}
+          chunks[chunks.length-1].push(row);lines+=height;
+        }
+        if(!chunks.length&&header)chunks.push([]);
+        chunks.forEach((chunk,i)=>{
+          const block=header?[header,...chunk]:chunk;
+          groups.push(React.createElement(PdfView,{key:key+"-"+start+"-"+i,style:styles.table,wrap:block.reduce((sum,r)=>sum+estimatedLines(r),0)>32},
+            block.map((r,j)=>pdfBlock(r,key+"-"+j,depth,false,1,styles))));
+        });
+      }
+      return groups;
+    }
     case "tableRow":
       return React.createElement(
         PdfView,
-        { key, style: styles.row },
+        { key, style: styles.row, wrap: estimatedLines(n)>28 },
         children(n).map((c, i) => pdfBlock(c, `${key}-${i}`, depth, false, 1, styles)),
       );
     case "tableCell":

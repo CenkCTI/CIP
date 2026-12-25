@@ -11,6 +11,7 @@ import { FigureGallery } from "./figure-gallery";
 import type { Figure } from "@/lib/reports/visuals";
 import { MaterialPicker } from "./material-picker";
 import { ReportNavigator } from "./report-navigator";
+import { ExportPanel } from "./export-panel";
 import { ProductLifecycle } from "./product-lifecycle";
 import "./production-workspace.css";
 import {
@@ -124,7 +125,6 @@ export function ReportEditor({
     },
   });
 
-  const dirty = autosave.status !== "saved";
   const insertBlock = (kind: string, row: Row) =>
     editor
       ?.chain()
@@ -325,7 +325,9 @@ export function ReportEditor({
           <span>Lifecycle · {s(report.lifecycle_status)}</span>
           <span>
             Latest confidence ·{" "}
-            {s(versions[0]?.confidence_snapshot) || "Unrated"}
+            {versions[0]?.confidence_snapshot === "—"
+              ? "Unrated"
+              : s(versions[0]?.confidence_snapshot) || "Unrated"}
           </span>
           <span>{words} words</span>
         </div>
@@ -593,7 +595,22 @@ export function ReportEditor({
             )}
             {references}
           </div>
-          <div hidden={!settings && panel !== "Export"}>
+          <div hidden={panel !== "Export"}>
+            <ExportPanel
+              key={s(report.id)}
+              active={panel === "Export"}
+              projectId={projectId}
+              reportId={s(report.id)}
+              title={title}
+              content={content}
+              versions={versions}
+              publishedId={s(authoritativeVersion?.id)}
+              flush={autosave.flush}
+              revision={autosave.revision}
+              status={autosave.status}
+            />
+          </div>
+          <div hidden={!settings}>
             <ProductLifecycle
               projectId={projectId}
               report={report}

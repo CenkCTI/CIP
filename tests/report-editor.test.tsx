@@ -55,7 +55,7 @@ describe("ReportEditor autosave and insertion behavior", () => {
     Range.prototype.getBoundingClientRect = vi.fn(() => rects[0] as DOMRect);
   });
 
-  it("marks metadata changes unsaved and blocks exports until autosave completes", async () => {
+  it("marks metadata changes unsaved and keeps downloads inside Export", async () => {
     render(
       <ReportEditor
         projectId="p1"
@@ -67,10 +67,7 @@ describe("ReportEditor autosave and insertion behavior", () => {
     await userEvent.type(screen.getByLabelText(/report title/i), " updated");
 
     expect(screen.getByText(/^Unsaved$/i)).toBeInTheDocument();
-    expect(screen.getByText("Saving before PDF")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    expect(screen.queryByRole("button",{name:"Download current draft"})).not.toBeInTheDocument();
   });
 
   it("keeps navigation blocked when autosave fails", async () => {
@@ -90,10 +87,9 @@ describe("ReportEditor autosave and insertion behavior", () => {
       expect(screen.getByRole("button", { name: /save failed.*retry/i })).toBeInTheDocument(),
     );
     expect(push).not.toHaveBeenCalled();
-    expect(screen.getByText("Saving before HTML")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    await userEvent.click(screen.getAllByRole("button",{name:"Export"})[0]);
+    expect(await screen.findByRole("button",{name:"Retry loading"})).toBeInTheDocument();
+    expect(screen.getByRole("button",{name:"Create version"})).toBeDisabled();
   });
 
   it("flushes pending autosave before returning to reports", async () => {

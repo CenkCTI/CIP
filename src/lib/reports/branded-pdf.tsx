@@ -1,9 +1,11 @@
-import { outline } from "./dissemination";
+import { printDate, plain, exportDetails, sections } from "./export-document";
+import type { JSONContent } from "@tiptap/react";
 import type { Figure } from "./visuals";
 import path from "node:path";
 import React from "react";
 import {
   Document,
+  renderToBuffer,
   Page,
   Text,
   View,
@@ -252,14 +254,9 @@ function createBrandedPdfStyles(
   });
 }
 
-export const REPORT_PDF_SECTIONS = [
-  ["Executive summary", "executive_summary_snapshot"],
-  ["Key judgments", "key_judgments_snapshot"],
-  ["Confidence", "confidence_snapshot"],
-  ["Intelligence gaps", "intelligence_gaps_snapshot"],
-  ["Recommendations", "recommendations_snapshot"],
-  ["Change summary", "change_summary"],
-] as const;
+export const REPORT_PDF_SECTIONS = sections.map(
+  ([, key, en]) => [en, key] as const,
+);
 
 function value(v: unknown, fallback = "Not provided"): string {
   if (v === undefined || v === null || v === "") return fallback;
@@ -269,10 +266,8 @@ function value(v: unknown, fallback = "Not provided"): string {
       ? String(v)
       : JSON.stringify(v);
 }
-function date(v: unknown): string {
-  if (typeof v !== "string" || !v.trim()) return "Not specified";
-  // Keep the stored date's timezone semantics; never silently localize it.
-  return v.includes("T") ? v.replace("T", " ").replace(/\.\d{3}Z$/, " UTC") : v;
+function date(v: unknown) {
+  return printDate(v);
 }
 function label(v: unknown) {
   return value(v).replace(/_/g, " ");
@@ -293,27 +288,35 @@ export function reportPdfMetadata(record: Row, versioned: boolean) {
     issued,
     created,
     version: versioned ? value(record.version_number) : null,
-    author: versioned ? value(record.created_by) : null,
     draft: !versioned || !record.published_at,
   };
 }
 
-function SectionHeading({
-  number,
-  title,
-  styles,
-}: {
-  number: string;
-  title: string;
-  styles: ReturnType<typeof createBrandedPdfStyles>;
-}) {
-  return (
-    <View style={styles.section} minPresenceAhead={95}>
-      <Text style={styles.sectionKicker}>{number} / INTELLIGENCE PRODUCT</Text>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      <View style={styles.sectionRule} />
-    </View>
+type LayoutNode = { props?: { id?: string }; children?: LayoutNode[] };
+type PageMap = Map<string, number>;
+function headings(doc: ReportDoc) {
+  return ((doc as JSONContent).content ?? []).flatMap((node, i) =>
+    node.type === "heading" && plain(node).trim()
+      ? [
+          {
+            id: "b-" + i,
+            text: plain(node),
+            level: Number(node.attrs?.level ?? 1),
+          },
+        ]
+      : [],
   );
+}
+// First measure actual wrapped pages. The reserved number column has identical
+// width on both passes so page labels never change line breaks.
+export async function renderBrandedPdf(
+  props: React.ComponentProps<typeof BrandedReportPdf>,
+) {
+  const pages: PageMap = new Map();
+  const render = () =>
+    renderToBuffer(<BrandedReportPdf {...props} pages={pages} />);
+  const data = await render();
+  return pages.size ? render() : data;
 }
 
 export function BrandedReportPdf({
@@ -323,7 +326,17 @@ export function BrandedReportPdf({
   figures = [],
   marking = "",
   appearance = "original",
+  tr = false,
+  issued,
+  disclaimer,
+  references,
+  pages,
 }: {
+  pages?: PageMap;
+  tr?: boolean;
+  issued?: boolean;
+  disclaimer?: string;
+  references?: string[];
   figures?: Figure[];
   marking?: string;
   record: Row;
@@ -334,15 +347,37 @@ export function BrandedReportPdf({
   ensureCitemReportFonts();
   const s = createBrandedPdfStyles(reportPdfColors(appearance), appearance);
   const meta = reportPdfMetadata(record, versioned);
-  const refs =
-    versioned && Array.isArray(record.report_version_references)
-      ? record.report_version_references.filter(
-          (x): x is Row =>
-            x !== null && typeof x === "object" && !Array.isArray(x),
-        )
-      : [];
+  const legacy =
+    references === undefined
+      ? exportDetails(content as JSONContent, {}, versioned ? record : {}, {})
+      : null;
+  const refs = references ?? legacy?.references ?? [];
+  const unpublished = issued === undefined ? meta.draft : !issued;
+  const legal =
+    disclaimer ??
+    (record.product_type_snapshot === "ATTRIBUTION_ASSESSMENT"
+      ? attributionDisclaimer
+      : "");
+  const toc = headings(content);
+  const showContents = toc.length >= 3;
+  const measure =
+    showContents && pages && !pages.size
+      ? (data: unknown) => {
+          const layout = (data as { _INTERNAL__LAYOUT__DATA_?: LayoutNode })
+            ._INTERNAL__LAYOUT__DATA_;
+          layout?.children?.forEach((page, i) => {
+            function walk(node: LayoutNode) {
+              const id = node.props?.id;
+              if (id && !pages!.has(id)) pages!.set(id, i + 1);
+              node.children?.forEach(walk);
+            }
+            walk(page);
+          });
+        }
+      : undefined;
   return (
     <Document
+      onRender={measure}
       title={meta.title}
       subject={meta.type}
       creator="CİTEM Report Export"
@@ -371,7 +406,9 @@ export function BrandedReportPdf({
           />
         </View>
         <View style={s.coverRule} />
-        <Text style={s.coverKicker}>ANALYTICAL REPORT</Text>
+        <Text style={s.coverKicker}>
+          {tr ? "ANALİTİK RAPOR" : "ANALYTICAL REPORT"}
+        </Text>
         <Text
           style={[
             s.coverTitle,
@@ -384,40 +421,56 @@ export function BrandedReportPdf({
           {meta.title}
         </Text>
         <Text style={s.coverType}>
-          {meta.type}{marking ? " · " + marking : ""}
+          {meta.type}
+          {marking ? " · " + marking : ""}
         </Text>
         <View style={s.coverDivider}>
           <View style={s.coverGrid}>
             <View style={{ width: "52%" }}>
-              <Text style={s.coverMetaLabel}>DOCUMENT STATUS</Text>
+              <Text style={s.coverMetaLabel}>
+                {tr ? "BELGE DURUMU" : "DOCUMENT STATUS"}
+              </Text>
               <Text style={s.coverMetaValue}>{meta.status}</Text>
             </View>
             <View style={{ width: "43%" }}>
               <Text style={s.coverMetaLabel}>
-                {meta.version ? "VERSION" : "LAST UPDATED"}
+                {meta.version
+                  ? tr
+                    ? "SÜRÜM"
+                    : "VERSION"
+                  : tr
+                    ? "GÜNCELLEME"
+                    : "LAST UPDATED"}
               </Text>
               <Text style={s.coverMetaValue}>
-                {meta.version ?? meta.created}
+                {meta.version ?? (printDate(record.updated_at, tr) || "—")}
               </Text>
             </View>
           </View>
           <View style={[s.coverGrid, { marginTop: 20 }]}>
             {meta.version ? (
               <View style={{ width: "52%" }}>
-                <Text style={s.coverMetaLabel}>DATE</Text>
-                <Text style={s.coverMetaValue}>{meta.created}</Text>
+                <Text style={s.coverMetaLabel}>
+                  {tr ? "KAYIT TARİHİ" : "DATE"}
+                </Text>
+                <Text style={s.coverMetaValue}>
+                  {printDate(record.created_at, tr) || "—"}
+                </Text>
               </View>
             ) : null}
             <View style={{ width: meta.version ? "43%" : "52%" }}>
-              <Text style={s.coverMetaLabel}>ISSUED</Text>
-              <Text style={s.coverMetaValue}>{meta.issued}</Text>
+              <Text style={s.coverMetaLabel}>
+                {tr ? "YAYIN TARİHİ" : "ISSUED"}
+              </Text>
+              <Text style={s.coverMetaValue}>
+                {printDate(record.published_at, tr) || "—"}
+              </Text>
             </View>
           </View>
         </View>
-        {meta.draft ? (
+        {unpublished ? (
           <Text style={s.coverWarning}>
-            WORKING / UNPUBLISHED COPY — This export does not imply formal
-            publication or endorsement.
+            {tr ? "YAYIMLANMAMIŞ KOPYA" : "WORKING / UNPUBLISHED COPY"}
           </Text>
         ) : null}
       </Page>
@@ -437,75 +490,43 @@ export function BrandedReportPdf({
           fixed
           style={s.footerNo}
           render={({ pageNumber, totalPages }) =>
-            `PAGE ${pageNumber} / ${totalPages}`
+            `${tr ? "SAYFA" : "PAGE"} ${pageNumber} / ${totalPages}`
           }
         />
-        <SectionHeading styles={s} number="00" title="Contents" />
-        {outline(content as import("@tiptap/react").JSONContent).map((h, i) => (
-          <Text
-            key={i}
-            style={{
-              fontSize: 10,
-              marginLeft: (h.level - 1) * 12,
-              marginBottom: 4,
-            }}
-          >
-            {h.text}
-          </Text>
-        ))}
-        <SectionHeading styles={s} number="00" title="Document information" />
-        <View style={s.metaBox}>
-          <View style={s.metaRow}>
-            <Text style={s.metaKey}>Product type</Text>
-            <Text style={s.metaValue}>{meta.type}</Text>
-          </View>
-          <View style={s.metaRow}>
-            <Text style={s.metaKey}>Status</Text>
-            <Text style={s.metaValue}>{meta.status}</Text>
-          </View>
-          {meta.version ? (
-            <View style={s.metaRow}>
-              <Text style={s.metaKey}>Version</Text>
-              <Text style={s.metaValue}>{meta.version}</Text>
-            </View>
-          ) : null}
-          <View style={s.metaRow}>
-            <Text style={s.metaKey}>Record date</Text>
-            <Text style={s.metaValue}>{meta.created}</Text>
-          </View>
-          {versioned ? (
-            <View style={s.metaRow}>
-              <Text style={s.metaKey}>Issued</Text>
-              <Text style={s.metaValue}>{meta.issued}</Text>
-            </View>
-          ) : null}
-          {meta.author ? (
-            <View style={s.metaRow}>
-              <Text style={s.metaKey}>Analyst record ID</Text>
-              <Text style={s.metaValue}>{meta.author}</Text>
-            </View>
-          ) : null}
-        </View>
-        {versioned ? (
+        {showContents && (
           <>
-            <SectionHeading
-              styles={s}
-              number="01"
-              title="Analytical assessment"
-            />
-            {REPORT_PDF_SECTIONS.map(([heading, key]) => (
-              <View key={key} style={s.assessment}>
-                <Text style={s.assessmentLabel}>{heading}</Text>
-                <Text style={s.assessmentValue}>{value(record[key])}</Text>
+            <Text style={s.sectionTitle} minPresenceAhead={42}>
+              {tr ? "İçindekiler" : "Contents"}
+            </Text>
+            {toc.map((h) => (
+              <View
+                key={h.id}
+                wrap={false}
+                style={{ flexDirection: "row", marginBottom: 5 }}
+              >
+                <Text
+                  style={{
+                    width: "92%",
+                    fontSize: 10,
+                    paddingLeft: (h.level - 1) * 10,
+                  }}
+                >
+                  {h.text}
+                </Text>
+                <Text style={{ width: "8%", textAlign: "right", fontSize: 10 }}>
+                  {pages?.get(h.id) ?? " "}
+                </Text>
               </View>
             ))}
+            <View style={s.sectionRule} />
           </>
-        ) : null}
-        <SectionHeading
-          styles={s}
-          number={versioned ? "02" : "01"}
-          title={versioned ? "Frozen report content" : "Report content"}
-        />
+        )}
+        {Object.entries(legacy?.assessment ?? {}).map(([label, text]) => (
+          <View key={label} style={s.assessment}>
+            <Text style={s.assessmentLabel}>{label}</Text>
+            <Text style={s.assessmentValue}>{text}</Text>
+          </View>
+        ))}
         <View style={{ marginBottom: 20 }}>
           {tiptapToPdfElements(content, appearance)}
         </View>
@@ -533,50 +554,24 @@ export function BrandedReportPdf({
                 }}
               />
               <Text>
-                Figure {i + 1} · {f.caption} — {f.source}
+                {tr ? "Şekil" : "Figure"} {i + 1} · {f.caption} — {f.source}
               </Text>
             </View>
           ) : null,
         )}
-        {versioned ? (
+        {refs.length > 0 && (
           <>
-            <SectionHeading
-              styles={s}
-              number="03"
-              title="Referenced-record appendix"
-            />
-            {refs.length ? (
-              refs.map((r, index) => (
-                <View key={index} style={s.reference}>
-                  <Text style={s.referenceType}>{label(r.reference_type)}</Text>
-                  <Text style={s.referenceTitle}>
-                    {value(r.label_snapshot)}
-                  </Text>
-                  <Text style={s.referenceMeta}>
-                    Source updated: {date(r.source_updated_at)}
-                  </Text>
-                  <Text style={s.referenceMeta}>
-                    Frozen state: {value(r.state_snapshot)}
-                  </Text>
-                </View>
-              ))
-            ) : (
-              <Text style={s.empty}>
-                No references included in this version.
-              </Text>
-            )}
-            {record.product_type_snapshot === "ATTRIBUTION_ASSESSMENT" ? (
-              <>
-                <SectionHeading
-                  styles={s}
-                  number="04"
-                  title="Attribution disclaimer"
-                />
-                <Text style={s.disclaimer}>{attributionDisclaimer}</Text>
-              </>
-            ) : null}
+            <Text style={s.sectionTitle} minPresenceAhead={60}>
+              {tr ? "Kaynakça" : "References"}
+            </Text>
+            {refs.map((line, i) => (
+              <View key={i} style={s.reference}>
+                <Text style={s.referenceTitle}>{line}</Text>
+              </View>
+            ))}
           </>
-        ) : null}
+        )}
+        {legal && <Text style={s.disclaimer}>{legal}</Text>}
       </Page>
     </Document>
   );
