@@ -37,7 +37,7 @@ export function ProductLifecycle({
   view,
   draftRevision,
 }: {
-  view?: "Settings" | "Review" | "History";
+  view?: "Settings" | "Review" | "History" | "Export";
   draftRevision: () => number;
   projectId: string;
   report: Row;
@@ -45,6 +45,7 @@ export function ProductLifecycle({
   authoritativeVersion: Row | null;
 }) {
   const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
   const sections = reportSections(report.content);
   const pick = (...names: string[]) =>
     Object.entries(sections).find(([heading]) =>
@@ -55,6 +56,7 @@ export function ProductLifecycle({
   const confidence = pick("güven", "confidence");
   const gaps = pick("istihbarat boşlukları", "intelligence gaps");
   const recommendations = pick("öneriler", "recommendations", "müdahale");
+  const missing = "Not included in the current report.";
   const act = (p: Promise<{ error?: string; success?: string }>) =>
     p.then((x) => setMessage(x.error ?? x.success ?? ""));
   const flushDraft = async () => {
@@ -64,7 +66,7 @@ export function ProductLifecycle({
   };
   return (
     <div className="mt-6 space-y-6">
-      <section hidden={!!view && view != "Settings"} className="card">
+      <section hidden={view !== "Settings"} className="card">
         <h2 className="text-xl font-semibold">Product metadata</h2>
         <form
           className="mt-3 grid gap-3 grid-cols-1"
@@ -136,19 +138,24 @@ export function ProductLifecycle({
           </div>
         )}
       </section>
-      <section hidden={!!view && view != "Review"} className="card">
+      <section hidden={view !== "Export"} className="card">
         <h2 className="text-xl font-semibold">Prepare a publishable version</h2>
         <p className="text-sm text-slate-400">
-          CİTEM fills these fields from your report. Check them, edit anything
-          that needs correction, then save the version.
+          One place for downloads and versions. Save the draft first, then download it or create a version and download that exact snapshot.
         </p>
+        <button type="button" disabled={busy} className="mt-3 rounded border border-slate-600 px-4 py-2" onClick={async () => { setBusy(true); try { if (await flushDraft()) window.location.assign(`/api/projects/${projectId}/reports/${report.id}/export/pdf`); } finally { setBusy(false); } }}>Download current draft (PDF)</button>
         <form
           className="mt-3 grid gap-3"
           action={async (fd) => {
-            if (await flushDraft())
-              await act(
-                createReportVersion(projectId, String(report.id), {}, fd),
-              );
+            if (!(await flushDraft())) return;
+            setBusy(true);
+            try {
+              const result = await createReportVersion(projectId, String(report.id), {}, fd);
+              setMessage(result.error ?? result.success ?? "");
+              if (result.versionId && fd.get("downloadAfterSave") === "yes") {
+                window.location.assign(`/api/projects/${projectId}/reports/${report.id}/export/pdf?versionId=${result.versionId}`);
+              }
+            } finally { setBusy(false); }
           }}
         >
           {[
@@ -175,25 +182,26 @@ export function ProductLifecycle({
                   n === "changeSummary"
                     ? `Prepared from the current report: ${String(report.title ?? "Untitled report")}`
                     : n === "executiveSummary"
-                      ? summary
+                      ? summary || missing
                       : n === "keyJudgments"
-                        ? judgments
+                        ? judgments || missing
                         : n === "confidence"
-                          ? confidence
+                          ? confidence || "Not assessed"
                           : n === "intelligenceGaps"
-                            ? gaps
-                            : recommendations
+                            ? gaps || missing
+                            : recommendations || missing
                 }
                 placeholder="CİTEM could not find this section. Add it here before saving."
               />
             </label>
           ))}
-          <button className="rounded bg-cyan-400 px-4 py-2 font-semibold text-slate-950">
-            Save version
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={busy} className="rounded border border-slate-600 px-4 py-2">Create version</button>
+            <button type="submit" name="downloadAfterSave" value="yes" disabled={busy} className="rounded bg-cyan-400 px-4 py-2 font-semibold text-slate-950">Create version &amp; download PDF</button>
+          </div>
         </form>
       </section>
-      <section hidden={!!view && view != "History"} className="card">
+      <section hidden={view !== "History"} className="card">
         <h2 className="text-xl font-semibold">Version history</h2>
         <p className="text-sm text-amber-200">
           Publishing creates an immutable intelligence record. Later edits
@@ -239,7 +247,7 @@ export function ProductLifecycle({
           )}
         </div>
       </section>
-      {view === "Review" && (
+      {(view === "Review" || view === "History") && (
         <section className="card">
           <h2 className="text-xl font-semibold">Review saved versions</h2>
           {versions.length === 0 && <p>No saved versions yet.</p>}
@@ -257,7 +265,7 @@ export function ProductLifecycle({
             ))}
         </section>
       )}
-      <section hidden={!!view && view != "Review"} className="card">
+      <section hidden={view !== "Review"} className="card">
         <h2 className="text-xl font-semibold">Change awareness</h2>
         <p className="text-sm text-slate-400">
           Reference snapshots remain historical. Current records may be

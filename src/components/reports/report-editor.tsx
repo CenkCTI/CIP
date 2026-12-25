@@ -1,5 +1,4 @@
 "use client";
-import { DisseminationPreview } from "./dissemination-preview";
 
 import { AttackMatrixPicker } from "@/components/attack/attack-matrix-picker";
 import { FusionDocumentPicker } from "@/components/fusion/fusion-document-picker";
@@ -7,7 +6,6 @@ import {
   insertAttackReferences,
   insertFusionReferences,
 } from "@/lib/attack/editor-insert";
-import { ReportPdfExportLink } from "@/components/reports/report-pdf-export-link";
 
 import { FigureGallery } from "./figure-gallery";
 import type { Figure } from "@/lib/reports/visuals";
@@ -595,28 +593,16 @@ export function ReportEditor({
             )}
             {references}
           </div>
-          <div hidden={!settings}>
+          <div hidden={!settings && panel !== "Export"}>
             <ProductLifecycle
               projectId={projectId}
               report={report}
               versions={versions}
               authoritativeVersion={authoritativeVersion}
-              view={panel as "Settings" | "Review" | "History"}
+              view={panel as "Settings" | "Review" | "History" | "Export"}
               draftRevision={autosave.revision}
             />
             <div hidden={panel !== "Settings"}>{management}</div>
-          </div>
-          <div hidden={panel !== "Export"}>
-            <DisseminationPreview
-              base={`/api/projects/${projectId}/reports/${s(report.id)}/export`}
-              flush={autosave.flush}
-              versions={versions}
-            />
-            <Exports
-              projectId={projectId}
-              reportId={s(report.id)}
-              dirty={dirty}
-            />
           </div>
         </aside>
       </div>
@@ -746,44 +732,6 @@ function Toolbar({ editor }: { editor: Editor | null }) {
       )}
       {button("↶", false, () => editor.chain().focus().undo().run())}
       {button("↷", false, () => editor.chain().focus().redo().run())}
-    </div>
-  );
-}
-
-function Exports({
-  projectId,
-  reportId,
-  dirty,
-}: {
-  projectId: string;
-  reportId: string;
-  dirty: boolean;
-}) {
-  return (
-    <div className="card">
-      <h3 className="font-semibold text-white">Downloads</h3>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <ReportPdfExportLink
-          href={`/api/projects/${projectId}/reports/${reportId}/export/pdf`}
-          disabled={dirty}
-        />
-        {["md", "html"].map((format) => (
-          <a
-            key={format}
-            className={`rounded border border-slate-700 px-3 py-2 text-sm ${dirty ? "cursor-not-allowed opacity-50" : "hover:border-amber-700"}`}
-            href={
-              dirty
-                ? undefined
-                : `/api/projects/${projectId}/reports/${reportId}/export/${format}`
-            }
-            aria-disabled={dirty}
-          >
-            {dirty
-              ? `Saving before ${format.toUpperCase()}`
-              : `Download ${format.toUpperCase()}`}
-          </a>
-        ))}
-      </div>
     </div>
   );
 }
