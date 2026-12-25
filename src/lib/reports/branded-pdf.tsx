@@ -1,5 +1,6 @@
 import { outline } from "./dissemination";
 import type { Figure } from "./visuals";
+import path from "node:path";
 import React from "react";
 import {
   Document,
@@ -33,79 +34,94 @@ function createBrandedPdfStyles(
       backgroundColor: C.charcoal,
       color: coverText,
       fontFamily: CITEM_REPORT_FONT_FAMILY,
-      paddingHorizontal: 54,
-      paddingTop: 53,
-      paddingBottom: 42,
+      paddingHorizontal: 56,
+      paddingTop: 46,
+      paddingBottom: 45,
     },
     coverAccent: {
       position: "absolute",
       top: 0,
       left: 0,
-      width: 13,
-      height: "100%",
+      width: 5,
+      height: 215,
       backgroundColor: C.amber,
     },
     coverRule: {
-      width: 78,
-      height: 4,
+      width: 45,
+      height: 2,
       backgroundColor: C.amber,
-      marginTop: 47,
-      marginBottom: 26,
+      marginTop: 35,
+      marginBottom: 21,
+    },
+    coverBrandRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    coverBrandLockup: {
+      flex: 1,
+      paddingRight: 20,
+    },
+    coverOrganisation: {
+      fontSize: 9,
+      letterSpacing: 2.2,
+      color: "#B4B8B9",
+      marginBottom: 8,
+    },
+    coverLogo: {
+      width: 105,
+      height: 133,
+      objectFit: "contain",
     },
     coverBrand: {
-      fontSize: 18,
+      fontSize: 29,
       fontWeight: 700,
-      letterSpacing: 4,
+      letterSpacing: 3,
       color: C.amberLight,
     },
     coverBrandSub: {
-      fontSize: 9,
-      letterSpacing: 2,
-      marginTop: 8,
-      color: "#B4B8B9",
+      fontSize: 11,
+      lineHeight: 1.4,
+      marginTop: 7,
+      color: "#CFD0CD",
     },
     coverKicker: {
       fontSize: 10,
-      letterSpacing: 2,
+      fontWeight: 700,
+      letterSpacing: 1.6,
       color: C.amberLight,
-      marginBottom: 14,
+      marginBottom: 16,
     },
     coverTitle: {
       fontWeight: 700,
       lineHeight: 1.2,
       color: coverText,
-      marginBottom: 25,
+      marginBottom: 19,
     },
     coverType: { fontSize: 11, lineHeight: 1.7, color: "#CFD0CD" },
     coverDivider: {
       marginTop: "auto",
       borderTopWidth: 1,
-      borderTopColor: "#5B4A31",
-      paddingTop: 21,
+      borderTopColor: C.amber,
+      paddingTop: 19,
     },
     coverGrid: { flexDirection: "row", justifyContent: "space-between" },
     coverMetaLabel: {
       color: C.amberLight,
       fontSize: 8,
-      letterSpacing: 1.4,
-      marginBottom: 7,
+      letterSpacing: 1.2,
+      marginBottom: 6,
     },
     coverMetaValue: { color: coverText, fontSize: 10.4, lineHeight: 1.5 },
     coverWarning: {
       borderLeftWidth: 3,
       borderLeftColor: C.amber,
-      marginTop: 23,
+      marginTop: 24,
       paddingLeft: 10,
       paddingVertical: 3,
       fontSize: 9,
       color: "#DFD0B0",
       lineHeight: 1.5,
-    },
-    coverFoot: {
-      marginTop: 21,
-      fontSize: 8,
-      letterSpacing: 1.1,
-      color: "#989E9D",
     },
     body: {
       backgroundColor: C.paper,
@@ -334,8 +350,26 @@ export function BrandedReportPdf({
     >
       <Page size="A4" style={s.cover}>
         <View style={s.coverAccent} />
-        <Text style={s.coverBrand}>CİTEM</Text>
-        <Text style={s.coverBrandSub}>BAYKUSH / CYBER THREAT INTELLIGENCE</Text>
+        <View style={s.coverBrandRow}>
+          <View style={s.coverBrandLockup}>
+            <Text style={s.coverOrganisation}>BAYKUSH</Text>
+            <Text style={s.coverBrand}>CİTEM</Text>
+            <Text style={s.coverBrandSub}>
+              Cyber Threat Evaluating &amp; Monitoring
+            </Text>
+          </View>
+          <PdfImage
+            src={path.join(
+              process.cwd(),
+              "src",
+              "lib",
+              "reports",
+              "assets",
+              "citem-cover-logo.png",
+            )}
+            style={s.coverLogo}
+          />
+        </View>
         <View style={s.coverRule} />
         <Text style={s.coverKicker}>ANALYTICAL REPORT</Text>
         <Text
@@ -343,14 +377,14 @@ export function BrandedReportPdf({
             s.coverTitle,
             {
               fontSize:
-                meta.title.length > 130 ? 23 : meta.title.length > 78 ? 27 : 33,
+                meta.title.length > 130 ? 23 : meta.title.length > 78 ? 28 : 33,
             },
           ]}
         >
           {meta.title}
         </Text>
         <Text style={s.coverType}>
-          {meta.type} {marking}
+          {meta.type}{marking ? " · " + marking : ""}
         </Text>
         <View style={s.coverDivider}>
           <View style={s.coverGrid}>
@@ -368,11 +402,13 @@ export function BrandedReportPdf({
             </View>
           </View>
           <View style={[s.coverGrid, { marginTop: 20 }]}>
-            <View style={{ width: "52%" }}>
-              <Text style={s.coverMetaLabel}>DATE</Text>
-              <Text style={s.coverMetaValue}>{meta.created}</Text>
-            </View>
-            <View style={{ width: "43%" }}>
+            {meta.version ? (
+              <View style={{ width: "52%" }}>
+                <Text style={s.coverMetaLabel}>DATE</Text>
+                <Text style={s.coverMetaValue}>{meta.created}</Text>
+              </View>
+            ) : null}
+            <View style={{ width: meta.version ? "43%" : "52%" }}>
               <Text style={s.coverMetaLabel}>ISSUED</Text>
               <Text style={s.coverMetaValue}>{meta.issued}</Text>
             </View>
@@ -384,9 +420,6 @@ export function BrandedReportPdf({
             publication or endorsement.
           </Text>
         ) : null}
-        <Text style={s.coverFoot}>
-          CİTEM · BAYKUSH / INTELLIGENCE REPORTING
-        </Text>
       </Page>
       <Page size="A4" style={s.body} wrap>
         <View fixed style={s.runningHeader}>
