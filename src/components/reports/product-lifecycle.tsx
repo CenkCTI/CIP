@@ -5,28 +5,54 @@ import { ReportPdfExportLink } from "@/components/reports/report-pdf-export-link
 import Link from "next/link";
 import { useState } from "react";
 import {
+  createReportVersion,
   updateProductMetadata,
 } from "@/app/projects/[id]/reports/version-actions";
-import { createCheckedReportVersion, readReportBasis } from "@/app/projects/[id]/reports/provenance-actions";
 import { requestAutosaveFlush } from "@/components/document-workspace/use-autosave";
 import { lifecycleStatuses, productTypes } from "@/lib/reports/versioning";
 type Row = Record<string, unknown>;
+function reportSections(value: unknown) {
+  const sections: Record<string, string> = {};
+  const walk = (node: unknown): string => {
+    if (!node || typeof node !== "object") return "";
+    const item = node as { type?: string; text?: string; content?: unknown[] };
+    if (item.type === "text") return item.text ?? "";
+    const children = (item.content ?? []).map(walk).filter(Boolean);
+    const text = children.join(item.type === "bulletList" || item.type === "orderedList" ? "\n• " : " ");
+    if (item.type === "heading" && children[0]) sections[children[0].toLowerCase()] = "";
+    else if (text) {
+      const active = Object.keys(sections).at(-1);
+      if (active) sections[active] = [sections[active], text].filter(Boolean).join("\n");
+    }
+    return text;
+  };
+  walk(value);
+  return sections;
+}
 export function ProductLifecycle({
   projectId,
   report,
   versions,
   authoritativeVersion,
   view,
-  draftRevision,
 }: {
   view?: "Settings" | "Review" | "History";
-  draftRevision?: () => number;
   projectId: string;
   report: Row;
   versions: Row[];
   authoritativeVersion: Row | null;
 }) {
   const [message, setMessage] = useState("");
+  const sections = reportSections(report.content);
+  const pick = (...names: string[]) =>
+    Object.entries(sections).find(([heading]) =>
+      names.some((name) => heading.includes(name)),
+    )?.[1] ?? "";
+  const summary = pick("yönetici özeti", "executive summary", "özet");
+  const judgments = pick("temel istihbarat yargıları", "key judgments", "judgments");
+  const confidence = pick("güven", "confidence");
+  const gaps = pick("istihbarat boşlukları", "intelligence gaps");
+  const recommendations = pick("öneriler", "recommendations", "müdahale");
   const act = (p: Promise<{ error?: string; success?: string }>) =>
     p.then((x) => setMessage(x.error ?? x.success ?? ""));
   const flushDraft = async () => {
@@ -34,22 +60,6 @@ export function ProductLifecycle({
     if (!saved) setMessage("Save the current report draft before continuing.");
     return saved;
   };
-  async function saveVersion(fd: FormData) {
-    if (!(await flushDraft()) || !draftRevision) return;
-    const draft = draftRevision();
-    const scope = { projectId, reportId: String(report.id) };
-    const basis = await readReportBasis(scope);
-    if (!basis.ok || Number(basis.basis.draft) !== draft) {
-      setMessage("Report basis changed. Reload and review before creating a version.");
-      return;
-    }
-    const result = await createCheckedReportVersion({
-      ...scope, draft, generation: Number(basis.basis.generation),
-      versionNumber: Number(basis.basis.versionNumber),
-      fields: Object.fromEntries(fd),
-    });
-    setMessage(result.ok ? `Version ${result.versionNumber} created.` : result.error);
-  }
   return (
     <div className="mt-6 space-y-6">
       <section hidden={!!view && view != "Settings"} className="card">
@@ -125,14 +135,19 @@ export function ProductLifecycle({
         )}
       </section>
       <section hidden={!!view && view != "Review"} className="card">
-        <h2 className="text-xl font-semibold">Create version</h2>
+        <h2 className="text-xl font-semibold">Prepare a publishable version</h2>
         <p className="text-sm text-slate-400">
-          Snapshots the saved working draft and its analytical references
-          without publishing it.
+          CİTEM fills these fields from your report. Check them, edit anything
+          that needs correction, then save the version.
         </p>
         <form
           className="mt-3 grid gap-3"
-          action={saveVersion}
+          action={async (fd) => {
+            if (await flushDraft())
+              await act(
+                createReportVersion(projectId, String(report.id), {}, fd),
+              );
+          }}
         >
           {[
             ["changeSummary", "Change summary"],
@@ -145,7 +160,6 @@ export function ProductLifecycle({
             <label key={n}>
               {l}
               <textarea
-                required
                 maxLength={
                   n === "confidence"
                     ? 100
@@ -155,11 +169,25 @@ export function ProductLifecycle({
                 }
                 className="field mt-1"
                 name={n}
+                defaultValue={
+                  n === "changeSummary"
+                    ? `Prepared from the current report: ${String(report.title ?? "Untitled report")}`
+                    : n === "executiveSummary"
+                      ? summary
+                      : n === "keyJudgments"
+                        ? judgments
+                        : n === "confidence"
+                          ? confidence
+                          : n === "intelligenceGaps"
+                            ? gaps
+                            : recommendations
+                }
+                placeholder="CİTEM could not find this section. Add it here before saving."
               />
             </label>
           ))}
           <button className="rounded bg-cyan-400 px-4 py-2 font-semibold text-slate-950">
-            Create Version
+            Save version
           </button>
         </form>
       </section>
