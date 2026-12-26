@@ -87,6 +87,7 @@ export function NodeGlobalView(input: {
       {input.coreMeasurementsUnavailable ? <NodeDegradedState context="CORE MEASUREMENTS" /> : null}
       {input.comparisonsUnavailable ? <NodeDegradedState context="COMPARISONS" detail="One or more Node comparisons are unavailable. Available comparisons remain visible; missing comparisons are not zero change." /> : null}
 
+      {!input.sourcesUnavailable && input.sources.length === 0 && <p role="status" className="rounded border border-stone-800 p-3 text-sm text-stone-400">No source status records returned. Source health is unknown.</p>}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {input.sources.map((source) => (
           <article className="card panel-corners" key={source.sourceKey}>
@@ -102,11 +103,13 @@ export function NodeGlobalView(input: {
 
       <section className="space-y-3">
         <div><p className="citem-eyebrow">Lane 01</p><h2 className="citem-section-title">Vulnerability & Exploitation</h2></div>
+        {!input.coreMeasurementsUnavailable && input.vulnerability.length === 0 && <p role="status" className="text-sm text-stone-400">No vulnerability measurements returned for this range.</p>}
         <div className="grid gap-4 xl:grid-cols-2">{input.vulnerability.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
       </section>
 
       <section className="space-y-3">
         <div><p className="citem-eyebrow">Lane 02</p><h2 className="citem-section-title">Malware & IOC</h2></div>
+        {!input.coreMeasurementsUnavailable && input.malwareIoc.length === 0 && <p role="status" className="text-sm text-stone-400">No malware or IOC measurements returned for this range.</p>}
         <div className="grid gap-4 xl:grid-cols-2">{input.malwareIoc.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
       </section>
 
