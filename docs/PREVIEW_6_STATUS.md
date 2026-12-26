@@ -1,10 +1,10 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6A.3 shared analytical components integrated; CI verification pending. Next: 6A.4 tables, detail panels and acceptance.
+- Current phase — 6A.4 implementation complete; shared visual foundation acceptance pending GitHub Actions and viewport/live checks. Next after acceptance: 6B navigation and presentation.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
-- Changed — [capability matrix](PREVIEW_6_ARCHITECTURE_AUDIT.md), `src/lib/baykush-node/global-contract.test.ts` and this handoff. Runtime chart updated in 6A.2.
+- Changed — [capability matrix](PREVIEW_6_ARCHITECTURE_AUDIT.md), `src/lib/baykush-node/global-contract.test.ts` and this handoff. Runtime chart, measurement panels, table and route states updated in 6A.1–6A.4.
 
 ## Decisions to preserve
 
@@ -30,4 +30,4 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 - 6A.1: visual-format.ts, visual-format.test.ts and node-series-fixture.ts added. Formatter integrated in 6A.2. CI pending.
 - 6A.2: interactive chart, UTC axes, pointer and keyboard bucket exploration, expand view and component tests implemented. CI and narrow viewport acceptance pending.
 - 6A.3: measurement-visuals.tsx adds latest-returned-bucket KPI, complete-only sparklines (no gap interpolation), returned-bucket coverage timeline and Node-computed comparison cards. Integrated into NodeSeriesChart and NodeGlobalView, including UTC status timestamps and explicit UNKNOWN source coverage. Added five component test cases. CI pending; no global totals inferred.
-- 6A.4: tables, detail panels, states and acceptance.
+- 6A.4: equivalent UTC measurement table (20 rows per page), explicit missing values, inspectable inline bucket detail with revision and provenance, route-level loading and error/retry states, source/core empty states, three table tests, and targeted PREVIEW-6 GitHub Actions workflow. No merge or deployment.\n\n## 6A acceptance gates\n\n- Code implementation is complete for the four incremental steps. Dedicated visual-contract CI must pass; full build, narrow viewport and live Node acceptance remain unverified.\n- Inline accessible details are used instead of an overlay drawer; a separate drawer or UI refinement may be considered in 6B.\n- Source-key mapping and any additional measurement-specific presentation are deferred to the domain lanes; retain returned semantics and do not infer missing data.\n- Stop here before 6B until acceptance results are reviewed.
