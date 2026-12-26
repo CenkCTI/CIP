@@ -1,0 +1,41 @@
+import { render, screen, cleanup } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import type { NodeComparison } from "@/lib/baykush-node/schemas";
+import { coverageFixture } from "./node-series-fixture";
+import { OverviewObservations } from "./overview-observations";
+import { OverviewChanges } from "./overview-changes";
+import { OverviewReliability } from "./overview-reliability";
+afterEach(cleanup);
+const comparison: NodeComparison = {
+  measurementKey: coverageFixture.measurement.measurementKey,
+  current: { from: "2026-08-13T00:00:00Z", to: "2026-08-14T00:00:00Z", value: 12 },
+  previous: { from: "2026-08-12T00:00:00Z", to: "2026-08-13T00:00:00Z", value: 0 },
+  absoluteDelta: 12, percentChange: null, comparisonStatus: "AVAILABLE", reason: null,
+};
+describe("Intelligence overview",()=>{
+  it("preserves true zero",()=>{
+    render(<OverviewObservations series={[{...coverageFixture,points:coverageFixture.points.slice(0,1)}]} labels={{}}/>);
+    expect(screen.getByText("0")).toBeInTheDocument();
+  });
+  it("does not replace missing latest bucket with older data",()=>{
+    render(<OverviewObservations series={[{...coverageFixture,points:coverageFixture.points.slice(0,2)}]} labels={{}}/>);
+    expect(screen.getByText("Unavailable")).toBeInTheDocument();
+    expect(screen.getByText("CVES · NO_COVERAGE")).toBeInTheDocument();
+  });
+  it("preserves zero baseline limitation",()=>{
+    render(<OverviewChanges comparisons={[comparison]} series={[coverageFixture]} labels={{}}/>);
+    expect(screen.getByText("Percentage change: Unavailable")).toBeInTheDocument();
+    expect(screen.getByText("12 CVES")).toBeInTheDocument();
+  });
+  it("suppresses unavailable comparisons",()=>{
+    render(<OverviewChanges comparisons={[{...comparison,comparisonStatus:"INSUFFICIENT_COVERAGE"}]} series={[coverageFixture]} labels={{}}/>);
+    expect(screen.queryByText("12 CVES")).not.toBeInTheDocument();
+    expect(screen.getByText("1 returned comparisons unavailable.")).toBeInTheDocument();
+  });
+  it("reports missing lanes and unknown source health",()=>{
+    render(<OverviewReliability sources={[]} series={[]} coreUnavailable sourcesUnavailable/>);
+    expect(screen.getByText("Source health unknown.")).toBeInTheDocument();
+    expect(screen.getAllByText("Unavailable")).toHaveLength(5);
+    expect(screen.getByText(/Some measurement lanes are unavailable/)).toBeInTheDocument();
+  });
+});
