@@ -52,35 +52,62 @@ export function Picker({ tools, filters, choices, picked }: {
   const linked = entries.filter(entry => entry.kind === "MATERIAL" && !entry.archived);
   const fields = [select("role", "Reference role", options(materialRoles))];
   const query = (updates: Record<string, string>) => `${root}?${new URLSearchParams(Object.fromEntries(
-    Object.entries({ ...filters, ...updates }).map(([key, val]) => [key, value(val)]))).toString()}`;
-  return <details className="card" open={Boolean(picked || filters.type || filters.materialQ)}>
+    Object.entries({ ...filters, ...updates }).map(([key, val]) => [key, value(val)]))).toString()}#material-picker`;
+  const sourceNames = new Map(choices.sources.map(s=>[s.id,s.title]));
+  const total = choices.count;
+  const first = total && choices.items.length ? (choices.page-1)*10+1 : 0;
+  const last = first ? first+choices.items.length-1 : 0;
+  const reserved = new Set(["type","materialQ","source","materialRequirement","materialScope","materialPage","pickType","pickId"]);
+  return <details id="material-picker" className="card scroll-mt-4" open={Boolean(picked || filters.type || filters.materialQ || filters.source || filters.materialRequirement)}>
     <summary className="cursor-pointer font-semibold">Add Intelligence Material</summary>
-    {picked && <article className="mt-3 space-y-2 rounded border border-amber-800 p-3">
-      <Link href={materialLink(session.project_id, picked)} className="text-sm text-amber-300 underline">{picked.label}</Link>
+    {picked && <article className="mt-2 space-y-2 rounded border border-amber-800 p-2">
+      <Link href={materialLink(session.project_id, picked)} className="break-words text-sm text-amber-300 underline">{picked.label}</Link>
       <MaterialContext material={picked} />
       {linked.some(e => e.data.type === picked.type && e.data.recordId === picked.id)
         ? <p className="text-xs">Already linked</p>
         : <EntryForm tools={tools} kind="MATERIAL" fields={fields} defaults={{role:"CONTEXT"}} data={{type:picked.type,recordId:picked.id,reason:""}} submit="Confirm material link" />}
+      <Link className="text-xs text-stone-400 underline" href={query({pickType:"",pickId:""})}>Clear selection</Link>
     </article>}
-    <form action={root} className="mt-3 grid gap-2 sm:grid-cols-2">
+    <form action={root+"#material-picker"} className="mt-2 grid gap-2">
+      {Object.entries(filters).filter(([key])=>!reserved.has(key)).flatMap(([key,val])=>
+        (Array.isArray(val)?val:typeof val==="string"?[val]:[]).map((v,i)=><input key={key+i} type="hidden" name={key} value={v}/>))}
       <label className="text-xs">Material type<select className="field mt-1" name="type" defaultValue={choices.type}>
         {options(materialTypes).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-      <label className="text-xs">Search material<input className="field mt-1" name="materialQ" maxLength={100} defaultValue={value(filters.materialQ)} /></label>
-      <label className="text-xs">Source ID (optional)<input className="field mt-1" name="source" maxLength={36} defaultValue={value(filters.source)} /></label>
-      <button className="citem-button self-end">Search inventory</button>
+      <label className="text-xs">Search material<input className="field mt-1" name="materialQ" maxLength={100} defaultValue={value(filters.materialQ)} placeholder="Title or content" /></label>
+      <label className="text-xs">Intelligence requirement<select className="field mt-1" name="materialRequirement" defaultValue={value(filters.materialRequirement)}>
+        <option value="">All requirements</option>
+        {choices.requirements.map(r=><option key={r.id} value={r.id}>{r.requirement}</option>)}</select></label>
+      <label className="text-xs">IR association<select className="field mt-1" name="materialScope" defaultValue={choices.scope}>
+        <option value="direct">Direct</option><option value="inherited">Inherited only</option><option value="all">All associations</option>
+      </select></label>
+      <label className="text-xs">Source<select className="field mt-1" name="source" defaultValue={value(filters.source)}>
+        <option value="">All sources</option>{choices.sources.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}</select></label>
+      {choices.facetError&&<p role="alert" className="text-xs text-amber-300">Some filter choices could not be loaded.</p>}
+      <div className="flex flex-wrap gap-2 items-center">
+        <button className="citem-button">Apply filters</button>
+        <Link className="text-xs text-stone-400 underline" href={query({materialQ:"",source:"",materialRequirement:"",materialScope:"direct",materialPage:"1",pickType:"",pickId:""})}>Reset filters</Link>
+      </div>
     </form>
-    {choices.error ? <p className="mt-3 text-sm text-amber-300" role="alert">Material search unavailable.</p> :
-      <ul className="mt-3 space-y-2">{choices.items.map(item => <li className="rounded border border-stone-800 p-2" key={item.id}>
-        <Link className="text-sm font-medium text-amber-300 underline" href={query({pickType:choices.type,pickId:item.id})}>{item.title}</Link>
-        {item.preview && <p className="break-words text-xs text-stone-400">{item.preview}</p>}
-        {item.grade != null && <p className="text-xs">Annotation credibility · {item.grade}</p>}
-        {linked.some(e => e.data.type === choices.type && e.data.recordId === item.id) && <p className="text-xs">Already linked</p>}
-      </li>)}
-      {!choices.items.length && <li className="text-xs text-stone-400">No matching material.</li>}
-      </ul>}
-    <div className="mt-2 flex gap-3 text-xs">
-      {choices.page > 1 && <Link className="text-amber-300 underline" href={query({materialPage:String(choices.page - 1)})}>Previous material page</Link>}
-      {(choices.count ?? 0) > choices.page * 20 && <Link className="text-amber-300 underline" href={query({materialPage:String(choices.page + 1)})}>Next material page</Link>}
+    {choices.special&&<p className="mt-2 text-xs text-stone-400">This material family does not support source or IR filtering yet. Clear those filters to browse it.</p>}
+    {choices.error ? <p className="mt-2 text-sm text-amber-300" role="alert">Material search unavailable. No broader results substituted.</p> :
+      <>
+        <p className="mt-2 text-xs text-stone-400">{total===null?"Result count unavailable":`${first}–${last} of ${total} results`}</p>
+        <ul className="mt-2 max-h-[360px] space-y-1 overflow-y-auto overscroll-contain pr-1">{choices.items.map(item => <li className="rounded border border-stone-800 p-2" key={item.id}>
+          <div className="flex flex-wrap items-start justify-between gap-1">
+            <Link className="min-w-0 flex-1 break-words text-xs font-medium text-amber-300 underline" href={query({pickType:choices.type,pickId:item.id})}>{item.title}</Link>
+            {linked.some(e => e.data.type === choices.type && e.data.recordId === item.id) ? <span className="text-[10px] text-stone-400">Linked</span> : <Link className="text-xs text-amber-300 underline" href={query({pickType:choices.type,pickId:item.id})}>Select</Link>}
+          </div>
+          {sourceNames.get(item.source)&&<p className="mt-1 truncate text-[10px] text-stone-500" title={sourceNames.get(item.source)}>{sourceNames.get(item.source)}</p>}
+          {item.preview&&<details className="mt-1"><summary className="cursor-pointer text-xs text-stone-400">Preview</summary><p className="break-words text-xs text-stone-300">{item.preview}</p></details>}
+          {item.grade != null && <p className="text-xs">Annotation credibility · {item.grade}</p>}
+        </li>)}
+        {!choices.items.length && <li className="text-xs text-stone-400">No matching material.</li>}
+        </ul>
+      </>}
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      {choices.page > 1 && <Link className="text-amber-300 underline" href={query({materialPage:String(choices.page - 1),pickType:"",pickId:""})}>Previous</Link>}
+      <span className="text-stone-400">Page {choices.page}{total!==null?` / ${Math.max(1,Math.ceil(total/10))}`:""}</span>
+      {(total ?? 0) > choices.page * 10 && <Link className="text-amber-300 underline" href={query({materialPage:String(choices.page + 1),pickType:"",pickId:""})}>Next</Link>}
     </div>
   </details>;
 }
