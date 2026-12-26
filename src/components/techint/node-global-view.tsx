@@ -1,3 +1,4 @@
+import { VulnerabilityGroups } from "./vulnerability-groups";
 import { OverviewReliability } from "./overview-reliability";
 import { OverviewChanges } from "./overview-changes";
 import { OverviewObservations } from "./overview-observations";
@@ -111,7 +112,7 @@ export function NodeGlobalView(input: {
       <section id="vulnerabilities" className="space-y-3 scroll-mt-24">
         <div><p className="citem-eyebrow">Lane 01</p><h2 className="citem-section-title">Vulnerability & Exploitation</h2></div>
         {!input.coreMeasurementsUnavailable && input.vulnerability.length === 0 && <p role="status" className="text-sm text-stone-400">No vulnerability measurements returned for this range.</p>}
-        <div className="grid min-w-0 gap-4 xl:grid-cols-2">{input.vulnerability.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
+        <VulnerabilityGroups series={input.vulnerability} unavailable={input.coreMeasurementsUnavailable} renderSeries={series => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)}/>}/>
       </section>
 
       <section id="malware-ioc" className="space-y-3 scroll-mt-24">
