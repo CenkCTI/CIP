@@ -1,10 +1,10 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6A.1 formatting and synthetic fixture implemented; CI verification pending. Next: 6A.2 chart integration.
+- Current phase — 6A.2 chart integration implemented; CI verification pending. Next: 6A.3 metrics and comparisons.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
-- Changed — [capability matrix](PREVIEW_6_ARCHITECTURE_AUDIT.md), `src/lib/baykush-node/global-contract.test.ts` and this handoff. Runtime components unchanged.
+- Changed — [capability matrix](PREVIEW_6_ARCHITECTURE_AUDIT.md), `src/lib/baykush-node/global-contract.test.ts` and this handoff. Runtime chart updated in 6A.2.
 
 ## Decisions to preserve
 
@@ -28,6 +28,6 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 ## 6A incremental progress
 
 - 6A.1: visual-format.ts, visual-format.test.ts and node-series-fixture.ts added. No runtime integration yet. CI pending.
-- 6A.2: interactive charts, UTC axes, tooltips and expand view.
+- 6A.2: interactive chart, UTC axes, pointer and keyboard bucket exploration, expand view and component tests implemented. CI and narrow viewport acceptance pending.
 - 6A.3: metrics, comparisons, sparklines and coverage.
 - 6A.4: tables, detail panels, states and acceptance.
