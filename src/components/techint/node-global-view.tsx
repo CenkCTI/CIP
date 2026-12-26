@@ -39,7 +39,7 @@ function freshness(value: string | null) {
 
 function SeriesCard({ series, comparison }: { series: NodeMeasurementSeries; comparison?: NodeComparison }) {
   return (
-    <article className="card panel-corners space-y-3">
+    <article className="card panel-corners min-w-0 space-y-3">
       <div>
         <p className="citem-eyebrow">{series.measurement.measurementKey}</p>
         <h3 className="mt-1 text-base font-semibold text-stone-100">{metricLabels[series.measurement.measurementKey] ?? series.measurement.measurementKey}</h3>
@@ -87,8 +87,36 @@ export function NodeGlobalView(input: {
       {input.coreMeasurementsUnavailable ? <NodeDegradedState context="CORE MEASUREMENTS" /> : null}
       {input.comparisonsUnavailable ? <NodeDegradedState context="COMPARISONS" detail="One or more Node comparisons are unavailable. Available comparisons remain visible; missing comparisons are not zero change." /> : null}
 
+      <section aria-label="Intelligence lanes" className="grid gap-3 sm:grid-cols-3">
+        {([
+          ["vulnerabilities", "Vulnerability & Exploitation", input.vulnerability.length, input.coreMeasurementsUnavailable],
+          ["malware-ioc", "Malware & IOC", input.malwareIoc.length, input.coreMeasurementsUnavailable],
+          ["infrastructure", "Internet Infrastructure", input.routing.length, input.routingMeasurementsUnavailable],
+        ] as const).map(([id, label, count, unavailable]) => <a key={id} href={"#"+id} className="card panel-corners min-w-0 space-y-2 hover:border-amber-700 focus-visible:outline focus-visible:outline-amber-400">
+          <h2 className="text-sm font-semibold text-stone-200">{label}</h2>
+          <p className="text-lg tabular-nums text-amber-300">{unavailable ? "Unavailable" : count}</p>
+          <p className="text-xs text-stone-400">{unavailable ? "Measurement retrieval failed" : "Returned measurement series"}</p>
+        </a>)}
+      </section>
+      <p className="text-xs text-stone-400">Series counts describe returned data structure, not threat activity or global totals.</p>
+
+      <section id="vulnerabilities" className="space-y-3 scroll-mt-24">
+        <div><p className="citem-eyebrow">Lane 01</p><h2 className="citem-section-title">Vulnerability & Exploitation</h2></div>
+        {!input.coreMeasurementsUnavailable && input.vulnerability.length === 0 && <p role="status" className="text-sm text-stone-400">No vulnerability measurements returned for this range.</p>}
+        <div className="grid min-w-0 gap-4 xl:grid-cols-2">{input.vulnerability.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
+      </section>
+
+      <section id="malware-ioc" className="space-y-3 scroll-mt-24">
+        <div><p className="citem-eyebrow">Lane 02</p><h2 className="citem-section-title">Malware & IOC</h2></div>
+        {!input.coreMeasurementsUnavailable && input.malwareIoc.length === 0 && <p role="status" className="text-sm text-stone-400">No malware or IOC measurements returned for this range.</p>}
+        <div className="grid min-w-0 gap-4 xl:grid-cols-2">{input.malwareIoc.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
+      </section>
+
+      <section id="infrastructure" className="scroll-mt-24"><InternetInfrastructureLane series={input.routing} status={input.routingStatus} statusUnavailable={input.routingStatusUnavailable} measurementsUnavailable={input.routingMeasurementsUnavailable}/></section>
+      <section id="sources" className="min-w-0 space-y-3 scroll-mt-24">
+        <h2 className="citem-section-title">Sources & collection status</h2>
       {!input.sourcesUnavailable && input.sources.length === 0 && <p role="status" className="rounded border border-stone-800 p-3 text-sm text-stone-400">No source status records returned. Source health is unknown.</p>}
-      <div id="sources" className="grid scroll-mt-24 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid scroll-mt-24 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {input.sources.map((source) => (
           <article className="card panel-corners" key={source.sourceKey}>
             <p className="citem-eyebrow">{source.displayName}</p>
@@ -101,19 +129,7 @@ export function NodeGlobalView(input: {
         ))}
       </div>
 
-      <section id="vulnerabilities" className="space-y-3 scroll-mt-24">
-        <div><p className="citem-eyebrow">Lane 01</p><h2 className="citem-section-title">Vulnerability & Exploitation</h2></div>
-        {!input.coreMeasurementsUnavailable && input.vulnerability.length === 0 && <p role="status" className="text-sm text-stone-400">No vulnerability measurements returned for this range.</p>}
-        <div className="grid gap-4 xl:grid-cols-2">{input.vulnerability.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
       </section>
-
-      <section id="malware-ioc" className="space-y-3 scroll-mt-24">
-        <div><p className="citem-eyebrow">Lane 02</p><h2 className="citem-section-title">Malware & IOC</h2></div>
-        {!input.coreMeasurementsUnavailable && input.malwareIoc.length === 0 && <p role="status" className="text-sm text-stone-400">No malware or IOC measurements returned for this range.</p>}
-        <div className="grid gap-4 xl:grid-cols-2">{input.malwareIoc.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
-      </section>
-
-      <section id="infrastructure" className="scroll-mt-24"><InternetInfrastructureLane series={input.routing} status={input.routingStatus} statusUnavailable={input.routingStatusUnavailable} measurementsUnavailable={input.routingMeasurementsUnavailable}/></section>
     </section>
   );
 }
