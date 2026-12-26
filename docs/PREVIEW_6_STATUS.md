@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6.0 complete. Ready for 6A. No UI work has started.
+- Current phase — 6A.1 formatting and synthetic fixture implemented; CI verification pending. Next: 6A.2 chart integration.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -24,3 +24,10 @@ Start with `src/components/techint/node-series-chart.tsx`, its test and `src/lib
 Build reusable panels, time series, bars, comparisons, sparklines, metrics, coverage timeline, data table, detail drawer, source status and loading/empty/error states where applicable. Include human titles, units, source, UTC axes, grid, legend, keyboard-accessible tooltips, gaps, expand view and an equivalent table. Keep the charcoal and muted amber design. Validate, commit, update this file and the same draft PR, then stop after 6A.
 
 Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabilities, 6E malware and IOC, 6F infrastructure, 6G discovery and entity correlation, 6H geography, 6I changes and provenance, 6J sources and reliability, 6K public demo and UX, 6L final acceptance.
+
+## 6A incremental progress
+
+- 6A.1: visual-format.ts, visual-format.test.ts and node-series-fixture.ts added. No runtime integration yet. CI pending.
+- 6A.2: interactive charts, UTC axes, tooltips and expand view.
+- 6A.3: metrics, comparisons, sparklines and coverage.
+- 6A.4: tables, detail panels, states and acceptance.
