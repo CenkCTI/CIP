@@ -1,0 +1,26 @@
+# PREVIEW-6 · Global Technical Intelligence & Situational Awareness
+
+- Current phase — 6.0 complete. Ready for 6A. No UI work has started.
+- Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
+- Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
+- Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
+- Changed — [capability matrix](PREVIEW_6_ARCHITECTURE_AUDIT.md), `src/lib/baykush-node/global-contract.test.ts` and this handoff. Runtime components unchanged.
+
+## Decisions to preserve
+
+Keep the authenticated Node Global View separate from local priority and the public synthetic demo. Use the existing server-only GET client and validated v1 models. Leave BAYKUSH-Intel-Node read-only. Reuse typed React SVG and CİTEM styles. Add no chart package in 6A.
+
+18 registry keys matched (7 vulnerability, 4 malware/IOC, 7 routing). Only 11 core keys request comparisons. Accept Node status and null percentages. Never sum distinct buckets or EPSS snapshots. Keep missing, partial and true zero distinct. Do not equate reports with attacks or geographic observations with attribution. UTC event dates, receipt times and historical discovery have different meanings. The changes endpoint emits FACT rows only (KEV additions among these 18). Never derive global totals from bounded pages.
+
+## Validation and blockers
+
+- 24/24 targeted Vitest tests passed across client, routing, queries, global-contract and node-series-chart. Targeted strict TypeScript with Next.js types and ESLint on the new test passed in a focused workspace.
+- Node runtime configuration was unavailable. No live API check, production acceptance, full build or E2E run. This does not block synthetic component tests.
+
+## Next action · 6A shared visual foundation
+
+Start with `src/components/techint/node-series-chart.tsx`, its test and `src/lib/baykush-node/measurement-schema.ts`. Preserve the existing chart entry point and revision links. Create deterministic typed fixtures and shared UTC and numeric formatters first. Test zero, null, partial coverage, very small and large values, and narrow layouts.
+
+Build reusable panels, time series, bars, comparisons, sparklines, metrics, coverage timeline, data table, detail drawer, source status and loading/empty/error states where applicable. Include human titles, units, source, UTC axes, grid, legend, keyboard-accessible tooltips, gaps, expand view and an equivalent table. Keep the charcoal and muted amber design. Validate, commit, update this file and the same draft PR, then stop after 6A.
+
+Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabilities, 6E malware and IOC, 6F infrastructure, 6G discovery and entity correlation, 6H geography, 6I changes and provenance, 6J sources and reliability, 6K public demo and UX, 6L final acceptance.
