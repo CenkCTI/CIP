@@ -74,7 +74,7 @@ export function NodeGlobalView(input: {
 }) {
   return (
     <section className="space-y-5">
-      <header className="citem-page-header">
+      <header id="overview" className="citem-page-header scroll-mt-24">
         <div>
           <p className="citem-eyebrow">CİTEM / TechINT / BAYKUSH Intelligence Node</p>
           <h1 className="citem-title">Global View v2</h1>
@@ -88,7 +88,7 @@ export function NodeGlobalView(input: {
       {input.comparisonsUnavailable ? <NodeDegradedState context="COMPARISONS" detail="One or more Node comparisons are unavailable. Available comparisons remain visible; missing comparisons are not zero change." /> : null}
 
       {!input.sourcesUnavailable && input.sources.length === 0 && <p role="status" className="rounded border border-stone-800 p-3 text-sm text-stone-400">No source status records returned. Source health is unknown.</p>}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div id="sources" className="grid scroll-mt-24 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {input.sources.map((source) => (
           <article className="card panel-corners" key={source.sourceKey}>
             <p className="citem-eyebrow">{source.displayName}</p>
@@ -101,19 +101,19 @@ export function NodeGlobalView(input: {
         ))}
       </div>
 
-      <section className="space-y-3">
+      <section id="vulnerabilities" className="space-y-3 scroll-mt-24">
         <div><p className="citem-eyebrow">Lane 01</p><h2 className="citem-section-title">Vulnerability & Exploitation</h2></div>
         {!input.coreMeasurementsUnavailable && input.vulnerability.length === 0 && <p role="status" className="text-sm text-stone-400">No vulnerability measurements returned for this range.</p>}
         <div className="grid gap-4 xl:grid-cols-2">{input.vulnerability.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
       </section>
 
-      <section className="space-y-3">
+      <section id="malware-ioc" className="space-y-3 scroll-mt-24">
         <div><p className="citem-eyebrow">Lane 02</p><h2 className="citem-section-title">Malware & IOC</h2></div>
         {!input.coreMeasurementsUnavailable && input.malwareIoc.length === 0 && <p role="status" className="text-sm text-stone-400">No malware or IOC measurements returned for this range.</p>}
         <div className="grid gap-4 xl:grid-cols-2">{input.malwareIoc.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
       </section>
 
-      <InternetInfrastructureLane series={input.routing} status={input.routingStatus} statusUnavailable={input.routingStatusUnavailable} measurementsUnavailable={input.routingMeasurementsUnavailable}/>
+      <section id="infrastructure" className="scroll-mt-24"><InternetInfrastructureLane series={input.routing} status={input.routingStatus} statusUnavailable={input.routingStatusUnavailable} measurementsUnavailable={input.routingMeasurementsUnavailable}/></section>
     </section>
   );
 }
