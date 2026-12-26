@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatMeasurement, formatUtc } from "./visual-format";
 import { MeasurementKpi } from "./measurement-visuals";
+import { MeasurementDataTable } from "./measurement-data-table";
 
 export function NodeSeriesChart({ series }: { series: NodeMeasurementSeries }) {
   const [selected, setSelected] = useState(0);
@@ -48,6 +49,7 @@ export function NodeSeriesChart({ series }: { series: NodeMeasurementSeries }) {
         <span>Dashed buckets: unavailable / unproven data, not zero.</span><span>Outlined amber: incomplete coverage.</span>
         <span>Does not represent: {series.measurement.doesNotRepresent}</span>
       </div>
+      <MeasurementDataTable series={series}/>
       <div className="flex flex-wrap gap-2 text-[11px]">{series.points.filter(point=>point.revisionId).slice(-8).map(point=><Link className="text-amber-300 hover:text-amber-200" key={point.revisionId} href={`/techint/global/provenance/${point.revisionId}?measurementKey=${encodeURIComponent(series.measurement.measurementKey)}&bucketStart=${encodeURIComponent(point.bucketStart)}&bucketEnd=${encodeURIComponent(point.bucketEnd)}&value=${point.value??''}&coverage=${encodeURIComponent(point.coverage.status)}&availability=${encodeURIComponent(point.coverage.dataAvailability)}`}>{formatUtc(point.bucketStart)} provenance</Link>)}</div>
     </div>
   );
