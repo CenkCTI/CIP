@@ -44,7 +44,10 @@ export async function renderDocx(model: DocumentModel) {
           rows: c.map(
             (r, i) =>
               new TableRow({
-                tableHeader: i === 0,
+                tableHeader:
+                  i === 0 &&
+                  !!r.content?.some((cell) => cell.type === "tableHeader"),
+                cantSplit: true,
                 children: (r.content ?? []).map(
                   (cell) =>
                     new TableCell({
@@ -101,18 +104,26 @@ export async function renderDocx(model: DocumentModel) {
     }
     return c.flatMap((x) => nodes(x, depth));
   }
+  const toc = outline(model.content);
   const children: (Paragraph | Table)[] = [
     new Paragraph({ text: model.title, heading: HeadingLevel.TITLE }),
     ...Object.entries(model.metadata)
       .filter(([k, v]) => v && k !== "citationIndex")
       .map(([k, v]) => new Paragraph(k + " · " + v)),
-    new Paragraph({ text: "Contents", heading: HeadingLevel.HEADING_1 }),
-    ...outline(model.content).map(
+    ...(toc.length >= 3
+      ? [
+          new Paragraph({
+            text: model.metadata.Language === "TR" ? "İçindekiler" : "Contents",
+            heading: HeadingLevel.HEADING_1,
+          }),
+        ]
+      : []),
+    ...(toc.length >= 3 ? toc : []).map(
       (h) =>
         new Paragraph({ text: h.text, indent: { left: (h.level - 1) * 180 } }),
     ),
     new Paragraph({
-      pageBreakBefore: true,
+      pageBreakBefore: toc.length >= 3,
       text: model.type + " · " + model.status,
     }),
     ...Object.entries(model.assessment ?? {}).flatMap(([label, value]) => [
@@ -150,12 +161,22 @@ export async function renderDocx(model: DocumentModel) {
           ],
         }),
         new Paragraph(
-          "Figure " + (i + 1) + " · " + f.caption + " — " + f.source,
+          (model.metadata.Language === "TR" ? "Şekil " : "Figure ") +
+            (i + 1) +
+            " · " +
+            f.caption +
+            " — " +
+            f.source,
         ),
       );
     }
   if (model.references.length) {
-    children.push(new Paragraph({ text: "Referenced-record appendix", heading: HeadingLevel.HEADING_1 }));
+    children.push(
+      new Paragraph({
+        text: model.metadata.Language === "TR" ? "Kaynakça" : "References",
+        heading: HeadingLevel.HEADING_1,
+      }),
+    );
     children.push(...model.references.map((r) => new Paragraph(r)));
   }
   const doc = new Document({

@@ -128,3 +128,18 @@ Full Supabase migration replay, authenticated end-to-end testing and repository-
 Fixed the npm lockfile and PostgreSQL CI setup, mounted visual controls, and routed version creation through the checked workflow. The proposed review migration revokes direct legacy creation and publication RPC access. Internal DOCX and version exports now include frozen analytical provenance.
 
 See [release readiness](PREVIEW_5_RELEASE_READINESS.md) for the 25-check traceability matrix, test evidence, and remaining staging blockers. Full repository migration replay passed on disposable PostgreSQL 16 with a Supabase-compatible fixture. Live inspection was read-only. The live schema lacks the frozen-output contract and its migration history differs from the repository. No production changes, merge or deployment were performed.
+
+## PREVIEW-5.1 · Single report export panel · PR #110
+
+The Export tab is the only report download surface. PDF is the default. DOCX, HTML and Markdown use the same draft or version. The three primary actions save pending edits, then download the draft, create a version, or create and download that exact version. History and Settings have no independent download actions. Only Review can issue an approved version.
+
+- The editor derives assessment fields from Turkish or English headings and reports missing sections. An optional change note stays in history. The legacy RPC requires nonempty fields, so an em dash represents missing or oversized display fields. The full document remains in the immutable snapshot. The confidence rating is separate from prose. A clipped historical explanation cannot be reconstructed.
+- The checked write compares draft revision, reference generation and version number. After a successful write, a failed download can be retried using the returned ID. External files require explicit review of the projected text and a matching digest.
+- Pasted SRC labels can be linked explicitly from Export using unambiguous project matches. The resolver never guesses from row order. Automatic suggestions require a complete catalog of at most 500 sources. The transfer RPC processes at most 25 selections per click. Unknown or ambiguous labels require analyst review.
+- Exports use frozen source details and included figures. Empty appendices, workflow labels in front matter, duplicate assessment text and raw provenance JSON are suppressed. Wide PDF tables repeat their identifying column and headers across groups. The PDF contents page uses measured heading locations for documents with three or more headings.
+
+### Verification on disposable fixtures
+
+Local checks used npm ci, ESLint, TypeScript, Vitest, a production build and Chromium with synthetic action and HTTP responses. The browser test exercises double-click protection, failed download recovery, external review, autosave conflicts, analytical transfers, IOC, citations, ACH, SAT, PNG and publication. PDF tests read rendered text and page numbers. PostgreSQL 16.16 passed the full migration replay, two-owner isolation and the fresh and upgrade test scripts. No production migration is required by this change.
+
+Authenticated staging with a disposable project is still needed to verify the complete browser-to-Supabase flow in the target environment. No live investigation was edited or published.

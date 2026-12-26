@@ -1,3 +1,11 @@
+import {
+  cleanBody,
+  exportDetails,
+  printDate,
+  statusText,
+  plain,
+} from "@/lib/reports/export-document";
+import { para } from "@/lib/reports/production";
 import { createHash } from "node:crypto";
 import {
   projectDocument,
@@ -8,9 +16,9 @@ import { renderDocx } from "@/lib/reports/docx";
 import type { JSONContent } from "@tiptap/react";
 import { metadataSchema } from "@/lib/reports/publication";
 import { validatedFigures } from "@/lib/reports/figure-png";
-import React from "react";
+
 import { NextResponse } from "next/server";
-import { Document, renderToBuffer } from "@react-pdf/renderer";
+
 import { requireUser } from "@/lib/auth";
 import {
   parseJsonDoc,
@@ -22,62 +30,11 @@ import {
   standaloneHtml,
   tiptapToMarkdown,
 } from "@/lib/reports/render";
-import { BrandedReportPdf } from "@/lib/reports/branded-pdf";
+import { renderBrandedPdf } from "@/lib/reports/branded-pdf";
 import { isReportPdfAppearance } from "@/lib/reports/pdf-appearance";
 import { attributionDisclaimer } from "@/lib/reports/versioning";
 export const runtime = "nodejs";
 type Row = Record<string, unknown>;
-const assessmentFields = [
-  ["Executive summary", "executive_summary_snapshot"],
-  ["Key judgments", "key_judgments_snapshot"],
-  ["Confidence", "confidence_snapshot"],
-  ["Intelligence gaps", "intelligence_gaps_snapshot"],
-  ["Recommendations", "recommendations_snapshot"],
-  ["Change summary", "change_summary"],
-] as const;
-function appendix(v: Row) {
-  return ((v.report_version_references as Row[]) ?? []).map(
-    (r) =>
-      `${String(r.reference_type)}: ${String(r.label_snapshot)} | state ${JSON.stringify(r.state_snapshot)} | source updated ${String(r.source_updated_at)}`,
-  );
-}
-function versionMarkdown(v: Row, content: ReportDoc) {
-  const fields = assessmentFields
-    .map(([label, key]) => `## ${label}\n\n${String(v[key])}`)
-    .join("\n\n");
-  const disclaimer =
-    v.product_type_snapshot === "ATTRIBUTION_ASSESSMENT"
-      ? `\n\n## Attribution disclaimer\n\n${attributionDisclaimer}`
-      : "";
-  return `# ${String(v.title_snapshot)}\n\n**Product type:** ${String(v.product_type_snapshot)}  \n**Version:** ${String(v.version_number)} (${String(v.version_status)})  \n**Created:** ${String(v.created_at)}  \n**Issued:** ${String(v.published_at ?? "Not issued")}  \n**Author:** Analyst ${String(v.created_by)}\n\n${fields}\n\n## Frozen report content\n\n${tiptapToMarkdown(content)}\n\n## Referenced-record appendix\n\n${
-    appendix(v)
-      .map((x) => `- ${x}`)
-      .join("\n") || "No references."
-  }${disclaimer}\n`;
-}
-function versionHtml(v: Row, content: Parameters<typeof standaloneHtml>[0]) {
-  const body =
-    assessmentFields
-      .map(
-        ([label, key]) =>
-          `<h2>${escapeHtml(label)}</h2><p>${escapeHtml(String(v[key]))}</p>`,
-      )
-      .join("") +
-    `<h2>Frozen report content</h2>` +
-    standaloneHtml(content, {
-      title: String(v.title_snapshot),
-      type: String(v.product_type_snapshot),
-      status: `Version ${String(v.version_number)} · ${String(v.version_status)}`,
-      updated_at: String(v.created_at),
-    }).match(/<body>([\s\S]*)<\/body>/)?.[1] +
-    `<h2>Referenced-record appendix</h2><ul>${appendix(v)
-      .map((x) => `<li>${escapeHtml(x)}</li>`)
-      .join("")}</ul>` +
-    (v.product_type_snapshot === "ATTRIBUTION_ASSESSMENT"
-      ? `<h2>Attribution disclaimer</h2><p>${escapeHtml(attributionDisclaimer)}</p>`
-      : "");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(String(v.title_snapshot))} v${String(v.version_number)}</title><style>body{font-family:Arial,sans-serif;line-height:1.55;max-width:900px;margin:40px auto;color:#111827}table{border-collapse:collapse;width:100%}td,th{border:1px solid #cbd5e1;padding:6px}</style></head><body><h1>${escapeHtml(String(v.title_snapshot))}</h1><p><strong>${escapeHtml(String(v.product_type_snapshot))}</strong> · Version ${String(v.version_number)} · ${escapeHtml(String(v.version_status))}<br>Created ${escapeHtml(String(v.created_at))} · Issued ${escapeHtml(String(v.published_at ?? "Not issued"))} · Analyst ${escapeHtml(String(v.created_by))}</p>${body}</body></html>`;
-}
 export async function GET(
   request: Request,
   {
@@ -120,9 +77,15 @@ export async function GET(
     record = v;
     versioned = true;
   }
-  let assets = supabase
-    .from(versioned ? "report_version_production" : "report_production")
-    .select("figures,metadata,pins")
+  let assets = (
+    versioned
+      ? supabase
+          .from("report_version_production")
+          .select("figures,metadata,pins")
+      : supabase
+          .from("report_production")
+          .select("figures,metadata,pins,revision")
+  )
     .eq("project_id", id)
     .eq("report_id", reportId);
   if (versioned) assets = assets.eq("version_id", String(record.id));
@@ -131,6 +94,18 @@ export async function GET(
     return NextResponse.json(
       { error: "Unable to verify report figures." },
       { status: 503 },
+    );
+  if (
+    !versioned &&
+    ((url.searchParams.has("revision") &&
+      url.searchParams.get("revision") !== String(report.draft_revision)) ||
+      (url.searchParams.has("production") &&
+        url.searchParams.get("production") !==
+          String((production as Row | null)?.revision ?? 0)))
+  )
+    return NextResponse.json(
+      { error: "Draft or attachments changed. Reload before downloading." },
+      { status: 409 },
     );
   let figures;
   try {
@@ -149,24 +124,29 @@ export async function GET(
       .eq("report_id", reportId)
       .eq("version_id", String(record.id))
       .maybeSingle();
-    if (provenanceError && !["PGRST205", "42P01"].includes(provenanceError.code))
-      return NextResponse.json({ error: "Unable to verify version provenance." }, { status: 503 });
+    if (
+      provenanceError &&
+      !["PGRST205", "42P01"].includes(provenanceError.code)
+    )
+      return NextResponse.json(
+        { error: "Unable to verify version provenance." },
+        { status: 503 },
+      );
     const extra: Row[] = [];
     for (const binding of (provenance?.bindings ?? []) as Row[]) {
       const snapshot = (binding.snapshot ?? {}) as Row;
       extra.push({
-        reference_type: snapshot.kind ?? "ANALYTICAL",
-        label_snapshot: snapshot.title ?? snapshot.outputType ?? "Analytical output",
-        source_updated_at: snapshot.savedAt,
-        state_snapshot: { revision: snapshot.revision, purpose: binding.purpose, status: snapshot.status },
+        label_snapshot:
+          snapshot.title ?? snapshot.outputType ?? "Analytical output",
       });
     }
-    for (const pin of Object.values(production?.pins ?? {}) as Row[])
-      extra.push({ reference_type: pin.kind, label_snapshot: pin.title,
-        source_updated_at: pin.stamp, state_snapshot: { revision: (pin.details as Row | undefined)?.revision } });
-    record = { ...record, report_version_references: [
-      ...((record.report_version_references ?? []) as Row[]), ...extra,
-    ] };
+    record = {
+      ...record,
+      report_version_references: [
+        ...((record.report_version_references ?? []) as Row[]),
+        ...extra,
+      ],
+    };
   }
   const appearanceParam = url.searchParams.get("appearance");
   if (
@@ -214,21 +194,60 @@ export async function GET(
   const profile = url.searchParams.get("profile") ?? "internal";
   if (profile !== "internal" && profile !== "external")
     return NextResponse.json({ error: "Invalid profile." }, { status: 400 });
-  const rawModel = {
-    title: String(versioned ? record.title_snapshot : report.title),
-    type: String(versioned ? record.product_type_snapshot : report.type),
-    status: String(versioned ? record.version_status : report.status),
-    metadata: info.data,
-    content: parsed.data as JSONContent,
-    figures,
-    references: versioned ? appendix(record) : [],
-    assessment: versioned ? Object.fromEntries(assessmentFields.map(([label, key]) => [label, String(record[key] ?? "Not provided")])) : undefined,
-  };
-  const model = projectDocument(rawModel, profile as Profile);
+  const tr = info.data.Language === "TR";
+  const content = cleanBody(parsed.data as JSONContent);
+  const details = exportDetails(
+    content,
+    info.data,
+    versioned ? record : {},
+    production?.pins ?? {},
+  );
+  const kind = String(
+    (versioned ? record.product_type_snapshot : report.type) ?? "OTHER",
+  );
+  const type =
+    kind === "OTHER"
+      ? tr
+        ? "İstihbarat raporu"
+        : "Intelligence report"
+      : kind.replaceAll("_", " ");
+  const status = versioned
+    ? "v" +
+      String(record.version_number) +
+      " · " +
+      statusText(record.version_status, tr)
+    : statusText("DRAFT", tr);
+  const model = projectDocument(
+    {
+      title: String(versioned ? record.title_snapshot : report.title),
+      type,
+      status,
+      metadata: info.data,
+      content,
+      figures: figures.filter((f) => f.include),
+      references: details.references,
+      assessment: details.assessment,
+    },
+    profile as Profile,
+  );
+  if (profile === "internal") model.warnings.push(...details.warnings);
+  const reportDate =
+    profile === "internal"
+      ? printDate(
+          versioned
+            ? record.published_at || record.created_at
+            : report.updated_at,
+          tr,
+        )
+      : "";
+  const disclaimer =
+    kind === "ATTRIBUTION_ASSESSMENT" ? attributionDisclaimer : "";
   const digest = createHash("sha256")
     .update(
       JSON.stringify({
         model,
+        reportDate,
+        disclaimer,
         version: versioned ? record.id : report.draft_revision,
       }),
     )
@@ -248,33 +267,60 @@ export async function GET(
       { status: 409 },
     );
   const marking = model.metadata.TLP ?? "";
-  const props = Object.entries(model.metadata)
-    .filter(([k, v]) => v && k !== "citationIndex")
-    .map(([k, v]) => ({
-      type: "paragraph",
-      content: [{ type: "text", text: k + " · " + v }],
-    }));
+  const bodyText = plain(model.content);
+  const parts = Object.entries(model.metadata).filter(
+    ([k, v]) =>
+      v &&
+      k !== "citationIndex" &&
+      k !== "Language" &&
+      !bodyText.includes(k + " · " + v),
+  );
+  const props = parts.map(([k, v]) => para(k + " · " + v));
+  const supplemental = Object.entries(model.assessment ?? {}).flatMap(
+    ([k, v]) => [para(k, 2), para(v)],
+  );
   const rendered = {
     ...model.content,
-    content: [...props, ...(model.content.content ?? [])],
+    content: [
+      ...props,
+      ...supplemental,
+      ...(model.content.content ?? []),
+      ...(model.references.length
+        ? [
+            para(tr ? "Kaynakça" : "References", 2),
+            ...model.references.map((r) => para(r)),
+          ]
+        : []),
+      ...(disclaimer ? [para(disclaimer)] : []),
+    ],
   };
   figures = model.figures;
   const images = figures
     .map((f, i) =>
       f.include
-        ? `<figure style="text-align:${f.align}"><img width="${f.width}%" alt="${escapeHtml(f.alt)}" src="${f.data}"><figcaption>Figure ${i + 1} · ${escapeHtml(f.caption)} — ${escapeHtml(f.source)}</figcaption></figure>`
+        ? `<figure style="text-align:${f.align}"><img width="${f.width}%" alt="${escapeHtml(f.alt)}" src="${f.data}"><figcaption>${tr ? "Şekil" : "Figure"} ${i + 1} · ${escapeHtml(f.caption)} — ${escapeHtml(f.source)}</figcaption></figure>`
         : "",
     )
     .join("");
   const stem = versioned
-    ? `${String(record.title_snapshot)}-v${String(record.version_number)}`
-    : String(record.title);
+    ? model.title + "-v" + String(record.version_number)
+    : model.title;
   const headers = {
+    "Cache-Control": "private, no-store",
     "Content-Disposition": `attachment; filename="${safeReportFilename(stem, ext)}"`,
   };
   if (format === "docx") {
     try {
-      const data = await renderDocx(model);
+      const data = await renderDocx({
+        ...model,
+        status: [model.status, reportDate].filter(Boolean).join(" · "),
+        content: disclaimer
+          ? {
+              ...model.content,
+              content: [...(model.content.content ?? []), para(disclaimer)],
+            }
+          : model.content,
+      });
       return new NextResponse(new Uint8Array(data), {
         headers: {
           ...headers,
@@ -289,58 +335,63 @@ export async function GET(
       );
     }
   }
-  if (profile === "external") {
-    // Use only projected fields for every format, including cover metadata.
-    record = {
-      title: model.title,
-      title_snapshot: model.title,
-      type: model.type,
-      product_type_snapshot: model.type,
-      status: model.status,
-      version_status: model.status,
-      version_number: versioned ? record.version_number : undefined,
-      created_at: "",
-      updated_at: "",
-      published_at: "",
-      created_by: "",
-      report_version_references: [],
-    };
-    versioned = false;
-  }
+  const statusLine = [model.status, reportDate].filter(Boolean).join(" · ");
   if (format === "md")
     return new NextResponse(
-      (versioned
-        ? versionMarkdown(record, rendered)
-        : tiptapToMarkdown(rendered, model.title)) +
-        (images ? "\n\n" + images : ""),
+      tiptapToMarkdown(
+        {
+          ...rendered,
+          content: [para(model.type + " · " + statusLine), ...rendered.content],
+        },
+        model.title,
+      ) + (images ? "\n\n" + images : ""),
       {
         headers: { ...headers, "Content-Type": "text/markdown; charset=utf-8" },
       },
     );
   if (format === "html")
     return new NextResponse(
-      (versioned
-        ? versionHtml(record, rendered)
-        : standaloneHtml(rendered, {
-            title: model.title,
-            type: String(report.type),
-            status: String(report.status),
-            updated_at: String(report.updated_at ?? ""),
-          })
-      ).replace("</body>", () => images + "</body>"),
+      standaloneHtml(rendered, {
+        title: model.title,
+        type: model.type,
+        status: statusLine,
+        language: tr ? "tr" : "en",
+      }).replace("</body>", () => images + "</body>"),
       { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } },
     );
   try {
-    const buf = await renderToBuffer(
-      React.createElement(BrandedReportPdf, {
-        record,
-        content: rendered,
-        versioned,
-        appearance,
-        figures,
-        marking,
-      }) as React.ReactElement<React.ComponentProps<typeof Document>>,
-    );
+    const buf = await renderBrandedPdf({
+      record: {
+        title: model.title,
+        title_snapshot: model.title,
+        type: model.type,
+        product_type_snapshot: model.type,
+        status: statusText("DRAFT", tr),
+        version_status: statusText(record.version_status, tr),
+        version_number: record.version_number,
+        created_at: profile === "internal" ? record.created_at : null,
+        updated_at: profile === "internal" ? record.updated_at : null,
+        published_at: profile === "internal" ? record.published_at : null,
+      },
+      issued: versioned && !!record.published_at,
+      tr,
+      versioned,
+      appearance,
+      figures,
+      marking,
+      content: {
+        ...rendered,
+        content: [
+          ...parts
+            .filter(([k]) => k !== "TLP")
+            .map(([k, v]) => para(k + " · " + v)),
+          ...supplemental,
+          ...(model.content.content ?? []),
+        ],
+      } as ReportDoc,
+      references: model.references,
+      disclaimer,
+    });
     if (
       !buf.subarray(0, 4).equals(Buffer.from("%PDF")) ||
       !buf.includes(Buffer.from("%%EOF"))

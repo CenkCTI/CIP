@@ -67,12 +67,12 @@ function click(label: string) {
   fireEvent.click(screen.getAllByRole("button", { name: label })[0]);
 }
 describe("Report workspace", () => {
-  it("keeps the editor, manual checks and unfinished version form mounted across views", async () => {
+  it("keeps the editor, manual checks and optional change note mounted across views", async () => {
     const root = await mount();
     const initial = root.querySelector(".ProseMirror");
     const checked = screen.getByLabelText("Mark complete: Basis");
     fireEvent.click(checked);
-    click("Review");
+    click("Export");
     fireEvent.change(screen.getByLabelText("Change summary"), {
       target: { value: "Pending" },
     });
@@ -82,7 +82,7 @@ describe("Report workspace", () => {
     click("Preview");
     expect(initial).toHaveAttribute("contenteditable", "false");
     click("Edit draft");
-    click("Review");
+    click("Export");
     expect(screen.getByLabelText("Change summary")).toHaveValue("Pending");
     expect(root.querySelector(".ProseMirror")).toBe(initial);
     expect(initial).toHaveAttribute("contenteditable", "true");

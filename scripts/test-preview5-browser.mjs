@@ -10,7 +10,7 @@ const mockActions = `
 export const createReportVersion=async()=>({}), updateProductMetadata=async()=>({}),
 addReportReference=async()=>({}), unlinkReportReference=async()=>({}),
 publishReportVersion=async()=>({}), readReportBasis=async()=>({ok:true,basis:{draft:globalThis.fixtureRevision??4,generation:0,versionNumber:0}}),
-createCheckedReportVersion=async(x)=>{globalThis.fixtureVersion=x;return {ok:true,versionNumber:1}}, readQuality=async()=>({ok:true,quality:{fingerprint:"a".repeat(64),status:"SAVED",findings:[{id:"confidence",severity:"REVIEW",category:"Assessment",message:"Review confidence"}],review:null}}),
+createCheckedReportVersion=async(x)=>{globalThis.fixtureVersion=x;globalThis.calls=(globalThis.calls??0)+1;return {ok:true,versionId:"v-returned",versionNumber:1}}, readQuality=async()=>({ok:true,quality:{fingerprint:"a".repeat(64),status:"SAVED",findings:[{id:"confidence",severity:"REVIEW",category:"Assessment",message:"Review confidence"}],review:null}}),
 recordQuality=async(x)=>({ok:true,quality:{fingerprint:x.fingerprint,status:"SAVED",findings:[{id:"confidence",severity:"REVIEW",category:"Assessment",message:"Review confidence"}],review:{decision:x.decision,rationale:x.reason,fingerprint:x.fingerprint}}}),
 publishQuality=async()=>({ok:true});
 `;
@@ -37,7 +37,7 @@ const browser = await chromium.launch({ executablePath: process.env.PREVIEW5_CHR
 try {
   const page=await browser.newPage({viewport:{width:1370,height:850}});
   page.setDefaultTimeout(7000);
-  const errors=[], writes=[];page.on("pageerror",e=>errors.push(e.message));
+  const errors=[], writes=[], downloads=[];page.on("pageerror",e=>errors.push(e.message));
   let revision=4, conflict=false;
   const entries=[
     {id:"h",kind:"ACH_HYPOTHESIS",revision:1,data:{title:"Hypothesis A",hypothesisVersion:"v1"}},
@@ -46,6 +46,11 @@ try {
   ];
   await page.route("**/api/projects/**",async route=>{
     const req=route.request(), url=new URL(req.url());
+    if(url.pathname.includes("/export/")&&!url.searchParams.has("preview")){
+      downloads.push(url);
+      if(downloads.length===1)return route.fulfill({status:500,json:{error:"Synthetic failure"}});
+      return route.fulfill({body:"synthetic file",headers:{"content-disposition":'attachment; filename="fixture.pdf"'}});
+    }
     if(url.pathname.includes("/export/")) return route.fulfill({json:{digest:"fixture-digest",model:{
       title:"Synthetic export",type:"CTI",status:"DRAFT",metadata:{Language:"TR",TLP:"TLP:GREEN"},
       content:{type:"doc",content:[{type:"paragraph",content:[{type:"text",text:"Türkçe örnek"}]}]},figures:[],references:[],warnings:[]
@@ -59,7 +64,7 @@ try {
     }
     if(url.pathname.endsWith("/draft"))return route.fulfill({json:{revision}});
     if(url.searchParams.has("matrix"))return route.fulfill({json:entries});
-    if(url.searchParams.has("state"))return route.fulfill({json:{revision:0,generation:0,pins:{},metadata:{},figures:[],irs:[],sources:[],sessions:[]}});
+    if(url.searchParams.has("state"))return route.fulfill({json:{revision:0,generation:0,versionNumber:0,pins:{},metadata:{},figures:[],irs:[],sources:[],sessions:[]}});
     const kind=url.searchParams.get("kind");
     const title=kind==="INDICATOR"?"example.test":kind==="SESSION"?"ACH session":kind==="JUDGMENT"?"Judgment A":"Reference title";
     return route.fulfill({json:{more:false,items:[{kind,id:"00000000-0000-4000-8000-000000000004",token:"test",title,details:{revision:2,confidence:"LOW",status:"REVIEWED",publisher:"Synthetic publisher",statement:"Synthetic assumption",criticality:"HIGH",rationale:"Synthetic rationale"},summary:"Synthetic assessment"}]}});
@@ -99,27 +104,40 @@ try {
   for(const field of ["caption","alt","source"])await page.getByLabel(field,{exact:true}).last().fill("PNG "+field);
   await page.getByLabel("Include image in exports").check();await btn("Insert visual");await close();
   assert.ok(writes.at(-1).figures?.[0]?.include);
-  await btn("Review");
-  for(const name of ["Change summary","Executive summary","Key judgments","Confidence","Intelligence gaps","Recommendations"])
-    await page.getByLabel(name,{exact:true}).fill("Synthetic "+name);
-  await btn("Create Version");
-  await page.waitForFunction(()=>Boolean(globalThis.fixtureVersion)).catch(async e=>{console.error((await page.locator("body").innerText()).slice(-4000),{revision,errors});throw e});
+  await btn("Export");
+  await page.getByRole("button",{name:"Create version & download PDF"}).dblclick();
+
+  await page.getByText("Synthetic failure").waitFor();
+  await btn("Retry download");
+  await page.getByText("Download started.").waitFor();
+  assert.equal(await page.evaluate(()=>globalThis.calls),1);
+  assert.equal(downloads.length,2);
+  assert.ok(downloads.every(u=>u.searchParams.get("versionId")==="v-returned"));
   assert.equal(await page.evaluate(()=>globalThis.fixtureVersion.draft),revision);
+  await btn("Review");
   await btn("Run checks");await page.getByLabel("Review confidence").check();
   await page.getByLabel("Review rationale").fill("Synthetic review");await btn("Approve version");
   await page.getByText("Review recorded.").waitFor();page.once("dialog",d=>d.accept());
   await btn("Publish reviewed version");await page.getByText("Published.",{exact:true}).waitFor();
-  await btn("Export");await btn("Document preview & export");
-  await page.getByLabel("Profile").selectOption("external");await btn("Refresh preview");
-  await page.getByText("Türkçe örnek").waitFor();
-  assert.equal(await page.getByRole("link",{name:"Download DOCX"}).count(),0);
+  await btn("Export");await page.getByText("Advanced options",{exact:true}).click();
+  await page.getByLabel("Profile").selectOption("external");
+  await page.getByLabel("File format").selectOption("docx");
+  await btn("Download current draft");await page.getByText("Türkçe örnek").waitFor();
+  assert.equal(await page.getByRole("button",{name:"Download reviewed file"}).isEnabled(),false);
   await page.getByLabel("I reviewed the current text for sensitive information.").check();
-  for(const f of ["PDF","DOCX","HTML","MD"])assert.ok((await page.getByRole("dialog",{name:"Document preview"}).getByRole("link",{name:"Download "+f}).getAttribute("href")).includes("reviewed=fixture-digest"));
-  await btn("Close");
+  await btn("Download reviewed file");await page.getByText("Download started.").waitFor();
+  assert.equal(downloads.at(-1).searchParams.get("reviewed"),"fixture-digest");
+  assert.ok(downloads.at(-1).pathname.endsWith("/docx"));
+  assert.equal(downloads.at(-1).searchParams.get("revision"),String(revision));
   await page.setViewportSize({width:375,height:720});await btn("Production tools");
   assert.ok(await dialog.isVisible());await btn("Close");
   conflict=true;await page.locator(".ProseMirror p").first().click();await page.keyboard.type("Conflict");
   await page.getByText("Changed elsewhere · Reload").waitFor();
+  await btn("Export");
+  await btn("Download current draft");
+  await page.getByText("Save failed. Resolve the draft conflict before exporting.").waitFor();
+  assert.equal(downloads.length,3);
+  assert.equal(await page.evaluate(()=>globalThis.calls),1);
   assert.deepEqual(errors,[]);
   console.log("PASS synthetic browser editor, checked version, judgment, IOC, citations, ACH, SAT, PNG, export preview, review, autosave conflict and mobile");
 } finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }

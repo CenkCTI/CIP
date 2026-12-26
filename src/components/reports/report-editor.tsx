@@ -1,5 +1,4 @@
 "use client";
-import { DisseminationPreview } from "./dissemination-preview";
 
 import { AttackMatrixPicker } from "@/components/attack/attack-matrix-picker";
 import { FusionDocumentPicker } from "@/components/fusion/fusion-document-picker";
@@ -7,12 +6,12 @@ import {
   insertAttackReferences,
   insertFusionReferences,
 } from "@/lib/attack/editor-insert";
-import { ReportPdfExportLink } from "@/components/reports/report-pdf-export-link";
 
 import { FigureGallery } from "./figure-gallery";
 import type { Figure } from "@/lib/reports/visuals";
 import { MaterialPicker } from "./material-picker";
 import { ReportNavigator } from "./report-navigator";
+import { ExportPanel } from "./export-panel";
 import { ProductLifecycle } from "./product-lifecycle";
 import "./production-workspace.css";
 import {
@@ -126,7 +125,6 @@ export function ReportEditor({
     },
   });
 
-  const dirty = autosave.status !== "saved";
   const insertBlock = (kind: string, row: Row) =>
     editor
       ?.chain()
@@ -327,7 +325,9 @@ export function ReportEditor({
           <span>Lifecycle · {s(report.lifecycle_status)}</span>
           <span>
             Latest confidence ·{" "}
-            {s(versions[0]?.confidence_snapshot) || "Unrated"}
+            {versions[0]?.confidence_snapshot === "—"
+              ? "Unrated"
+              : s(versions[0]?.confidence_snapshot) || "Unrated"}
           </span>
           <span>{words} words</span>
         </div>
@@ -595,28 +595,31 @@ export function ReportEditor({
             )}
             {references}
           </div>
+          <div hidden={panel !== "Export"}>
+            <ExportPanel
+              key={s(report.id)}
+              active={panel === "Export"}
+              projectId={projectId}
+              reportId={s(report.id)}
+              title={title}
+              content={content}
+              versions={versions}
+              publishedId={s(authoritativeVersion?.id)}
+              flush={autosave.flush}
+              revision={autosave.revision}
+              status={autosave.status}
+            />
+          </div>
           <div hidden={!settings}>
             <ProductLifecycle
               projectId={projectId}
               report={report}
               versions={versions}
               authoritativeVersion={authoritativeVersion}
-              view={panel as "Settings" | "Review" | "History"}
+              view={panel as "Settings" | "Review" | "History" | "Export"}
               draftRevision={autosave.revision}
             />
             <div hidden={panel !== "Settings"}>{management}</div>
-          </div>
-          <div hidden={panel !== "Export"}>
-            <DisseminationPreview
-              base={`/api/projects/${projectId}/reports/${s(report.id)}/export`}
-              flush={autosave.flush}
-              versions={versions}
-            />
-            <Exports
-              projectId={projectId}
-              reportId={s(report.id)}
-              dirty={dirty}
-            />
           </div>
         </aside>
       </div>
@@ -746,44 +749,6 @@ function Toolbar({ editor }: { editor: Editor | null }) {
       )}
       {button("↶", false, () => editor.chain().focus().undo().run())}
       {button("↷", false, () => editor.chain().focus().redo().run())}
-    </div>
-  );
-}
-
-function Exports({
-  projectId,
-  reportId,
-  dirty,
-}: {
-  projectId: string;
-  reportId: string;
-  dirty: boolean;
-}) {
-  return (
-    <div className="card">
-      <h3 className="font-semibold text-white">Downloads</h3>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <ReportPdfExportLink
-          href={`/api/projects/${projectId}/reports/${reportId}/export/pdf`}
-          disabled={dirty}
-        />
-        {["md", "html"].map((format) => (
-          <a
-            key={format}
-            className={`rounded border border-slate-700 px-3 py-2 text-sm ${dirty ? "cursor-not-allowed opacity-50" : "hover:border-amber-700"}`}
-            href={
-              dirty
-                ? undefined
-                : `/api/projects/${projectId}/reports/${reportId}/export/${format}`
-            }
-            aria-disabled={dirty}
-          >
-            {dirty
-              ? `Saving before ${format.toUpperCase()}`
-              : `Download ${format.toUpperCase()}`}
-          </a>
-        ))}
-      </div>
     </div>
   );
 }
