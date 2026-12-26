@@ -1,3 +1,4 @@
+import { OverviewObservations } from "./overview-observations";
 import { NodeSeriesChart } from "./node-series-chart";
 import { InternetInfrastructureLane } from "./internet-infrastructure-lane";
 import type { NodeMeasurementSeries } from "@/lib/baykush-node/measurement-schema";
@@ -99,6 +100,8 @@ export function NodeGlobalView(input: {
         </a>)}
       </section>
       <p className="text-xs text-stone-400">Series counts describe returned data structure, not threat activity or global totals.</p>
+
+      <OverviewObservations series={[...input.vulnerability,...input.malwareIoc,...input.routing]} labels={metricLabels}/>
 
       <section id="vulnerabilities" className="space-y-3 scroll-mt-24">
         <div><p className="citem-eyebrow">Lane 01</p><h2 className="citem-section-title">Vulnerability & Exploitation</h2></div>
