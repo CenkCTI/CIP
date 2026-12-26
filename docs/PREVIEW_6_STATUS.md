@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6C.3 reliability overview implemented; next 6C.4 acceptance.
+- Current phase — 6C implementation complete; CI acceptance pending. Next 6D vulnerabilities after review.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -52,4 +52,5 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 - 6C.1: latest returned bucket overview with units, UTC bounds, coverage, semantics and lane links. No cross-metric aggregation. New CI pending.
 - 6C.2: Node-computed nonzero available comparisons, absolute and percentage change, current/previous UTC bounds, zero-baseline guard, unavailable count and lane links. No cross-metric severity ranking.
 - 6C.3: latest returned bucket coverage counts, explicit missing lane warnings, source freshness and last successful collection UTC. No inferred analytical confidence score or global coverage percentage.
-- Next: 6C.4 acceptance.
+- 6C.4: five overview regression tests included in dedicated CI; live Node and browser acceptance remain pending.
+- Next: 6D vulnerabilities after review.
