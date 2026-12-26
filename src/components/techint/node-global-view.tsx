@@ -1,3 +1,4 @@
+import { OverviewChanges } from "./overview-changes";
 import { OverviewObservations } from "./overview-observations";
 import { NodeSeriesChart } from "./node-series-chart";
 import { InternetInfrastructureLane } from "./internet-infrastructure-lane";
@@ -102,6 +103,8 @@ export function NodeGlobalView(input: {
       <p className="text-xs text-stone-400">Series counts describe returned data structure, not threat activity or global totals.</p>
 
       <OverviewObservations series={[...input.vulnerability,...input.malwareIoc,...input.routing]} labels={metricLabels}/>
+
+      <OverviewChanges comparisons={input.comparisons} series={[...input.vulnerability,...input.malwareIoc]} labels={metricLabels}/>
 
       <section id="vulnerabilities" className="space-y-3 scroll-mt-24">
         <div><p className="citem-eyebrow">Lane 01</p><h2 className="citem-section-title">Vulnerability & Exploitation</h2></div>
