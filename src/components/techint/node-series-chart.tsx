@@ -3,6 +3,7 @@ import type { NodeMeasurementSeries } from "@/lib/baykush-node/measurement-schem
 import Link from "next/link";
 import { useState } from "react";
 import { formatMeasurement, formatUtc } from "./visual-format";
+import { MeasurementKpi } from "./measurement-visuals";
 
 export function NodeSeriesChart({ series }: { series: NodeMeasurementSeries }) {
   const [selected, setSelected] = useState(0);
@@ -14,6 +15,7 @@ export function NodeSeriesChart({ series }: { series: NodeMeasurementSeries }) {
   const step = 720 / Math.max(1, points.length);
   return (
     <div className="min-w-0 space-y-2">
+      <MeasurementKpi series={series}/>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm text-stone-300">{series.measurement.represents}</span>
         <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} className="text-xs text-amber-300">{expanded ? "Collapse chart" : "Expand chart"}</button>
