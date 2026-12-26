@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6B.1 section navigation implemented. Next: 6B.2 domain layout.
+- Current phase — 6B.2 domain layout implemented; next 6B.3 shared range/navigation.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -41,4 +41,5 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 
 ## 6B progress
 - 6B.1: in-page navigation and section anchors for seven existing domains; active range accessibility and wrapping. Geography remains deferred to 6H. Existing global page and NodeGlobalView reused; no new API calls. CI pending.
-- Next: 6B.2 domain layout, then 6B.3 shared range/navigation and 6B.4 acceptance.
+- 6B.2: three linked domain summary cards showing returned series counts or unavailable, source health moved below analytical lanes, responsive min-width safeguards. No activity totals inferred.
+- Next: 6B.3 shared range/navigation and 6B.4 acceptance.
