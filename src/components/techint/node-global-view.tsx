@@ -5,6 +5,8 @@ import type { NodeRoutingStatus } from "@/lib/baykush-node/routing-schema";
 import type { GlobalRange } from "@/lib/baykush-node/range";
 import type { NodeComparison } from "@/lib/baykush-node/schemas";
 import { NodeDegradedState } from "./node-degraded-state";
+import { PeriodComparison } from "./measurement-visuals";
+import { formatUtc } from "./visual-format";
 
 export interface NodeSourceStatusView {
   sourceKey: string;
@@ -32,7 +34,7 @@ const metricLabels: Record<string, string> = {
 };
 
 function freshness(value: string | null) {
-  return value ? new Date(value).toLocaleString() : "No successful collection reported";
+  return value ? formatUtc(value) : "No successful collection reported";
 }
 
 function SeriesCard({ series, comparison }: { series: NodeMeasurementSeries; comparison?: NodeComparison }) {
@@ -44,7 +46,7 @@ function SeriesCard({ series, comparison }: { series: NodeMeasurementSeries; com
         <p className="mt-1 text-xs text-stone-500">Unit: {series.measurement.unit}</p>
       </div>
       <NodeSeriesChart series={series} />
-      {comparison?.comparisonStatus === "AVAILABLE" ? <div className="rounded border border-stone-800 px-3 py-2 text-xs text-stone-400"><p>Current period: {comparison.current.value ?? "Unavailable"} · Previous period: {comparison.previous.value ?? "Unavailable"}</p><p className="mt-1">Node-computed change: {comparison.absoluteDelta === null ? "Unavailable" : comparison.absoluteDelta} {comparison.percentChange === null ? "" : `(${comparison.percentChange.toFixed(1)}%)`}</p></div>:<div className="rounded border border-stone-800 px-3 py-2 text-xs text-stone-500"><p>Comparison unavailable</p><p>Incomplete or non-comparable coverage</p></div>}
+      <PeriodComparison comparison={comparison} unit={series.measurement.unit}/>
       <details className="rounded border border-stone-800 px-3 py-2 text-xs text-stone-400">
         <summary className="cursor-pointer text-stone-300">Measurement semantics</summary>
         <p className="mt-2"><strong className="text-stone-300">Represents:</strong> {series.measurement.represents}</p>
@@ -77,7 +79,7 @@ export function NodeGlobalView(input: {
           <p className="citem-eyebrow">CİTEM / TechINT / BAYKUSH Intelligence Node</p>
           <h1 className="citem-title">Global View v2</h1>
           <p className="citem-subtitle">Coverage-aware public technical measurements from the central BAYKUSH Intelligence Node. Vulnerability reporting, malware/IOC reporting, and Internet infrastructure observations remain separate semantic lanes.</p>
-          <p className="mt-2 text-xs text-stone-500">Generated {new Date(input.generatedAt).toLocaleString()} · range {input.range.toUpperCase()} · source status {input.sources.length}</p>
+          <p className="mt-2 text-xs text-stone-500">Generated {formatUtc(input.generatedAt)} · range {input.range.toUpperCase()} · source status {input.sources.length}</p>
         </div>
       </header>
 
@@ -92,7 +94,7 @@ export function NodeGlobalView(input: {
             <p className="mt-2 text-sm font-semibold text-stone-200">{source.operationalHealth}</p>
             <p className="mt-1 text-xs text-stone-500">Last success: {freshness(source.lastSuccessfulCollectionAt)}</p>
             <p className="mt-1 text-xs text-stone-500">Freshness: {source.freshness ?? "UNKNOWN"}</p>
-            <p className="mt-1 text-xs text-stone-500">Coverage: {source.coverage ?? "NO_COVERAGE"}</p>
+            <p className="mt-1 text-xs text-stone-500">Coverage: {source.coverage ?? "UNKNOWN"}</p>
             <p className="mt-1 text-xs text-stone-500">Availability: {source.dataAvailability ?? "UNKNOWN"}</p>
           </article>
         ))}
