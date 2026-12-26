@@ -1,3 +1,4 @@
+import { OverviewReliability } from "./overview-reliability";
 import { OverviewChanges } from "./overview-changes";
 import { OverviewObservations } from "./overview-observations";
 import { NodeSeriesChart } from "./node-series-chart";
@@ -102,6 +103,7 @@ export function NodeGlobalView(input: {
       </section>
       <p className="text-xs text-stone-400">Series counts describe returned data structure, not threat activity or global totals.</p>
 
+      <OverviewReliability sources={input.sources} series={[...input.vulnerability,...input.malwareIoc,...input.routing]} sourcesUnavailable={input.sourcesUnavailable} coreUnavailable={input.coreMeasurementsUnavailable} routingUnavailable={input.routingMeasurementsUnavailable}/>
       <OverviewObservations series={[...input.vulnerability,...input.malwareIoc,...input.routing]} labels={metricLabels}/>
 
       <OverviewChanges comparisons={input.comparisons} series={[...input.vulnerability,...input.malwareIoc]} labels={metricLabels}/>
