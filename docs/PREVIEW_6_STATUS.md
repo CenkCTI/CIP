@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6F.3 prefix/ASN trends implemented; next 6F.4 acceptance.
+- Current phase — 6F implementation complete; CI acceptance pending. Next 6G after review.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -76,4 +76,5 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 - 6F.1: existing routing lane retained; section navigation, shared UTC formatting and independent empty states added.
 - 6F.2: latest returned BGP update, announcement and withdrawal bucket cards with UTC, coverage, units and review guidance; no inferred attacks or outages.
 - 6F.3: expose distinct announced and withdrawn prefix series alongside distinct observed prefixes and origin ASNs; per-bucket semantics and capture-profile comparison caveats.
-- Next: 6F.4 acceptance.
+- 6F.4: four routing regression tests included in dedicated CI; live/browser acceptance pending.
+- Next: 6G Discovery & Entity Correlation.
