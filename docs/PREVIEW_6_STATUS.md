@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6E implementation complete; CI acceptance pending. Next 6F after review.
+- Current phase — 6F.1 routing layout implemented; next 6F.2 activity indicators.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -70,3 +70,8 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 - 6E.3: source-specific Node period comparisons with shared comparison semantics, missing-data states and history links; no cross-source aggregation.
 - 6E.4: five malware regression tests included in dedicated CI; live/browser acceptance pending.
 - Next: 6F Internet Infrastructure after review.
+
+## 6F progress
+- 6E dedicated CI passed: run 52030359126; Phase 2.1A, Stage 3 and PREVIEW-5 CI passed. Live NODE gates skipped.
+- 6F.1: existing routing lane retained; section navigation, shared UTC formatting and independent empty states added.
+- Next: 6F.2 activity indicators, 6F.3 prefix/ASN trends, 6F.4 acceptance.
