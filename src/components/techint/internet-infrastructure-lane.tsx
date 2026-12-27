@@ -22,6 +22,8 @@ export function InternetInfrastructureLane({series,status,statusUnavailable=fals
   const withdrawals=seriesForKey(series,"routing.ripe_ris.withdrawal_prefix_events");
   const prefixes=seriesForKey(series,"routing.ripe_ris.distinct_prefixes_observed");
   const origins=seriesForKey(series,"routing.ripe_ris.distinct_origin_asns_observed");
+  const announced=seriesForKey(series,"routing.ripe_ris.distinct_announced_prefixes");
+  const withdrawn=seriesForKey(series,"routing.ripe_ris.distinct_withdrawn_prefixes");
   const latest=status?.latest;
   const recovered=status?.latestRecovered;
   const updateTotal=completeAdditiveTotal(updates),announcementTotal=completeAdditiveTotal(announcements),withdrawalTotal=completeAdditiveTotal(withdrawals);
@@ -38,7 +40,7 @@ export function InternetInfrastructureLane({series,status,statusUnavailable=fals
     </div>
     <RoutingActivitySignals series={series}/>
     <section id="routing-activity" className="space-y-3 scroll-mt-24"><div><p className="citem-eyebrow">Routing activity</p><h3 className="text-sm font-semibold text-stone-200">Materialized activity series</h3></div><div className="grid gap-4 xl:grid-cols-3"><SeriesPanel title="BGP UPDATE messages" series={updates}/><SeriesPanel title="Announcement prefix events" series={announcements}/><SeriesPanel title="Withdrawal prefix events" series={withdrawals}/></div></section>
-    <section id="routing-surface" className="space-y-3 scroll-mt-24"><div><p className="citem-eyebrow">Observed routing surface</p><h3 className="text-sm font-semibold text-stone-200">Collector-visible population</h3></div><div className="grid gap-4 xl:grid-cols-2"><SeriesPanel title="Distinct prefixes observed" series={prefixes}/><SeriesPanel title="Distinct origin ASNs observed" series={origins}/></div></section>
+    <section id="routing-surface" className="space-y-3 scroll-mt-24"><div><p className="citem-eyebrow">Observed routing surface</p><h3 className="text-sm font-semibold text-stone-200">Collector-visible population</h3><p className="mt-2 text-xs text-stone-400">Each chart shows distinct counts within its own bucket. Never sum these counts across time or subtract announced and withdrawn populations to infer net reachability. Compare compatible capture profiles and inspect coverage before interpreting trends.</p></div><div className="grid gap-4 xl:grid-cols-2"><SeriesPanel title="Distinct prefixes observed" series={prefixes}/><SeriesPanel title="Distinct origin ASNs observed" series={origins}/><SeriesPanel title="Distinct announced prefixes" series={announced}/><SeriesPanel title="Distinct withdrawn prefixes" series={withdrawn}/></div></section>
     <section id="routing-integrity" className="card panel-corners space-y-4 scroll-mt-24" aria-label="Routing collection integrity">
       <div><p className="citem-eyebrow">Collection integrity</p><h3 className="citem-section-title">Coverage & provenance</h3><p className="mt-1 text-xs text-stone-500">Worker freshness, live collection coverage, current data availability and acquisition basis are separate facts.</p></div>
       {!status && !statusUnavailable && <p role="status" className="text-sm text-stone-400">No routing status returned; collection health unknown.</p>}
