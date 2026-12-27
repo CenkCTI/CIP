@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6D.3 period analysis implemented; next 6D.4 acceptance.
+- Current phase — 6D implementation complete; CI acceptance pending. Next 6E after review.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -60,4 +60,5 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 - 6D.1: five source-specific groups, navigation, explicit semantic limitations and missing-series states; unknown keys preserved. Existing chart and comparison components reused.
 - 6D.2: KEV, EPSS dataset coverage and NVD review cards with latest bucket, UTC, coverage and source anchors; no individual risk scoring.
 - 6D.3: source-specific Node period comparisons, UTC bounds, missing comparison states and source history links; reused shared comparison semantics.
-- Next: 6D.4 acceptance.
+- 6D.4: four vulnerability regression tests added to dedicated CI; live/browser acceptance pending.
+- Next: 6E Malware & IOC after review.
