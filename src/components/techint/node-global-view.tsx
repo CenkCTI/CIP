@@ -1,3 +1,4 @@
+import { VulnerabilityPeriodAnalysis } from "./vulnerability-period-analysis";
 import { ExploitationSignals } from "./exploitation-signals";
 import { VulnerabilityGroups } from "./vulnerability-groups";
 import { OverviewReliability } from "./overview-reliability";
@@ -114,6 +115,7 @@ export function NodeGlobalView(input: {
         <div><p className="citem-eyebrow">Lane 01</p><h2 className="citem-section-title">Vulnerability & Exploitation</h2></div>
         {!input.coreMeasurementsUnavailable && input.vulnerability.length === 0 && <p role="status" className="text-sm text-stone-400">No vulnerability measurements returned for this range.</p>}
         <ExploitationSignals series={input.vulnerability}/>
+        <VulnerabilityPeriodAnalysis series={input.vulnerability} comparisons={input.comparisons} unavailable={input.comparisonsUnavailable}/>
         <VulnerabilityGroups series={input.vulnerability} unavailable={input.coreMeasurementsUnavailable} renderSeries={series => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)}/>}/>
       </section>
 
