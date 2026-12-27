@@ -1,3 +1,4 @@
+import { RoutingActivitySignals } from "./routing-activity-signals";
 import { formatMeasurement, formatUtc } from "./visual-format";
 import { NodeSeriesChart } from "./node-series-chart";
 import type { NodeMeasurementSeries } from "@/lib/baykush-node/measurement-schema";
@@ -35,6 +36,7 @@ export function InternetInfrastructureLane({series,status,statusUnavailable=fals
       <MetricCard label="Withdrawals" value={metric(withdrawalTotal)} note="Observed withdrawal prefix events; a withdrawal is not an outage verdict."/>
       <MetricCard label="Latest observed surface" value={latest?`${latest.distinctPrefixesObserved.toLocaleString()} prefixes`:"Unavailable"} note={latest?`${latest.distinctOriginAsnsObserved.toLocaleString()} origin ASNs in the latest minute head. Distinct counts are never summed across buckets.`:"No current routing head was returned."}/>
     </div>
+    <RoutingActivitySignals series={series}/>
     <section id="routing-activity" className="space-y-3 scroll-mt-24"><div><p className="citem-eyebrow">Routing activity</p><h3 className="text-sm font-semibold text-stone-200">Materialized activity series</h3></div><div className="grid gap-4 xl:grid-cols-3"><SeriesPanel title="BGP UPDATE messages" series={updates}/><SeriesPanel title="Announcement prefix events" series={announcements}/><SeriesPanel title="Withdrawal prefix events" series={withdrawals}/></div></section>
     <section id="routing-surface" className="space-y-3 scroll-mt-24"><div><p className="citem-eyebrow">Observed routing surface</p><h3 className="text-sm font-semibold text-stone-200">Collector-visible population</h3></div><div className="grid gap-4 xl:grid-cols-2"><SeriesPanel title="Distinct prefixes observed" series={prefixes}/><SeriesPanel title="Distinct origin ASNs observed" series={origins}/></div></section>
     <section id="routing-integrity" className="card panel-corners space-y-4 scroll-mt-24" aria-label="Routing collection integrity">
