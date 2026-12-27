@@ -1,3 +1,4 @@
+import { MalwareGroups } from "./malware-groups";
 import { VulnerabilityPeriodAnalysis } from "./vulnerability-period-analysis";
 import { ExploitationSignals } from "./exploitation-signals";
 import { VulnerabilityGroups } from "./vulnerability-groups";
@@ -122,7 +123,7 @@ export function NodeGlobalView(input: {
       <section id="malware-ioc" className="space-y-3 scroll-mt-24">
         <div><p className="citem-eyebrow">Lane 02</p><h2 className="citem-section-title">Malware & IOC</h2></div>
         {!input.coreMeasurementsUnavailable && input.malwareIoc.length === 0 && <p role="status" className="text-sm text-stone-400">No malware or IOC measurements returned for this range.</p>}
-        <div className="grid min-w-0 gap-4 xl:grid-cols-2">{input.malwareIoc.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
+        <MalwareGroups series={input.malwareIoc} unavailable={input.coreMeasurementsUnavailable} renderSeries={series => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)}/>}/>
       </section>
 
       <section id="infrastructure" className="scroll-mt-24"><InternetInfrastructureLane series={input.routing} status={input.routingStatus} statusUnavailable={input.routingStatusUnavailable} measurementsUnavailable={input.routingMeasurementsUnavailable}/></section>
