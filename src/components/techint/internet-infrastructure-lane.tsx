@@ -1,3 +1,4 @@
+import { formatMeasurement, formatUtc } from "./visual-format";
 import { NodeSeriesChart } from "./node-series-chart";
 import type { NodeMeasurementSeries } from "@/lib/baykush-node/measurement-schema";
 import type { NodeRoutingStatus } from "@/lib/baykush-node/routing-schema";
@@ -8,8 +9,8 @@ import {
   seriesForKey,
 } from "@/lib/baykush-node/routing";
 
-function metric(value: number | null) { return value === null ? "Unavailable" : value.toLocaleString(); }
-function time(value: string | null | undefined) { return value ? new Date(value).toLocaleString() : "Unknown"; }
+function metric(value: number | null) { return formatMeasurement(value); }
+function time(value: string | null | undefined) { return value ? formatUtc(value) : "Unknown"; }
 function statusText(value: string | null | undefined) { return value ?? "UNKNOWN"; }
 function MetricCard({ label, value, note }: { label: string; value: string; note: string }) { return <article className="card panel-corners"><p className="citem-eyebrow">{label}</p><p className="mt-2 text-2xl font-semibold text-stone-100">{value}</p><p className="mt-2 text-xs leading-5 text-stone-500">{note}</p></article>; }
 function SeriesPanel({ title, series }: { title: string; series?: NodeMeasurementSeries }) { return <article className="card panel-corners space-y-3"><div><p className="citem-eyebrow">RIPE RIS / BGP telemetry</p><h3 className="mt-1 text-base font-semibold text-stone-100">{title}</h3></div>{series?<NodeSeriesChart series={series}/>:<p className="text-sm text-stone-500">No validated series returned for this measurement.</p>}</article>; }
@@ -25,17 +26,20 @@ export function InternetInfrastructureLane({series,status,statusUnavailable=fals
   const updateTotal=completeAdditiveTotal(updates),announcementTotal=completeAdditiveTotal(announcements),withdrawalTotal=completeAdditiveTotal(withdrawals);
   return <section className="space-y-4" aria-labelledby="internet-infrastructure-heading">
     <div><p className="citem-eyebrow">Lane 03</p><h2 id="internet-infrastructure-heading" className="citem-section-title">Internet Infrastructure</h2><p className="mt-2 max-w-4xl text-sm leading-6 text-stone-500">Internet routing observations collected by BAYKUSH Intelligence Node from RIPE NCC Routing Information Service (RIS). These measurements describe observed BGP activity; they are not attack, outage, hijack, attribution, or global-Internet verdicts.</p></div>
+    <nav aria-label="Internet infrastructure sections" className="flex flex-wrap gap-2">{[["routing-activity","Routing activity"],["routing-surface","Observed routing surface"],["routing-integrity","Coverage & provenance"]].map(([id,label])=><a key={id} href={"#"+id} className="rounded border border-stone-700 px-3 py-2 text-xs text-amber-300">{label}</a>)}</nav>
     {measurementsUnavailable?<p className="rounded border border-stone-800 px-3 py-2 text-sm text-stone-500">Historical routing measurement series are temporarily unavailable. Current routing operational status below remains an independent fact and does not manufacture missing historical values.</p>:null}
+    {!measurementsUnavailable && !series.length && <p role="status" className="text-sm text-stone-400">No routing measurement series returned; activity unknown.</p>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <MetricCard label="Routing updates" value={metric(updateTotal)} note="Range total is shown only when every returned materialized bucket is numeric and COMPLETE."/>
       <MetricCard label="Announcements" value={metric(announcementTotal)} note="Observed announcement prefix events; an announcement is not an attack."/>
       <MetricCard label="Withdrawals" value={metric(withdrawalTotal)} note="Observed withdrawal prefix events; a withdrawal is not an outage verdict."/>
       <MetricCard label="Latest observed surface" value={latest?`${latest.distinctPrefixesObserved.toLocaleString()} prefixes`:"Unavailable"} note={latest?`${latest.distinctOriginAsnsObserved.toLocaleString()} origin ASNs in the latest minute head. Distinct counts are never summed across buckets.`:"No current routing head was returned."}/>
     </div>
-    <section className="space-y-3"><div><p className="citem-eyebrow">Routing activity</p><h3 className="text-sm font-semibold text-stone-200">Materialized activity series</h3></div><div className="grid gap-4 xl:grid-cols-3"><SeriesPanel title="BGP UPDATE messages" series={updates}/><SeriesPanel title="Announcement prefix events" series={announcements}/><SeriesPanel title="Withdrawal prefix events" series={withdrawals}/></div></section>
-    <section className="space-y-3"><div><p className="citem-eyebrow">Observed routing surface</p><h3 className="text-sm font-semibold text-stone-200">Collector-visible population</h3></div><div className="grid gap-4 xl:grid-cols-2"><SeriesPanel title="Distinct prefixes observed" series={prefixes}/><SeriesPanel title="Distinct origin ASNs observed" series={origins}/></div></section>
-    <section className="card panel-corners space-y-4" aria-label="Routing collection integrity">
+    <section id="routing-activity" className="space-y-3 scroll-mt-24"><div><p className="citem-eyebrow">Routing activity</p><h3 className="text-sm font-semibold text-stone-200">Materialized activity series</h3></div><div className="grid gap-4 xl:grid-cols-3"><SeriesPanel title="BGP UPDATE messages" series={updates}/><SeriesPanel title="Announcement prefix events" series={announcements}/><SeriesPanel title="Withdrawal prefix events" series={withdrawals}/></div></section>
+    <section id="routing-surface" className="space-y-3 scroll-mt-24"><div><p className="citem-eyebrow">Observed routing surface</p><h3 className="text-sm font-semibold text-stone-200">Collector-visible population</h3></div><div className="grid gap-4 xl:grid-cols-2"><SeriesPanel title="Distinct prefixes observed" series={prefixes}/><SeriesPanel title="Distinct origin ASNs observed" series={origins}/></div></section>
+    <section id="routing-integrity" className="card panel-corners space-y-4 scroll-mt-24" aria-label="Routing collection integrity">
       <div><p className="citem-eyebrow">Collection integrity</p><h3 className="citem-section-title">Coverage & provenance</h3><p className="mt-1 text-xs text-stone-500">Worker freshness, live collection coverage, current data availability and acquisition basis are separate facts.</p></div>
+      {!status && !statusUnavailable && <p role="status" className="text-sm text-stone-400">No routing status returned; collection health unknown.</p>}
       {statusUnavailable?<p className="rounded border border-stone-800 px-3 py-2 text-sm text-stone-500">Routing operational status is temporarily unavailable. Materialized routing measurements above remain independently usable where present.</p>:null}
       {status?<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div className="rounded border border-stone-800 p-3 text-sm"><p className="text-xs uppercase tracking-wide text-stone-500">Stream worker</p><p className="mt-2 font-semibold text-stone-200">{status.stream.heartbeatFreshness}</p><p className="mt-1 text-xs text-stone-500">Session: {statusText(status.stream.latestSessionStatus)}</p><p className="mt-1 text-xs text-stone-500">Last source observation: {time(status.stream.latestSourceObservedAt)}</p></div>
