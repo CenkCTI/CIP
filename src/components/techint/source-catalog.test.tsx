@@ -24,3 +24,24 @@ describe("Source collection health",()=>{
     expect(within(screen.getByRole("article")).getAllByText("Unknown time")).toHaveLength(2);
   });
 });
+
+describe("Source coverage and reliability",()=>{
+  const definition={sourceKey:"KEV",displayName:"KEV",sourceClass:"CATALOG",observationBasis:"REPORTED",collectionMode:"POLL",recoveryStrategy:"BACKFILL",semanticVersion:"v1",represents:"Catalog entries",doesNotRepresent:"All attacks"};
+  it("keeps registry-only and status-only identities separate",()=>{
+    render(<SourceCatalog definitions={[definition]} statuses={[{...status,coverage:"PARTIAL",dataAvailability:"AVAILABLE",historicalBackfillStatus:"PENDING"}]}/>);
+    const summary=within(screen.getByRole("region",{name:"Coverage and reliability"}));
+    expect(summary.getByText(/Returned source identities: 2.*Without returned definition: 1.*Without returned status: 1/)).toBeInTheDocument();
+    for(const value of ["PARTIAL","AVAILABLE","PENDING"])expect(summary.getByText(value)).toBeInTheDocument();
+    expect(screen.getByText("No current status returned for this source.")).toBeInTheDocument();
+  });
+  it("does not interpret missing status as zero activity or complete coverage",()=>{
+    render(<SourceCatalog definitions={[definition]} statuses={[]} statusUnavailable/>);
+    expect(screen.getByText("Coverage and recovery unknown.")).toBeInTheDocument();
+    expect(screen.getByText(/Missing observations are not evidence of zero activity/)).toBeInTheDocument();
+  });
+  it("suppresses definitions from a failed registry read while retaining independent status",()=>{
+    render(<SourceCatalog definitions={[definition]} statuses={[status]} registryUnavailable/>);
+    expect(screen.queryByText("Catalog entries")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading",{name:"NVD"})).toBeInTheDocument();
+  });
+});
