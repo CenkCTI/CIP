@@ -72,3 +72,18 @@ describe("Recent intelligence",()=>{
     expect(screen.getByText("No nonzero available comparisons returned.")).toBeInTheDocument();
   });
 });
+
+import { RecordExplorer,WorkspaceTabs } from "./record-explorer";
+describe("Source workspaces",()=>{
+  it("isolates source navigation",()=>{
+    render(<WorkspaceTabs view="threats" range="7d" source="THREATFOX"/>);
+    expect(screen.getByRole("link",{name:"IOC Explorer"})).toHaveAttribute("aria-current","page");
+    expect(screen.queryByRole("link",{name:"CVE Explorer"})).not.toBeInTheDocument();
+  });
+  it("filters only matching returned source records",()=>{
+    const row={id:"a",sourceKey:"NVD_CVE",sourceRecordId:"1",canonicalKey:"CVE-example",recordKind:"CVE",entities:[],facts:[],referenceUrls:[]};
+    render(<RecordExplorer records={[row,{...row,id:"b",sourceKey:"THREATFOX"}]} source="NVD_CVE" view="vulnerabilities" range="24h" query="cve" unavailable={false} truncated/>);
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.getByText(/1 of 1 returned records/)).toBeInTheDocument();
+  });
+});
