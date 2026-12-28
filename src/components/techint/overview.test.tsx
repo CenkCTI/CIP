@@ -146,3 +146,30 @@ describe("Investigation profile lookup",()=>{
     expect(screen.getByRole("link",{name:"New entities"})).toHaveAttribute("href","/techint/global?view=discovery&range=30d&section=new-entities");
   });
 });
+
+import { SourceCatalog, SourceTabs, parseSourceSection } from "./source-catalog";
+describe("Data source views",()=>{
+  const definition={sourceKey:"KEV",displayName:"KEV registry",sourceClass:"CATALOG",observationBasis:"REPORTED",collectionMode:"POLL",recoveryStrategy:"BACKFILL",semanticVersion:"v1",represents:"Catalog entries",doesNotRepresent:"All attacks"};
+  const status={sourceKey:"NVD",displayName:"NVD",operationalHealth:"DEGRADED",freshness:"FRESH",lastAttemptAt:null,lastSuccessfulCollectionAt:null};
+  it("defaults to health and retains range in source tabs",()=>{
+    expect(parseSourceSection("invalid")).toBe("health");
+    render(<SourceTabs range="7d" section="catalog"/>);
+    expect(screen.getByRole("link",{name:"Source catalog"})).toHaveAttribute("aria-current","page");
+    expect(screen.getByRole("link",{name:"Collection health"})).toHaveAttribute("href","/techint/global?view=sources&range=7d&section=health");
+  });
+  it("retains registry-only identities with unknown status when status fails",()=>{
+    render(<SourceCatalog section="health" definitions={[definition]} statuses={[status]} statusUnavailable/>);
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByRole("rowheader",{name:/KEV registry/})).toBeInTheDocument();
+    expect(screen.queryByText("FRESH")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("cell",{name:"UNKNOWN"})).toHaveLength(5);
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  });
+  it("keeps status-only identities when registry fails without inventing definitions",()=>{
+    render(<SourceCatalog section="catalog" definitions={[definition]} statuses={[status]} registryUnavailable/>);
+    expect(screen.getByRole("heading",{name:"NVD"})).toBeInTheDocument();
+    expect(screen.getByText("Source definition not returned.")).toBeInTheDocument();
+    expect(screen.queryByText("Catalog entries")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+});
