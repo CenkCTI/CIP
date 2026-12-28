@@ -5,19 +5,27 @@ import { formatUtc } from "./visual-format";
 
 export type SourceDefinition = z.infer<typeof sourceSchema>;
 
-export function SourceCatalog({definitions=[],statuses,registryUnavailable,statusUnavailable}:{
+export function SourceCatalog({definitions=[],statuses,registryUnavailable,statusUnavailable,statusGeneratedAt}:{
   definitions?: readonly SourceDefinition[];
   statuses: readonly NodeSourceStatusView[];
   registryUnavailable?: boolean;
   statusUnavailable?: boolean;
+  statusGeneratedAt?: string;
 }) {
   const keys=Array.from(new Set([...definitions.map(s=>s.sourceKey),...statuses.map(s=>s.sourceKey)])).sort();
+  const availableStatuses=statusUnavailable?[]:statuses;
+  const counts=(field:"operationalHealth"|"freshness")=>Array.from(new Set(availableStatuses.map(s=>s[field]??"UNKNOWN"))).sort().map(value=>({value,count:availableStatuses.filter(s=>(s[field]??"UNKNOWN")===value).length}));
   return <section id="sources" className="min-w-0 space-y-3 scroll-mt-24">
     <h2 className="citem-section-title">Sources & collection status</h2>
     <p className="text-xs text-stone-400">Source definitions describe what is collected; operational status describes collection, not source credibility or threat activity.</p>
     {registryUnavailable && <p role="status" className="text-sm text-amber-200">Source registry unavailable; definitions unknown.</p>}
     {statusUnavailable && <p role="status" className="text-sm text-amber-200">Source status unavailable; collection health unknown.</p>}
     {!keys.length && <p role="status" className="text-sm text-stone-400">No source records returned. Source health is unknown.</p>}
+    <section aria-label="Collection health summary" className="card panel-corners space-y-2">
+      <p className="text-xs text-stone-400">Status snapshot: {!statusUnavailable&&statusGeneratedAt?formatUtc(statusGeneratedAt):"Unknown time"}</p>
+      <p className="text-xs text-stone-400">Counts describe returned status rows only; missing status is unknown. Freshness is reported by Node, not inferred from collection age.</p>
+      {availableStatuses.length>0?<div className="grid gap-3 sm:grid-cols-2">{(["operationalHealth","freshness"] as const).map(field=><div key={field}><h3 className="text-sm font-medium">{field==="operationalHealth"?"Operational health":"Freshness"}</h3><dl className="text-xs text-stone-400">{counts(field).map(row=><div key={row.value} className="flex justify-between gap-2"><dt>{row.value}</dt><dd>{row.count}</dd></div>)}</dl></div>)}</div>:<p className="text-sm text-stone-400">Collection status unknown.</p>}
+    </section>
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {keys.map(key=>{
         const definition=definitions.find(s=>s.sourceKey===key);
@@ -36,6 +44,7 @@ export function SourceCatalog({definitions=[],statuses,registryUnavailable,statu
           </dl>:<p className="text-xs text-stone-400">Source definition not returned.</p>}
           <dl className="border-t border-stone-800 pt-2 space-y-1 text-xs text-stone-400">
             <div><dt>Operational health</dt><dd>{status?.operationalHealth??"UNKNOWN"}</dd></div>
+            <div><dt>Last attempt</dt><dd>{status?.lastAttemptAt?formatUtc(status.lastAttemptAt):"Unknown time"}</dd></div>
             <div><dt>Last success</dt><dd>{status?.lastSuccessfulCollectionAt?formatUtc(status.lastSuccessfulCollectionAt):"Unknown time"}</dd></div>
             <div><dt>Freshness</dt><dd>{status?.freshness??"UNKNOWN"}</dd></div>
             <div><dt>Coverage</dt><dd>{status?.coverage??"UNKNOWN"}</dd></div>
