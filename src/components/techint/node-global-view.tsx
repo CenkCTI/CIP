@@ -122,6 +122,7 @@ export function NodeGlobalView(input: {
         <VulnerabilityPeriodAnalysis series={input.vulnerability} comparisons={input.comparisons} unavailable={input.comparisonsUnavailable}/>
         <VulnerabilityGroups series={input.vulnerability} unavailable={input.coreMeasurementsUnavailable} renderSeries={series => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)}/>}/>
       </section>
+      <div className="flex justify-end"><a href="#global-controls" className="citem-button-ghost">Back to navigation</a></div>
 
       <section id="malware-ioc" className="space-y-3 scroll-mt-24">
         <div><p className="citem-eyebrow">Lane 02</p><h2 className="citem-section-title">Malware & IOC</h2></div>
@@ -130,8 +131,10 @@ export function NodeGlobalView(input: {
         <MalwarePeriodAnalysis series={input.malwareIoc} comparisons={input.comparisons} unavailable={input.comparisonsUnavailable}/>
         <MalwareGroups series={input.malwareIoc} unavailable={input.coreMeasurementsUnavailable} renderSeries={series => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)}/>}/>
       </section>
+      <div className="flex justify-end"><a href="#global-controls" className="citem-button-ghost">Back to navigation</a></div>
 
       <section id="infrastructure" className="scroll-mt-24"><InternetInfrastructureLane series={input.routing} status={input.routingStatus} statusUnavailable={input.routingStatusUnavailable} measurementsUnavailable={input.routingMeasurementsUnavailable}/></section>
+      <div className="flex justify-end"><a href="#global-controls" className="citem-button-ghost">Back to navigation</a></div>
       <SourceCatalog definitions={input.sourceDefinitions} statuses={input.sources} registryUnavailable={input.sourceRegistryUnavailable} statusUnavailable={input.sourcesUnavailable} statusGeneratedAt={input.sourceStatusGeneratedAt}/>
     </section>
   );
