@@ -62,4 +62,32 @@ describe("Node measurement provenance page", () => {
     expect(screen.getByText(`Does not represent: ${provenance.measurement.doesNotRepresent}`)).toBeInTheDocument();
     expect(getNodeProvenance).toHaveBeenCalledWith(provenance.revision.id);
   });
+  it("uses Node truth rather than mismatched navigation metadata and exposes only known reference fields", async () => {
+    requireUser.mockResolvedValueOnce({user:{id:"local-test-user"}});
+    getNodeProvenance.mockResolvedValueOnce({
+      apiVersion:"v1",generatedAt:"2026-08-13T18:00:00.000Z",
+      data:{...provenance,revision:{...provenance.revision,calculatedAt:"2026-08-13T17:00:00Z",inputFingerprint:"input-fp",coverageInputFingerprint:"coverage-fp"},inputs:[{id:"fact-1",fact_key:"key-1",revision_number:1,event_time:null,event_date:"2026-08-12",created_at:"2026-08-13T16:00:00Z",input_role:"SOURCE",canonical_record_id:"canonical-1",raw_payload:"DO_NOT_RENDER"}]},
+      meta:{knowledgeBoundary:"2026-08-13T17:00:00Z"},
+    });
+    const Page=(await import("@/app/techint/global/provenance/[revisionId]/page")).default;
+    render(await Page({params:Promise.resolve({revisionId:provenance.revision.id}),searchParams:Promise.resolve({measurementKey:"wrong.measurement",value:"999"})}));
+    expect(screen.getByText("Measurement: "+provenance.measurement.key)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("navigation context omitted");
+    expect(screen.queryByText("Value: 999")).not.toBeInTheDocument();
+    expect(screen.getByText("Knowledge boundary: 2026-08-13 17:00:00 UTC")).toBeInTheDocument();
+    expect(screen.getByText("canonical-1")).toBeInTheDocument();
+    expect(screen.getByText("Event: 2026-08-12 · date only")).toBeInTheDocument();
+    expect(screen.getByText("Fact recorded: 2026-08-13 16:00:00 UTC")).toBeInTheDocument();
+    expect(screen.queryByText(/DO_NOT_RENDER/)).not.toBeInTheDocument();
+  });
+
+  it("rejects a response for a different bucket revision",async()=>{
+    requireUser.mockResolvedValueOnce({user:{id:"local-test-user"}});
+    getNodeProvenance.mockResolvedValueOnce({apiVersion:"v1",generatedAt:"2026-08-13T18:00:00.000Z",data:{...provenance,revision:{...provenance.revision,id:"22222222-2222-4222-8222-222222222222"}}});
+    const Page=(await import("@/app/techint/global/provenance/[revisionId]/page")).default;
+    render(await Page({params:Promise.resolve({revisionId:provenance.revision.id}),searchParams:Promise.resolve({})}));
+    expect(screen.getByRole("status")).toHaveTextContent("provenance UNKNOWN");
+    expect(screen.queryByText("Measurement: "+provenance.measurement.key)).not.toBeInTheDocument();
+  });
+
 });
