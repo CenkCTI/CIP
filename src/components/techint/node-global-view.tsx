@@ -1,3 +1,4 @@
+import { SourceCatalog, type SourceDefinition } from "./source-catalog";
 import { MalwarePeriodAnalysis } from "./malware-period-analysis";
 import { MalwareObservationSignals } from "./malware-observation-signals";
 import { MalwareGroups } from "./malware-groups";
@@ -42,10 +43,6 @@ const metricLabels: Record<string, string> = {
   "ioc.sslbl.certificate_listings_observed": "SSLBL certificate listings observed",
 };
 
-function freshness(value: string | null) {
-  return value ? formatUtc(value) : "No successful collection reported";
-}
-
 function SeriesCard({ series, comparison }: { series: NodeMeasurementSeries; comparison?: NodeComparison }) {
   return (
     <article className="card panel-corners min-w-0 space-y-3">
@@ -70,6 +67,8 @@ export function NodeGlobalView(input: {
   generatedAt: string;
   range: GlobalRange;
   sources: readonly NodeSourceStatusView[];
+  sourceDefinitions?: readonly SourceDefinition[];
+  sourceRegistryUnavailable?: boolean;
   vulnerability: readonly NodeMeasurementSeries[];
   malwareIoc: readonly NodeMeasurementSeries[];
   routing: readonly NodeMeasurementSeries[];
@@ -131,23 +130,7 @@ export function NodeGlobalView(input: {
       </section>
 
       <section id="infrastructure" className="scroll-mt-24"><InternetInfrastructureLane series={input.routing} status={input.routingStatus} statusUnavailable={input.routingStatusUnavailable} measurementsUnavailable={input.routingMeasurementsUnavailable}/></section>
-      <section id="sources" className="min-w-0 space-y-3 scroll-mt-24">
-        <h2 className="citem-section-title">Sources & collection status</h2>
-      {!input.sourcesUnavailable && input.sources.length === 0 && <p role="status" className="rounded border border-stone-800 p-3 text-sm text-stone-400">No source status records returned. Source health is unknown.</p>}
-      <div className="grid scroll-mt-24 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {input.sources.map((source) => (
-          <article className="card panel-corners" key={source.sourceKey}>
-            <p className="citem-eyebrow">{source.displayName}</p>
-            <p className="mt-2 text-sm font-semibold text-stone-200">{source.operationalHealth}</p>
-            <p className="mt-1 text-xs text-stone-500">Last success: {freshness(source.lastSuccessfulCollectionAt)}</p>
-            <p className="mt-1 text-xs text-stone-500">Freshness: {source.freshness ?? "UNKNOWN"}</p>
-            <p className="mt-1 text-xs text-stone-500">Coverage: {source.coverage ?? "UNKNOWN"}</p>
-            <p className="mt-1 text-xs text-stone-500">Availability: {source.dataAvailability ?? "UNKNOWN"}</p>
-          </article>
-        ))}
-      </div>
-
-      </section>
+      <SourceCatalog definitions={input.sourceDefinitions} statuses={input.sources} registryUnavailable={input.sourceRegistryUnavailable} statusUnavailable={input.sourcesUnavailable}/>
     </section>
   );
 }
