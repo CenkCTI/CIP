@@ -39,3 +39,6 @@ Deferred: news ingestion, saved profiles/watchlists, alerts, private investigati
 
 ## 6M.5 — Infrastructure & Geography
 Implemented routing/network and geography subtabs with independent query groups. Geography requests only the selected validated assertion class and retains class and range in links. Reuses accessible country distribution with relative bars, counts and caveats; mismatched or unavailable results are unknown. Legacy Discovery route remains compatible. No unverified global map, new Node endpoints or ASN inventory introduced. Component tests added; CI and live browser acceptance pending.
+
+## 6M.6 — Discovery workbench
+Integrated Summary, Convergence, New entities, Composition and Top movers under Global Discovery. Only selected endpoint is called, with shared UTC anchor and validated section; history links retain the section. Detail panels reuse legacy workbench rendering and exact entity links; geography is available under Infrastructure. Requested limits are 50 for findings and 25 for top movers. No risk ranking, global search or saved profiles inferred. Legacy route remains compatible. Added component tests; 6M.5 dedicated CI passed, 6M.6 CI and browser acceptance pending.
