@@ -15,11 +15,14 @@ export function DiscoveryWorkbench(input:{
   composition?:readonly NodeCompositionFinding[];
   topMovers?:readonly NodeCompositionFinding[];
   geography?:NodeGeographyMap;
+  geoClass?:NodeGeographyMap["geoClass"];
   convergenceUnavailable?:boolean;newEntitiesUnavailable?:boolean;compositionUnavailable?:boolean;topMoversUnavailable?:boolean;geographyUnavailable?:boolean;
 }){
+  const geoClass=input.geoClass??"OBSERVED_INFRASTRUCTURE_LOCATION";
+  const geography=input.geography?.geoClass===geoClass&&!input.geographyUnavailable?input.geography:undefined;
   return <section className="space-y-5">
     <header className="citem-page-header"><div><p className="citem-eyebrow">CİTEM / TechINT / NODE-7</p><h1 className="citem-title">Discovery Workbench</h1><p className="citem-subtitle">Cross-source movement around exact canonical technical subjects. Findings expose overlap, composition and provenance; they do not assert causation, exploitation, attribution or a threat score.</p></div></header>
-    <RangeLinks range={input.range}/>
+    <RangeLinks range={input.range} geoClass={geoClass}/>
     <nav aria-label="Discovery review sections" className="card panel-corners space-y-3">
       <div><h2 className="citem-section-title">Review findings</h2><p className="mt-1 text-xs text-stone-500">Counts represent returned rows only, not global totals or unique entities. Categories may overlap. Review source evidence before drawing conclusions.</p></div>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
@@ -27,7 +30,7 @@ export function DiscoveryWorkbench(input:{
         <ReviewLink target="new-entities" label="New entities" count={returnedCount(input.newEntities,input.newEntitiesUnavailable)}/>
         <ReviewLink target="composition" label="Composition" count={returnedCount(input.composition,input.compositionUnavailable)}/>
         <ReviewLink target="top-movers" label="Top movers" count={returnedCount(input.topMovers,input.topMoversUnavailable)}/>
-        <ReviewLink target="geography" label="Countries" count={returnedCount(input.geography?.countries,input.geographyUnavailable)}/>
+        <ReviewLink target="geography" label="Countries" count={returnedCount(geography?.countries,input.geographyUnavailable)}/>
       </div>
     </nav>
     <section id="convergence" className="card panel-corners scroll-mt-24 space-y-3"><div><p className="citem-eyebrow">Convergence</p><h2 className="citem-section-title">Multi-source movement</h2></div>{(input.convergenceUnavailable||!input.convergence)?<Unavailable text="Convergence unavailable; other discovery surfaces remain independent."/>:input.convergence?.length?<div className="grid gap-3 xl:grid-cols-2">{input.convergence.map(item=><article key={item.id} className="rounded border border-stone-800 p-3"><div className="flex items-start justify-between gap-3"><div><p className="text-xs uppercase tracking-[0.14em] text-amber-300">{findingLabels[item.findingType]??item.findingType}</p><Link className="mt-1 block break-all text-sm font-semibold text-stone-100 hover:text-amber-200" href={discoveryEntityHref(item.entityType,item.entityKey,input.range)}>{item.entityKey}</Link></div><span className="text-xs text-stone-500">{item.entityType}</span></div><div className="mt-3 grid grid-cols-3 gap-2 text-xs text-stone-400"><Metric label="Sources" value={item.sourceDefinitionCount}/><Metric label="Origins" value={item.upstreamOriginCount}/><Metric label="Classes" value={item.sourceClassCount}/></div><p className="mt-3 text-xs text-stone-500">{formatTime(item.windowStart)} → {formatTime(item.windowEnd)} · precision {item.timePrecision}</p></article>)}</div>:<Empty text="No convergence findings published for this range."/>}</section>
@@ -37,11 +40,30 @@ export function DiscoveryWorkbench(input:{
 
     <section id="top-movers" className="card panel-corners scroll-mt-24 space-y-3"><div><p className="citem-eyebrow">Top movers</p><h2 className="citem-section-title">Explainable composition movement</h2><p className="mt-1 text-xs text-stone-500">Ordered by new upstream origins, source classes and source systems — not severity or risk.</p></div>{(input.topMoversUnavailable||!input.topMovers)?<Unavailable text="Top movers unavailable; this is not no movement."/>:input.topMovers?.length?<div className="grid gap-3 lg:grid-cols-3">{input.topMovers.map(item=><article key={item.id} className="rounded border border-stone-800 p-3"><Link href={discoveryEntityHref(item.entityType,item.entityKey,input.range)} className="break-all text-sm font-semibold text-stone-100 hover:text-amber-200">{item.entityKey}</Link><p className="mt-2 text-xs text-stone-500">+{item.newUpstreamOriginCount} origins · +{item.newSourceClassCount} classes · +{item.newSourceDefinitionCount} sources</p></article>)}</div>:<Empty text="No movers published for this range."/>}</section>
 
-    <section id="geography" className="card panel-corners scroll-mt-24 space-y-3"><div><p className="citem-eyebrow">Geography</p><h2 className="citem-section-title">Observed infrastructure distribution</h2><p className="mt-1 text-xs text-stone-500">Country-level infrastructure context. This is not attacker origin. Current IPinfo snapshots are not backdated.</p></div>{(input.geographyUnavailable||!input.geography)?<Unavailable text="Geography unavailable; convergence and other discovery surfaces remain usable."/>:input.geography?.countries.length?<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{input.geography.countries.map(country=><article key={country.countryCode} className="rounded border border-stone-800 px-3 py-3"><p className="text-sm font-semibold text-stone-100">{country.countryName??country.countryCode}</p><p className="mt-1 text-xs text-stone-500">{country.countryCode} · {country.observedEntityCount} entities</p><p className="mt-1 text-xs text-stone-600">{country.sourceSystemCount} source systems · {country.upstreamOriginCount} origins</p></article>)}</div>:<Empty text="No country-level geographic assertions published for this range."/>}</section>
+    <section id="geography" className="card panel-corners scroll-mt-24 space-y-3">
+      <div><p className="citem-eyebrow">Geography</p><h2 className="citem-section-title">{geographyLabels[geoClass]}</h2><p className="mt-1 text-xs text-stone-500">{geographyBoundaries[geoClass]} Country counts describe returned assertions, not attacker origin or attack totals. Current snapshots must not be interpreted as historic locations.</p></div>
+      <nav aria-label="Geographic assertion class" className="flex flex-wrap gap-2">
+        {(Object.keys(geographyLabels) as NodeGeographyMap["geoClass"][]).map(value=><Link key={value} href={discoveryRangeHref(input.range,value)+"#geography"} aria-current={value===geoClass?"page":undefined} className={value===geoClass?"citem-button":"citem-button-ghost"}>{geographyLabels[value]}</Link>)}
+      </nav>
+      {!geography?<Unavailable text="Geography unavailable for the selected assertion class; convergence and other discovery surfaces remain usable."/>:geography.countries.length?<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{geography.countries.map(country=><article key={country.countryCode} className="rounded border border-stone-800 px-3 py-3"><p className="text-sm font-semibold text-stone-100">{country.countryName??country.countryCode}</p><p className="mt-1 text-xs text-stone-500">{country.countryCode} · {country.observedEntityCount} entities</p><p className="mt-1 text-xs text-stone-600">{country.sourceSystemCount} source systems · {country.upstreamOriginCount} origins</p></article>)}</div>:<Empty text="No country-level geographic assertions published for this range."/>}
+    </section>
   </section>;
 }
 function ReviewLink({target,label,count}:{target:string;label:string;count:string}){return <a href={`#${target}`} className="rounded border border-stone-800 p-3 hover:border-amber-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"><p className="text-xs text-stone-400">{label}</p><p className="mt-1 text-lg font-semibold text-stone-100">{count}</p></a>}
 function Metric({label,value}:{label:string;value:number}){return <div className="rounded bg-black/20 px-2 py-2"><p className="text-[10px] uppercase tracking-[0.12em] text-stone-600">{label}</p><p className="mt-1 text-sm text-stone-200">{value}</p></div>}
 function Empty({text}:{text:string}){return <p className="text-sm text-stone-500">{text}</p>}
 function Unavailable({text}:{text:string}){return <p role="status" className="rounded border border-amber-900/60 px-3 py-2 text-sm text-amber-200">DEGRADED · UNKNOWN · {text} Missing Node data is not zero activity.</p>}
-function RangeLinks({range}:{range:GlobalRange}){return <nav className="flex gap-2" aria-label="Discovery history range">{(['24h','7d','30d'] as const).map(value=><Link key={value} href={`/techint/discovery?range=${value}`} aria-current={value===range?"page":undefined} className={value===range?'citem-button':'citem-button-ghost'}>{value.toUpperCase()}</Link>)}</nav>}
+const geographyLabels:Record<NodeGeographyMap["geoClass"],string>={
+  OBSERVED_INFRASTRUCTURE_LOCATION:"Observed infrastructure",
+  REPORTED_TARGET:"Reported targets",
+  REPORTED_ACTIVITY:"Reported activity",
+};
+const geographyBoundaries:Record<NodeGeographyMap["geoClass"],string>={
+  OBSERVED_INFRASTRUCTURE_LOCATION:"Location of observed technical infrastructure is not the location of its operator.",
+  REPORTED_TARGET:"Source-reported target geography is not proof of compromise.",
+  REPORTED_ACTIVITY:"Source-reported activity geography is not proof of actor presence.",
+};
+function discoveryRangeHref(range:GlobalRange,geoClass:NodeGeographyMap["geoClass"]){
+  return `/techint/discovery?range=${range}${geoClass==="OBSERVED_INFRASTRUCTURE_LOCATION"?"":`&geoClass=${geoClass}`}`;
+}
+function RangeLinks({range,geoClass}:{range:GlobalRange;geoClass:NodeGeographyMap["geoClass"]}){return <nav className="flex gap-2" aria-label="Discovery history range">{(['24h','7d','30d'] as const).map(value=><Link key={value} href={discoveryRangeHref(value,geoClass)} aria-current={value===range?"page":undefined} className={value===range?'citem-button':'citem-button-ghost'}>{value.toUpperCase()}</Link>)}</nav>}
