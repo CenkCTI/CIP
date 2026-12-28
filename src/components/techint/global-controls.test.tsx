@@ -29,3 +29,11 @@ describe("Global controls", () => {
     expect(screen.getByRole("link",{name:"7D"})).toHaveAttribute("href","/techint/global?range=7d");
   });
 });
+
+it("provides a stable return target and review guidance only when data is accessible",()=>{
+  const {container,rerender}=render(<GlobalControls range="7d"/>);
+  expect(container.querySelector("#global-controls")).not.toBeNull();
+  expect(screen.getByText(/check source coverage before drawing conclusions/)).toBeInTheDocument();
+  rerender(<GlobalControls range="7d" unavailable/>);
+  expect(screen.queryByText(/check source coverage before drawing conclusions/)).not.toBeInTheDocument();
+});
