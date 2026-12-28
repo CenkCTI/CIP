@@ -1,0 +1,49 @@
+import type { z } from "zod";
+import type { sourceSchema } from "@/lib/baykush-node/schemas";
+import type { NodeSourceStatusView } from "./node-global-view";
+import { formatUtc } from "./visual-format";
+
+export type SourceDefinition = z.infer<typeof sourceSchema>;
+
+export function SourceCatalog({definitions=[],statuses,registryUnavailable,statusUnavailable}:{
+  definitions?: readonly SourceDefinition[];
+  statuses: readonly NodeSourceStatusView[];
+  registryUnavailable?: boolean;
+  statusUnavailable?: boolean;
+}) {
+  const keys=Array.from(new Set([...definitions.map(s=>s.sourceKey),...statuses.map(s=>s.sourceKey)])).sort();
+  return <section id="sources" className="min-w-0 space-y-3 scroll-mt-24">
+    <h2 className="citem-section-title">Sources & collection status</h2>
+    <p className="text-xs text-stone-400">Source definitions describe what is collected; operational status describes collection, not source credibility or threat activity.</p>
+    {registryUnavailable && <p role="status" className="text-sm text-amber-200">Source registry unavailable; definitions unknown.</p>}
+    {statusUnavailable && <p role="status" className="text-sm text-amber-200">Source status unavailable; collection health unknown.</p>}
+    {!keys.length && <p role="status" className="text-sm text-stone-400">No source records returned. Source health is unknown.</p>}
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {keys.map(key=>{
+        const definition=definitions.find(s=>s.sourceKey===key);
+        const status=statusUnavailable?undefined:statuses.find(s=>s.sourceKey===key);
+        return <article key={key} className="card panel-corners min-w-0 space-y-2 break-words">
+          <h3 className="text-base font-semibold text-stone-200">{definition?.displayName??status?.displayName??key}</h3>
+          <p className="text-xs text-stone-500 break-all">{key}</p>
+          {definition?<dl className="space-y-1 text-xs text-stone-400">
+            <div><dt className="font-medium">Source class</dt><dd>{definition.sourceClass}</dd></div>
+            <div><dt className="font-medium">Observation basis</dt><dd>{definition.observationBasis}</dd></div>
+            <div><dt className="font-medium">Collection mode</dt><dd>{definition.collectionMode}</dd></div>
+            <div><dt className="font-medium">Represents</dt><dd>{definition.represents}</dd></div>
+            <div><dt className="font-medium">Does not represent</dt><dd>{definition.doesNotRepresent}</dd></div>
+            <div><dt className="font-medium">Semantic version</dt><dd>{definition.semanticVersion}</dd></div>
+            <div><dt className="font-medium">Recovery strategy</dt><dd>{definition.recoveryStrategy}</dd></div>
+          </dl>:<p className="text-xs text-stone-400">Source definition not returned.</p>}
+          <dl className="border-t border-stone-800 pt-2 space-y-1 text-xs text-stone-400">
+            <div><dt>Operational health</dt><dd>{status?.operationalHealth??"UNKNOWN"}</dd></div>
+            <div><dt>Last success</dt><dd>{status?.lastSuccessfulCollectionAt?formatUtc(status.lastSuccessfulCollectionAt):"Unknown time"}</dd></div>
+            <div><dt>Freshness</dt><dd>{status?.freshness??"UNKNOWN"}</dd></div>
+            <div><dt>Coverage</dt><dd>{status?.coverage??"UNKNOWN"}</dd></div>
+            <div><dt>Availability</dt><dd>{status?.dataAvailability??"UNKNOWN"}</dd></div>
+            <div><dt>Historical backfill</dt><dd>{status?.historicalBackfillStatus??"UNKNOWN"}</dd></div>
+          </dl>
+        </article>;
+      })}
+    </div>
+  </section>;
+}
