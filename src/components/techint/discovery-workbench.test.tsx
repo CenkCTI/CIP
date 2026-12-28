@@ -111,3 +111,30 @@ describe("Country distribution",()=>{
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });
+
+describe("Geographic provenance and temporal scope",()=>{
+  const base={id:"geo-a",geoClass:"REPORTED_TARGET" as const,countryCode:"PL",countryName:"Poland",continentCode:"EU",continentName:"Europe",locationPrecision:"COUNTRY",basisType:"REPORT",basisSourceKey:"report-a",upstreamOriginKey:"origin-a",observedTime:null,observedDate:"2026-12-01",timePrecision:"DATE" as const,temporalPolicy:"HISTORICAL" as const,qualityClass:"REPORTED",providerContext:{},policyRevisionId:"policy-1",createdAt:"2026-12-02T03:04:05Z"};
+
+  it("keeps historical assertions separate from current snapshots and dates separate from record times",()=>{
+    render(<EntityGeographyEvidence data={[base,{...base,id:"geo-b",geoClass:"OBSERVED_INFRASTRUCTURE_LOCATION",temporalPolicy:"CURRENT_SNAPSHOT_ONLY",observedDate:null,timePrecision:"INSTANT",observedTime:"2026-12-03T10:00:00Z",createdAt:"2026-12-03T11:00:00Z"}]}/>);
+    const historical=screen.getByRole("region",{name:"Historical assertions"});
+    const snapshots=screen.getByRole("region",{name:"Current snapshots only"});
+    expect(within(historical).getByText("Observed: 2026-12-01 · DATE")).toBeInTheDocument();
+    expect(within(historical).getByText("Assertion recorded: 2026-12-02 03:04:05 UTC")).toBeInTheDocument();
+    expect(within(historical).getByText("Assertion ID: geo-a")).toBeInTheDocument();
+    expect(within(snapshots).getByText("Observed: 2026-12-03 10:00:00 UTC · INSTANT")).toBeInTheDocument();
+    expect(within(snapshots).queryByText("Assertion ID: geo-a")).not.toBeInTheDocument();
+  });
+
+  it("never substitutes record time for missing observation time and discloses a bounded response",()=>{
+    const rows=Array.from({length:50},(_,i)=>({...base,id:"geo-"+i,observedDate:null}));
+    render(<EntityGeographyEvidence data={rows}/>);
+    expect(screen.getAllByText("Observed: Unknown date · DATE")).toHaveLength(50);
+    expect(screen.getByText(/response reached its 50-row bound/)).toBeInTheDocument();
+  });
+
+  it("discloses missing assertion-level metadata in aggregated country rows",()=>{
+    render(<GeographyDistribution countries={[{countryCode:"PL",observedEntityCount:1,sourceSystemCount:1,upstreamOriginCount:1}]}/>);
+    expect(screen.getByText(/do not provide assertion-level timestamps, temporal policy or source identities/)).toBeInTheDocument();
+  });
+});
