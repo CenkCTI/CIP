@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { WorkspaceTabs,RecordExplorer,vulnerabilitySources,threatSources } from "@/components/techint/record-explorer";
+import { resolveGlobalRange } from "@/lib/baykush-node/range";
 import { RecentIntelligence } from "@/components/techint/recent-intelligence";
 import { GlobalControls, type GlobalView } from "@/components/techint/global-controls";
 import { FactualChangesPreview } from "@/components/techint/factual-changes";
@@ -19,7 +21,7 @@ import * as q from "@/lib/baykush-node/queries";
 import { requireUser } from "@/lib/auth";
 const titles={overview:"Global Overview",vulnerabilities:"Vulnerabilities",threats:"Threat Intelligence",infrastructure:"Infrastructure & Geography",discovery:"Discovery",profiles:"Investigation Profiles",sources:"Data Sources"} as const;
 const value=<T,>(r:PromiseSettledResult<T>)=>r.status==="fulfilled"?r.value:undefined;
-export default async function Page({searchParams}:{searchParams:Promise<{range?:string;view?:string}>}){
+export default async function Page({searchParams}:{searchParams:Promise<{range?:string;view?:string;source?:string;q?:string}>}){
   await requireUser();
   const query=await searchParams;
   const range=globalRangeSchema.catch("24h").parse(query.range);
@@ -31,11 +33,19 @@ export default async function Page({searchParams}:{searchParams:Promise<{range?:
     panel=<SourceCatalog definitions={value(registry)?.data} statuses={value(status)?.data??[]} registryUnavailable={registry.status==="rejected"} statusUnavailable={status.status==="rejected"} statusGeneratedAt={value(status)?.generatedAt}/>;
   }else if(view==="vulnerabilities"||view==="threats"){
     const vuln=view==="vulnerabilities";
+    const source=(vuln?vulnerabilitySources:threatSources).find(([key])=>key===query.source)?.[0];
+    if(source){
+      const {from,to}=resolveGlobalRange(range,now);
+      const [records]=await Promise.allSettled([q.getNodeRecords(new URLSearchParams({sourceKey:source,from,to,limit:"50"}).toString())]);
+      panel=<><WorkspaceTabs view={view} range={range} source={source}/><RecordExplorer records={value(records)?.data??[]} source={source} view={view} range={range} query={typeof query.q==="string"?query.q.slice(0,128):""} unavailable={records.status==="rejected"} truncated={Boolean(value(records)?.meta?.nextCursor)}/></>;
+    }else{
     const [measurements,comparisons]=await Promise.allSettled([vuln?q.getNodeVulnerabilityMeasurements(range,now):q.getNodeThreatMeasurements(range,now),q.getNodeComparisons(range,now,vuln?VULNERABILITY_MEASUREMENTS:MALWARE_IOC_MEASUREMENTS)]);
     const series=value(measurements)?.data??[], items=value(comparisons)?.data??[];
     const unavailable=comparisons.status==="rejected"||Boolean(value(comparisons)?.unavailableMeasurementKeys.length);
     const renderSeries=(s:typeof series[number])=><SeriesCard key={s.measurement.measurementKey} series={s} comparison={items.find(c=>c.measurementKey===s.measurement.measurementKey)}/>;
     panel=vuln?<><ExploitationSignals series={series}/><VulnerabilityPeriodAnalysis series={series} comparisons={items} unavailable={unavailable}/><VulnerabilityGroups series={series} unavailable={measurements.status==="rejected"} renderSeries={renderSeries}/></>:<><MalwareObservationSignals series={series}/><MalwarePeriodAnalysis series={series} comparisons={items} unavailable={unavailable}/><MalwareGroups series={series} unavailable={measurements.status==="rejected"} renderSeries={renderSeries}/></>;
+    panel=<><WorkspaceTabs view={view} range={range}/>{panel}</>;
+    }
   }else if(view==="infrastructure"){
     const [series,status]=await Promise.allSettled([q.getNodeRoutingMeasurements(range,now),q.getNodeRoutingStatus()]);
     panel=<InternetInfrastructureLane series={value(series)?.data??[]} status={value(status)?.data} statusUnavailable={status.status==="rejected"} measurementsUnavailable={series.status==="rejected"}/>;
