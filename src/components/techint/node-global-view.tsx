@@ -30,7 +30,7 @@ export interface NodeSourceStatusView {
   historicalBackfillStatus?: string;
 }
 
-const metricLabels: Record<string, string> = {
+export const metricLabels: Record<string, string> = {
   "vulnerability.cisa_kev.additions": "CISA KEV additions",
   "vulnerability.nvd.publications": "NVD CVE publications",
   "exploitation.epss.scored_records": "EPSS retained scored records",
@@ -44,7 +44,7 @@ const metricLabels: Record<string, string> = {
   "ioc.sslbl.certificate_listings_observed": "SSLBL certificate listings observed",
 };
 
-function SeriesCard({ series, comparison }: { series: NodeMeasurementSeries; comparison?: NodeComparison }) {
+export function SeriesCard({ series, comparison }: { series: NodeMeasurementSeries; comparison?: NodeComparison }) {
   return (
     <article className="card panel-corners min-w-0 space-y-3">
       <div>
