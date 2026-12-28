@@ -10,7 +10,7 @@ import { FactualChangesPreview } from "@/components/techint/factual-changes";
 import { DiscoveryTabs, DiscoveryWorkbench, parseDiscoverySection } from "@/components/techint/discovery-workbench";
 import { DiscoverySummary } from "@/components/techint/discovery-summary";
 import { SeriesCard } from "@/components/techint/node-global-view";
-import { SourceCatalog } from "@/components/techint/source-catalog";
+import { SourceCatalog, SourceTabs, parseSourceSection } from "@/components/techint/source-catalog";
 import { VulnerabilityGroups } from "@/components/techint/vulnerability-groups";
 import { MalwareGroups } from "@/components/techint/malware-groups";
 import { ExploitationSignals } from "@/components/techint/exploitation-signals";
@@ -34,8 +34,10 @@ export default async function Page({searchParams}:{searchParams:Promise<{range?:
   let panel;
   let rangeParams="";
   if(view==="sources"){
+    const section=parseSourceSection(query.section);
+    rangeParams=`&section=${section}`;
     const [registry,status]=await Promise.allSettled([q.getNodeSources(),q.getNodeSourceStatus(range,now)]);
-    panel=<SourceCatalog definitions={value(registry)?.data} statuses={value(status)?.data??[]} registryUnavailable={registry.status==="rejected"} statusUnavailable={status.status==="rejected"} statusGeneratedAt={value(status)?.generatedAt}/>;
+    panel=<><SourceTabs range={range} section={section}/><SourceCatalog section={section} definitions={value(registry)?.data} statuses={value(status)?.data??[]} registryUnavailable={registry.status==="rejected"} statusUnavailable={status.status==="rejected"} statusGeneratedAt={value(status)?.generatedAt}/></>;
   }else if(view==="vulnerabilities"||view==="threats"){
     const vuln=view==="vulnerabilities";
     const source=(vuln?vulnerabilitySources:threatSources).find(([key])=>key===query.source)?.[0];
