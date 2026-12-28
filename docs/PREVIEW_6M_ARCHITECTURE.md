@@ -36,3 +36,6 @@ recordsSchema guarantees id, sourceKey, sourceRecordId, canonicalKey, recordKind
 - 6M.9: responsive, keyboard, loading/error/empty, request count, regression and browser checks; finish 6L live Node/release gates before merge.
 
 Deferred: news ingestion, saved profiles/watchlists, alerts, private investigation/evidence integration, new Node endpoints unless separately approved. No DB migrations or Node changes authorized by this audit.
+
+## 6M.5 — Infrastructure & Geography
+Implemented routing/network and geography subtabs with independent query groups. Geography requests only the selected validated assertion class and retains class and range in links. Reuses accessible country distribution with relative bars, counts and caveats; mismatched or unavailable results are unknown. Legacy Discovery route remains compatible. No unverified global map, new Node endpoints or ASN inventory introduced. Component tests added; CI and live browser acceptance pending.
