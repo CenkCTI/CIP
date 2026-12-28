@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6G.2 entity review implemented; CI pending. Next 6G.3 after review.
+- Current phase — 6G.3 evidence review implemented; CI pending. Next 6G.4 after review.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -84,4 +84,6 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 - 6G.1: existing Discovery Workbench now exposes section navigation and returned-row counts (not totals), independent unknown/empty states, UTC times and selected range. Two regression tests included in dedicated CI. No Node API or database changes.
 - 6G.1 dedicated CI passed (run 52256702514), as did PREVIEW-5, Phase 2.1A and Stage 3; live NODE gates skipped.
 - 6G.2: exact canonical subject review with type-specific guidance, range-preserving return links (navigation only), bounded routing row counts and UTC bucket bounds, independent degraded states. Seven regression cases added to existing CI test file. No API or database changes.
-- Next: 6G.3 relationships and source evidence after CI.
+- 6G.2 dedicated CI passed (run 52267389540), as did PREVIEW-5, Phase 2.1A and Stage 3; live NODE gates skipped.
+- 6G.3: related record identity, bounded distinct source/origin counts, continuation notice, returned directed lineage edges and geographic basis, temporal precision and policy revision. Four regression cases added. No inferred relationships or API changes. Related-record continuation is disclosed, not fetched by the UI.
+- Next: 6G.4 integration and acceptance after CI.
