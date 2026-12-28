@@ -42,3 +42,6 @@ Implemented routing/network and geography subtabs with independent query groups.
 
 ## 6M.6 — Discovery workbench
 Integrated Summary, Convergence, New entities, Composition and Top movers under Global Discovery. Only selected endpoint is called, with shared UTC anchor and validated section; history links retain the section. Detail panels reuse legacy workbench rendering and exact entity links; geography is available under Infrastructure. Requested limits are 50 for findings and 25 for top movers. No risk ranking, global search or saved profiles inferred. Legacy route remains compatible. Added component tests; 6M.5 dedicated CI passed, 6M.6 CI and browser acceptance pending.
+
+## 6M.7 — Investigation Profiles
+Added read-only exact canonical type/key entry under Global TechINT. Supported entry choices match the existing entity guidance (CVE, IP, DOMAIN, URL, HASH and digest types). Server validates type/key bounds and redirects via existing encoded entity route after authentication. No normalization, fuzzy search, external lookup, persistence or new Node endpoints. Existing entity evidence (related records, lineage, geography and IP routing context) is reused; the range is navigation only. Discovery links and return navigation retained. Added lookup/encoding/invalid-state tests. 6M.6 dedicated CI passed; 6M.7 CI and live browser acceptance pending.
