@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { InfrastructureTabs, InfrastructureGeography } from "@/components/techint/geography-distribution";
+import { geographyMapSchema } from "@/lib/baykush-node/discovery-schema";
 import { WorkspaceTabs,RecordExplorer,vulnerabilitySources,threatSources } from "@/components/techint/record-explorer";
 import { resolveGlobalRange } from "@/lib/baykush-node/range";
 import { RecentIntelligence } from "@/components/techint/recent-intelligence";
@@ -21,13 +23,14 @@ import * as q from "@/lib/baykush-node/queries";
 import { requireUser } from "@/lib/auth";
 const titles={overview:"Global Overview",vulnerabilities:"Vulnerabilities",threats:"Threat Intelligence",infrastructure:"Infrastructure & Geography",discovery:"Discovery",profiles:"Investigation Profiles",sources:"Data Sources"} as const;
 const value=<T,>(r:PromiseSettledResult<T>)=>r.status==="fulfilled"?r.value:undefined;
-export default async function Page({searchParams}:{searchParams:Promise<{range?:string;view?:string;source?:string;q?:string}>}){
+export default async function Page({searchParams}:{searchParams:Promise<{range?:string;view?:string;source?:string;q?:string;section?:string;geoClass?:string}>}){
   await requireUser();
   const query=await searchParams;
   const range=globalRangeSchema.catch("24h").parse(query.range);
   const view:GlobalView=query.view&&Object.hasOwn(titles,query.view)?query.view as GlobalView:"overview";
   const now=new Date();
   let panel;
+  let rangeParams="";
   if(view==="sources"){
     const [registry,status]=await Promise.allSettled([q.getNodeSources(),q.getNodeSourceStatus(range,now)]);
     panel=<SourceCatalog definitions={value(registry)?.data} statuses={value(status)?.data??[]} registryUnavailable={registry.status==="rejected"} statusUnavailable={status.status==="rejected"} statusGeneratedAt={value(status)?.generatedAt}/>;
@@ -47,8 +50,17 @@ export default async function Page({searchParams}:{searchParams:Promise<{range?:
     panel=<><WorkspaceTabs view={view} range={range}/>{panel}</>;
     }
   }else if(view==="infrastructure"){
-    const [series,status]=await Promise.allSettled([q.getNodeRoutingMeasurements(range,now),q.getNodeRoutingStatus()]);
-    panel=<InternetInfrastructureLane series={value(series)?.data??[]} status={value(status)?.data} statusUnavailable={status.status==="rejected"} measurementsUnavailable={series.status==="rejected"}/>;
+    const geography=query.section==="geography";
+    if(geography){
+      const geoClass=geographyMapSchema.shape.geoClass.catch("OBSERVED_INFRASTRUCTURE_LOCATION").parse(query.geoClass);
+      rangeParams=`&section=geography&geoClass=${geoClass}`;
+      const [result]=await Promise.allSettled([q.getNodeGeographyMap(range,geoClass,now)]);
+      panel=<InfrastructureGeography range={range} geoClass={geoClass} data={value(result)?.data} unavailable={result.status==="rejected"}/>;
+    }else{
+      const [series,status]=await Promise.allSettled([q.getNodeRoutingMeasurements(range,now),q.getNodeRoutingStatus()]);
+      panel=<InternetInfrastructureLane series={value(series)?.data??[]} status={value(status)?.data} statusUnavailable={status.status==="rejected"} measurementsUnavailable={series.status==="rejected"}/>;
+    }
+    panel=<><InfrastructureTabs range={range} geography={geography}/>{panel}</>;
   }else if(view==="discovery"){
     const [result]=await Promise.allSettled([q.getNodeDiscoverySummary(range,now)]);
     panel=<DiscoverySummary range={range} data={value(result)?.data} unavailable={result.status==="rejected"}/>;
@@ -58,5 +70,5 @@ export default async function Page({searchParams}:{searchParams:Promise<{range?:
     const [measurements,comparisons,changes,status,discovery,records]=await Promise.allSettled([q.getNodeOverviewMeasurements(range,now),q.getNodeComparisons(range,now,overviewKeys),q.getNodeChanges(range,now),q.getNodeSourceStatus(range,now),q.getNodeDiscoverySummary(range,now),q.getNodeRecentRecords(range,now)]);
     panel=<><GlobalOverviewDashboard range={range} series={value(measurements)?.data??[]} comparisons={value(comparisons)?.data??[]} sources={value(status)?.data} sourceTime={value(status)?.generatedAt} newEntities={value(discovery)?.data.newEntityCount} measurementsUnavailable={measurements.status==="rejected"} comparisonsUnavailable={comparisons.status==="rejected"||Boolean(value(comparisons)?.unavailableMeasurementKeys.length)}/><RecentIntelligence groups={value(records)??[]} comparisons={value(comparisons)?.data??[]} range={range}/><FactualChangesPreview range={range} feed={value(changes)}/></>;
   }
-  return <section className="min-w-0 space-y-5"><header className="citem-page-header"><div><p className="citem-eyebrow">CİTEM / Global TechINT</p><h1 className="citem-title">{titles[view]}</h1></div></header><GlobalControls range={range} view={view}/>{panel}</section>;
+  return <section className="min-w-0 space-y-5"><header className="citem-page-header"><div><p className="citem-eyebrow">CİTEM / Global TechINT</p><h1 className="citem-title">{titles[view]}</h1></div></header><GlobalControls range={range} view={view} rangeParams={rangeParams}/>{panel}</section>;
 }
