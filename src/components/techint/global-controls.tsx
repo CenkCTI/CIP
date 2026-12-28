@@ -21,8 +21,8 @@ export function GlobalControls({range, unavailable = false}: {range: GlobalRange
       {(["24h","7d","30d"] as const).map(value => <Link key={value} href={`/techint/global?range=${value}${unavailable?"":"#"+active}`} aria-current={value===range?"page":undefined} className={value===range?"citem-button":"citem-button-ghost"}>{value.toUpperCase()}</Link>)}
     </nav>
     {!unavailable && <p className="text-xs text-stone-400">Review observations and changes, then check source coverage before drawing conclusions.</p>}
-    {!unavailable && <nav aria-label="Global intelligence sections" className="flex flex-wrap gap-2">
-      {sections.map(([id,label]) => <a key={id} href={"#"+id} onClick={()=>setActive(id)} aria-current={active===id?"location":undefined} className={active===id?"citem-button":"citem-button-ghost"}>{label}</a>)}
+    {!unavailable && <nav aria-label="Global intelligence sections" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+      {sections.map(([id,label]) => <a key={id} href={"#"+id} onClick={()=>setActive(id)} aria-current={active===id?"location":undefined} className={(active===id?"citem-button":"citem-button-ghost")+" min-w-0 whitespace-normal text-center"}>{label}</a>)}
     </nav>}
   </div>;
 }
