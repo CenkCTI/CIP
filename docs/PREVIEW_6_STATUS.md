@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6K.2 analyst navigation implemented; CI pending. Next 6K.3 after review.
+- Current phase — 6K.3 public synthetic demo implemented; CI pending. Next 6K.4 after review.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -131,3 +131,6 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 
 - 6K.1 dedicated CI passed on 510b05d; general CI pending.
 - 6K.2: stable navigation return anchor, return links after three analytical lanes, concise observation/coverage review guidance, regression test for return target and degraded guidance. Existing range selection retained; no new API calls. Browser acceptance pending.
+
+- 6K.2 dedicated and general CI passed on cbede62; live gates skipped.
+- 6K.3: isolated static synthetic preview on /demo, three independent illustrative bar charts and accessible tables, explicit missing bucket and coverage semantics. Two regression cases included in dedicated CI. No Node/Supabase access or persistence added. Not a full authenticated UI replica; browser acceptance pending.
