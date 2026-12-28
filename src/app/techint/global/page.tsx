@@ -42,9 +42,11 @@ export default async function Page({searchParams}:{searchParams:Promise<{range?:
     const vuln=view==="vulnerabilities";
     const source=(vuln?vulnerabilitySources:threatSources).find(([key])=>key===query.source)?.[0];
     if(source){
+      const filter=typeof query.q==="string"?query.q.slice(0,128):"";
+      rangeParams="&"+new URLSearchParams({source,...(filter?{q:filter}:{})}).toString();
       const {from,to}=resolveGlobalRange(range,now);
       const [records]=await Promise.allSettled([q.getNodeRecords(new URLSearchParams({sourceKey:source,from,to,limit:"50"}).toString())]);
-      panel=<><WorkspaceTabs view={view} range={range} source={source}/><RecordExplorer records={value(records)?.data??[]} source={source} view={view} range={range} query={typeof query.q==="string"?query.q.slice(0,128):""} unavailable={records.status==="rejected"} truncated={Boolean(value(records)?.meta?.nextCursor)}/></>;
+      panel=<><WorkspaceTabs view={view} range={range} source={source}/><RecordExplorer records={value(records)?.data??[]} source={source} view={view} range={range} query={filter} unavailable={records.status==="rejected"} truncated={Boolean(value(records)?.meta?.nextCursor)}/></>;
     }else{
     const [measurements,comparisons]=await Promise.allSettled([vuln?q.getNodeVulnerabilityMeasurements(range,now):q.getNodeThreatMeasurements(range,now),q.getNodeComparisons(range,now,vuln?VULNERABILITY_MEASUREMENTS:MALWARE_IOC_MEASUREMENTS)]);
     const series=value(measurements)?.data??[], items=value(comparisons)?.data??[];
