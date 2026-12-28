@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6I.2 bounded filtering and pagination implemented; CI pending. Next 6I.3 after review.
+- Current phase — 6I.3 provenance implemented; CI pending. Next 6I.4 after review.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -106,4 +106,6 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 - 6I.1: shared factual change preview and full feed, returned-page bounds, date-only versus instant UTC, generated time, entity/revision identity, exact numeric values, independent unavailable/empty states and range navigation. Four regression cases added to dedicated CI. Continuation disclosed but not fetched; facts only, no inferred incidents.
 - 6I.1 dedicated CI passed (run 52278051568); general CI still running at review; 6H.4 failed verify job rerun still in progress.
 - 6I.2: verified the Node measurement API accepts time bounds, limit and opaque cursor (not measurement filter). Added current-returned-page measurement filtering, validated cursor and fixed UTC window, next/first page links, reset on range change, independent no-match state and five regression cases. No Node mutation, no global filtering claims.
-- Next: 6I.3 factual revision provenance.
+- 6I.2 dedicated CI passed (run 52278577218); general CI still running at review. The previous 6H.4 PREVIEW-5 failed verify rerun passed (run 52275840771).
+- 6I.3: fact entity type and creation time, explicit fact vs bucket revision distinction, authoritative Node bucket measurement/revision, calculation and knowledge times, fingerprints and allowlisted input references instead of raw JSON; navigation context remains explicitly unverified and omitted on mismatch. Three new cases; provenance suite included in dedicated CI. Node does not expose a complete historical fact revision chain; no fact IDs sent to bucket provenance.
+- Next: 6I.4 integration and acceptance.
