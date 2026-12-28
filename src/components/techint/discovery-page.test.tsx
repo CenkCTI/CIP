@@ -45,9 +45,10 @@ describe("Discovery page integration (mocked Node transport)",()=>{
   it("defaults an invalid range and isolates a failed data surface",async()=>{
     mocks.getNodeConvergence.mockRejectedValue(new Error("unavailable"));
     render(await DiscoveryPage({searchParams:Promise.resolve({range:"invalid"})}));
-    for(const query of [mocks.getNodeConvergence,mocks.getNodeNewEntities,mocks.getNodeComposition,mocks.getNodeTopMovers,mocks.getNodeGeographyMap]){
+    for(const query of [mocks.getNodeConvergence,mocks.getNodeNewEntities,mocks.getNodeComposition,mocks.getNodeTopMovers]){
       expect(query).toHaveBeenCalledWith("24h");
     }
+    expect(mocks.getNodeGeographyMap).toHaveBeenCalledWith("24h","OBSERVED_INFRASTRUCTURE_LOCATION");
     const nav=screen.getByRole("navigation",{name:"Discovery review sections"});
     expect(within(nav).getByRole("link",{name:"Convergence Unknown"})).toBeInTheDocument();
     expect(within(nav).getByRole("link",{name:"Composition 0"})).toBeInTheDocument();
@@ -73,5 +74,32 @@ describe("Discovery page integration (mocked Node transport)",()=>{
     expect(screen.getByRole("status")).toHaveTextContent("Routing context unavailable");
     expect(screen.getByText("No exact canonical related records returned.")).toBeInTheDocument();
     expect(screen.getByText("No relationships returned.")).toBeInTheDocument();
+  });
+});
+
+describe("Geographic assertion class selection",()=>{
+  it("requests only the selected class and preserves it when changing range",async()=>{
+    mocks.getNodeGeographyMap.mockResolvedValue({data:{geoClass:"REPORTED_TARGET",countries:[]}});
+    render(await DiscoveryPage({searchParams:Promise.resolve({range:"7d",geoClass:"REPORTED_TARGET"})}));
+    expect(mocks.getNodeGeographyMap).toHaveBeenCalledTimes(1);
+    expect(mocks.getNodeGeographyMap).toHaveBeenCalledWith("7d","REPORTED_TARGET");
+    expect(screen.getByRole("heading",{name:"Reported targets"})).toBeInTheDocument();
+    expect(screen.getByRole("link",{name:"Reported targets"})).toHaveAttribute("aria-current","page");
+    expect(screen.getByRole("link",{name:"30D"})).toHaveAttribute("href","/techint/discovery?range=30d&geoClass=REPORTED_TARGET");
+    expect(screen.getByText("No country-level geographic assertions published for this range.")).toBeInTheDocument();
+  });
+
+  it("does not display a mismatched class response as the selected class",async()=>{
+    mocks.getNodeGeographyMap.mockResolvedValue({data:{geoClass:"OBSERVED_INFRASTRUCTURE_LOCATION",countries:[{countryCode:"PL",countryName:"Poland",observedEntityCount:42,sourceSystemCount:2,upstreamOriginCount:1}]}});
+    render(await DiscoveryPage({searchParams:Promise.resolve({geoClass:"REPORTED_ACTIVITY"})}));
+    expect(screen.queryByText("Poland")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Geography unavailable for the selected assertion class");
+    expect(screen.getByRole("link",{name:"Countries Unknown"})).toBeInTheDocument();
+  });
+
+  it("defaults an invalid geographic class to observed infrastructure",async()=>{
+    render(await DiscoveryPage({searchParams:Promise.resolve({geoClass:"invalid"})}));
+    expect(mocks.getNodeGeographyMap).toHaveBeenCalledWith("24h","OBSERVED_INFRASTRUCTURE_LOCATION");
+    expect(screen.getByRole("heading",{name:"Observed infrastructure"})).toBeInTheDocument();
   });
 });
