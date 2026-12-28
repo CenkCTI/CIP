@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6I changes and provenance implementation complete; acceptance CI pending. Next 6J after review.
+- Current phase — 6J.1 source catalog implemented; CI pending. Next 6J.2 after review.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -111,3 +111,7 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 - 6I.3 dedicated CI passed (run 52279281960); general CI still running at review; live NODE gates skipped.
 - 6I.4: eight acceptance cases for authentication before requests, real next-link traversal with anchored window, failed continuation recovery, provenance authorization, unverified zero context, 100-input bound, exact HTTP endpoint and rejection of over-limit responses. Existing dedicated CI runs all suites. Live Node, browser, full historical fact chain and immutable pagination snapshot remain unverified/unavailable; no new API or database changes.
 - Next: 6J Sources and reliability after CI.
+
+## 6J progress
+- 6I.4 dedicated CI passed (run 52279581451); general CI pending; live NODE gates skipped.
+- 6J.1: existing authenticated GET /v1/sources registry joined by exact source key with independently retrieved status. Source class, observation basis, collection mode, semantic limits, version and recovery strategy displayed; registry-only and status-only rows retained. No inferred credibility score. CI pending.
