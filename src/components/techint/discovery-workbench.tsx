@@ -3,6 +3,7 @@ import type { NodeCompositionFinding,NodeConvergenceFinding,NodeGeographyMap,Nod
 import type { GlobalRange } from "@/lib/baykush-node/range";
 import { formatUtc } from "./visual-format";
 import { discoveryEntityHref } from "./entity-review";
+import { GeographyDistribution } from "./geography-distribution";
 
 const findingLabels:Record<string,string>={SOURCE_SYSTEM_OVERLAP:'Source-system overlap',MULTI_ORIGIN_CONVERGENCE:'Multi-origin convergence',CROSS_CLASS_CONVERGENCE:'Cross-class convergence',CONCURRENT_MOVEMENT:'Concurrent technical movement'};
 function formatTime(value:string|null|undefined){return value?formatUtc(value):'Unknown time';}
@@ -45,7 +46,7 @@ export function DiscoveryWorkbench(input:{
       <nav aria-label="Geographic assertion class" className="flex flex-wrap gap-2">
         {(Object.keys(geographyLabels) as NodeGeographyMap["geoClass"][]).map(value=><Link key={value} href={discoveryRangeHref(input.range,value)+"#geography"} aria-current={value===geoClass?"page":undefined} className={value===geoClass?"citem-button":"citem-button-ghost"}>{geographyLabels[value]}</Link>)}
       </nav>
-      {!geography?<Unavailable text="Geography unavailable for the selected assertion class; convergence and other discovery surfaces remain usable."/>:geography.countries.length?<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{geography.countries.map(country=><article key={country.countryCode} className="rounded border border-stone-800 px-3 py-3"><p className="text-sm font-semibold text-stone-100">{country.countryName??country.countryCode}</p><p className="mt-1 text-xs text-stone-500">{country.countryCode} · {country.observedEntityCount} entities</p><p className="mt-1 text-xs text-stone-600">{country.sourceSystemCount} source systems · {country.upstreamOriginCount} origins</p></article>)}</div>:<Empty text="No country-level geographic assertions published for this range."/>}
+      {!geography?<Unavailable text="Geography unavailable for the selected assertion class; convergence and other discovery surfaces remain usable."/>:<GeographyDistribution countries={geography.countries}/>} 
     </section>
   </section>;
 }
