@@ -15,11 +15,12 @@ export function GlobalControls({range, unavailable = false}: {range: GlobalRange
     window.addEventListener("hashchange",sync);
     return () => window.removeEventListener("hashchange",sync);
   },[]);
-  return <div className="min-w-0 space-y-3 rounded border border-stone-800 bg-stone-900/40 p-3">
+  return <div id="global-controls" className="scroll-mt-24 min-w-0 space-y-3 rounded border border-stone-800 bg-stone-900/40 p-3">
     <nav aria-label="Global history range" className="flex flex-wrap items-center gap-2">
       <span className="text-xs text-stone-400">Observation window (UTC)</span>
       {(["24h","7d","30d"] as const).map(value => <Link key={value} href={`/techint/global?range=${value}${unavailable?"":"#"+active}`} aria-current={value===range?"page":undefined} className={value===range?"citem-button":"citem-button-ghost"}>{value.toUpperCase()}</Link>)}
     </nav>
+    {!unavailable && <p className="text-xs text-stone-400">Review observations and changes, then check source coverage before drawing conclusions.</p>}
     {!unavailable && <nav aria-label="Global intelligence sections" className="flex flex-wrap gap-2">
       {sections.map(([id,label]) => <a key={id} href={"#"+id} onClick={()=>setActive(id)} aria-current={active===id?"location":undefined} className={active===id?"citem-button":"citem-button-ghost"}>{label}</a>)}
     </nav>}
