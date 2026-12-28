@@ -140,3 +140,5 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 
 ## 6M redesign
 - 6M.0 static CITEM capability audit recorded in docs/PREVIEW_6M_ARCHITECTURE.md. No runtime changes. Upstream records contract and live acceptance pending. Next 6M.1 after approval; 6L final acceptance deferred until redesign is complete.
+
+- 6M.1: seven allowlisted query views, server-side selected panel only, shared UTC anchor, scoped vulnerability/threat queries, range-preserving links and legacy fragment redirect. Overview temporary existing observation/change panels; discovery/profile entry points pending dedicated phases. Source isolation and navigation tests updated. CI and browser pending.
