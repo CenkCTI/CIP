@@ -125,3 +125,24 @@ describe("Integrated discovery",()=>{
     expect(screen.queryByText("Effective first seen")).not.toBeInTheDocument();
   });
 });
+
+import { InvestigationProfiles, profileLookupHref } from "./investigation-profiles";
+describe("Investigation profile lookup",()=>{
+  it("uses the exact canonical type and encodes URL path and query without changing case",()=>{
+    expect(profileLookupHref("URL","https://example.org/A?q=X","7d")).toBe("/techint/discovery/entity/URL/https%3A%2F%2Fexample.org%2FA%3Fq%3DX?range=7d");
+    expect(profileLookupHref("CVE","CVE-2026-1234","24h")).toBe("/techint/discovery/entity/CVE/CVE-2026-1234?range=24h");
+  });
+  it("rejects unknown types, empty keys, path segments and oversized inputs",()=>{
+    expect(profileLookupHref("unknown","example.org","24h")).toBeNull();
+    expect(profileLookupHref("DOMAIN"," ","24h")).toBeNull();
+    expect(profileLookupHref("DOMAIN","..","24h")).toBeNull();
+    expect(profileLookupHref("DOMAIN","x".repeat(2049),"24h")).toBeNull();
+  });
+  it("provides accessible exact lookup and discovery links",()=>{
+    render(<InvestigationProfiles range="30d" entityType="IP" invalid/>);
+    expect(screen.getByRole("combobox",{name:"Entity type"})).toHaveValue("IP");
+    expect(screen.getByRole("textbox",{name:"Canonical key"})).toHaveAttribute("aria-invalid","true");
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("link",{name:"New entities"})).toHaveAttribute("href","/techint/global?view=discovery&range=30d&section=new-entities");
+  });
+});
