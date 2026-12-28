@@ -149,4 +149,13 @@ describe("Global TechINT v1 reads with simulated HTTP responses", () => {
     expect(result.data[0]).toEqual(assertion);
   });
 
+  it("passes the opaque changes cursor without modifying the anchored UTC window",async()=>{
+    const fetchMock=vi.fn<(url:string)=>Promise<Response>>(async()=>Response.json(envelope([],{nextCursor:null})));
+    vi.stubGlobal("fetch",fetchMock);
+    await getNodeChanges("24h",now,"opaque_-");
+    const url=new URL(fetchMock.mock.calls[0]![0]);
+    expect(url.pathname).toBe("/v1/techint/changes");
+    expect(Object.fromEntries(url.searchParams)).toEqual({from,to:generatedAt,limit:"25",cursor:"opaque_-"});
+  });
+
 });
