@@ -137,3 +137,6 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 
 - 6K.3 dedicated, PREVIEW-5 and Phase 2.1A CI passed; Stage 3 failed, cause not yet verified; live gates skipped.
 - 6K.4: responsive demo padding, wrapping actions, bounded cards, adaptive chart grid and mobile section navigation. Static source review only; viewport/browser verification remains open for 6L.3. No deployment.
+
+## 6M redesign
+- 6M.0 static CITEM capability audit recorded in docs/PREVIEW_6M_ARCHITECTURE.md. No runtime changes. Upstream records contract and live acceptance pending. Next 6M.1 after approval; 6L final acceptance deferred until redesign is complete.
