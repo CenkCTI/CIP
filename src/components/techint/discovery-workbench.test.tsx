@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { DiscoveryWorkbench } from "./discovery-workbench";
+import { GeographyDistribution } from "./geography-distribution";
 import { discoveryEntityHref, EntityReviewHeader } from "./entity-review";
 import { EntityRelatedEvidence, EntityLineageEvidence, EntityGeographyEvidence } from "./entity-evidence";
 
@@ -80,5 +81,33 @@ describe("Entity evidence", () => {
     expect(screen.getByText("Observed: 2026-12-01 · DATE")).toBeInTheDocument();
     expect(screen.getByText(/CURRENT_SNAPSHOT_ONLY/)).toBeInTheDocument();
     expect(screen.getByText(/Policy revision: policy-1/)).toBeInTheDocument();
+  });
+});
+
+describe("Country distribution",()=>{
+  const country=(countryCode:string,countryName:string,observedEntityCount:number)=>({countryCode,countryName,observedEntityCount,sourceSystemCount:2,upstreamOriginCount:1});
+  it("orders the returned countries by count, preserves exact values and uses a relative bar scale",()=>{
+    const countries=[country("PL","Poland",5),country("FR","France",10),country("DE","Germany",10),country("GB","United Kingdom",0)];
+    render(<GeographyDistribution countries={countries}/>);
+    const table=screen.getByRole("table",{name:"Country distribution of returned geographic assertions"});
+    const rows=within(table).getAllByRole("rowheader");
+    expect(rows.map(row=>row.textContent)).toEqual(["GermanyDE","FranceFR","PolandPL","United KingdomGB"]);
+    const bars=within(table).getAllByTestId("country-entity-bar");
+    expect(bars[0]).toHaveStyle({width:"100%"});
+    expect(bars[2]).toHaveStyle({width:"50%"});
+    expect(bars[3]).toHaveStyle({width:"0%"});
+    expect(within(table).getByText("0")).toBeInTheDocument();
+    expect(countries[0].countryCode).toBe("PL");
+    expect(screen.getByText(/not shares of global activity/)).toBeInTheDocument();
+  });
+  it("keeps all-zero results at zero without implying missing coverage",()=>{
+    render(<GeographyDistribution countries={[country("PL","Poland",0)]}/>);
+    expect(screen.getByTestId("country-entity-bar")).toHaveStyle({width:"0%"});
+    expect(screen.getByText("0")).toBeInTheDocument();
+  });
+  it("distinguishes an empty returned country list from zero-count rows",()=>{
+    render(<GeographyDistribution countries={[]}/>);
+    expect(screen.getByText("No country-level geographic assertions published for this range.")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });
