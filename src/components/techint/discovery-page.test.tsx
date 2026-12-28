@@ -103,3 +103,35 @@ describe("Geographic assertion class selection",()=>{
     expect(screen.getByRole("heading",{name:"Observed infrastructure"})).toBeInTheDocument();
   });
 });
+
+describe("Geography acceptance with mocked Node transport",()=>{
+  it("renders nonempty selected-class distribution without combining classes",async()=>{
+    mocks.getNodeGeographyMap.mockResolvedValue({data:{geoClass:"REPORTED_ACTIVITY",countries:[{countryCode:"PL",countryName:"Poland",observedEntityCount:8,sourceSystemCount:2,upstreamOriginCount:1},{countryCode:"DE",countryName:"Germany",observedEntityCount:0,sourceSystemCount:1,upstreamOriginCount:1}]}});
+    render(await DiscoveryPage({searchParams:Promise.resolve({range:"30d",geoClass:"REPORTED_ACTIVITY"})}));
+    const table=screen.getByRole("table",{name:"Country distribution of returned geographic assertions"});
+    expect(within(table).getByRole("rowheader",{name:/Poland/})).toBeInTheDocument();
+    expect(within(table).getByText("8")).toBeInTheDocument();
+    expect(within(table).getByText("0")).toBeInTheDocument();
+    expect(mocks.getNodeGeographyMap).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("link",{name:"Countries 2"})).toBeInTheDocument();
+  });
+
+  it("keeps country totals unknown when geography is unavailable while other surfaces remain usable",async()=>{
+    mocks.getNodeGeographyMap.mockRejectedValue(new Error("unavailable"));
+    render(await DiscoveryPage({searchParams:Promise.resolve({geoClass:"REPORTED_TARGET"})}));
+    expect(screen.getByRole("status")).toHaveTextContent("Geography unavailable");
+    expect(screen.queryByRole("table",{name:"Country distribution of returned geographic assertions"})).not.toBeInTheDocument();
+    expect(screen.getByRole("link",{name:"Countries Unknown"})).toBeInTheDocument();
+    expect(screen.getByRole("link",{name:"Convergence 0"})).toBeInTheDocument();
+  });
+
+  it("preserves separate temporal classes on the exact entity page",async()=>{
+    const historical={id:"geo-a",geoClass:"REPORTED_TARGET",countryCode:"PL",countryName:"Poland",continentCode:"EU",continentName:"Europe",locationPrecision:"COUNTRY",basisType:"REPORT",basisSourceKey:"source-a",upstreamOriginKey:"origin-a",observedTime:null,observedDate:"2026-12-01",timePrecision:"DATE",temporalPolicy:"HISTORICAL",qualityClass:"REPORTED",providerContext:{},policyRevisionId:"policy-1",createdAt:"2026-12-02T03:04:05Z"};
+    mocks.getNodeEntityGeography.mockResolvedValue({data:[historical,{...historical,id:"geo-b",geoClass:"OBSERVED_INFRASTRUCTURE_LOCATION",temporalPolicy:"CURRENT_SNAPSHOT_ONLY",observedDate:null,timePrecision:"INSTANT",observedTime:"2026-12-03T10:00:00Z",createdAt:"2026-12-03T11:00:00Z"}]});
+    render(await EntityPage({params:Promise.resolve({entityType:"DOMAIN",entityKey:["example.invalid"]}),searchParams:Promise.resolve({range:"24h"})}));
+    expect(mocks.getNodeEntityGeography).toHaveBeenCalledWith("DOMAIN","example.invalid");
+    expect(within(screen.getByRole("region",{name:"Historical assertions"})).getByText("Assertion ID: geo-a")).toBeInTheDocument();
+    expect(within(screen.getByRole("region",{name:"Current snapshots only"})).getByText("Assertion ID: geo-b")).toBeInTheDocument();
+    expect(mocks.getNodeInfrastructureContext).not.toHaveBeenCalled();
+  });
+});
