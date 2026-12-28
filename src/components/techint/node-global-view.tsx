@@ -22,6 +22,7 @@ export interface NodeSourceStatusView {
   sourceKey: string;
   displayName: string;
   operationalHealth: string;
+  lastAttemptAt?: string | null;
   lastSuccessfulCollectionAt: string | null;
   freshness?: string;
   coverage?: string;
@@ -69,6 +70,7 @@ export function NodeGlobalView(input: {
   sources: readonly NodeSourceStatusView[];
   sourceDefinitions?: readonly SourceDefinition[];
   sourceRegistryUnavailable?: boolean;
+  sourceStatusGeneratedAt?: string;
   vulnerability: readonly NodeMeasurementSeries[];
   malwareIoc: readonly NodeMeasurementSeries[];
   routing: readonly NodeMeasurementSeries[];
@@ -130,7 +132,7 @@ export function NodeGlobalView(input: {
       </section>
 
       <section id="infrastructure" className="scroll-mt-24"><InternetInfrastructureLane series={input.routing} status={input.routingStatus} statusUnavailable={input.routingStatusUnavailable} measurementsUnavailable={input.routingMeasurementsUnavailable}/></section>
-      <SourceCatalog definitions={input.sourceDefinitions} statuses={input.sources} registryUnavailable={input.sourceRegistryUnavailable} statusUnavailable={input.sourcesUnavailable}/>
+      <SourceCatalog definitions={input.sourceDefinitions} statuses={input.sources} registryUnavailable={input.sourceRegistryUnavailable} statusUnavailable={input.sourcesUnavailable} statusGeneratedAt={input.sourceStatusGeneratedAt}/>
     </section>
   );
 }
