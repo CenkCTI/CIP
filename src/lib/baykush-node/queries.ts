@@ -28,6 +28,7 @@ function rangeQuery(range:GlobalRange,now=new Date()){const {from,to}=resolveGlo
 export const getNodeSources=()=>nodeGet('/v1/sources',envelope(sourceSchema.array()),{revalidate:3600});
 export function getNodeSourceStatus(range:GlobalRange,now=new Date()){const {from,to}=resolveGlobalRange(range,now);return nodeGet(`/v1/sources/status?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,envelope(sourceStatusSchema.array()),{revalidate:20});}
 export const getNodeSummary=(range:GlobalRange)=>nodeGet(`/v1/techint/summary?range=${range.toUpperCase()}`,envelope(summarySchema),{revalidate:45});
+export const getNodeOverviewMeasurements=(range:GlobalRange,now=new Date())=>getMeasurementSet(["vulnerability.nvd.publications","vulnerability.cisa_kev.additions","ioc.threatfox.reporting_volume","malware.malwarebazaar.sample_reporting"],range,now);
 export const getNodeMeasurements=(range:GlobalRange,now=new Date())=>getMeasurementSet(CORE_GLOBAL_MEASUREMENTS,range,now);
 export const getNodeVulnerabilityMeasurements=(range:GlobalRange,now=new Date())=>getMeasurementSet(VULNERABILITY_MEASUREMENTS,range,now);
 export const getNodeThreatMeasurements=(range:GlobalRange,now=new Date())=>getMeasurementSet(MALWARE_IOC_MEASUREMENTS,range,now);
