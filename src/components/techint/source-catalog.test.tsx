@@ -45,3 +45,18 @@ describe("Source coverage and reliability",()=>{
     expect(screen.getByRole("heading",{name:"NVD"})).toBeInTheDocument();
   });
 });
+
+it("joins matching source keys once and preserves semantic limitations",()=>{
+  const definition={sourceKey:"NVD",displayName:"NVD registry",sourceClass:"CATALOG",observationBasis:"REPORTED",collectionMode:"POLL",recoveryStrategy:"BACKFILL",semanticVersion:"v1",represents:"Published records",doesNotRepresent:"Observed attacks"};
+  render(<SourceCatalog definitions={[definition]} statuses={[status]}/>);
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  const card=within(screen.getByRole("article"));
+  expect(card.getByText("Published records")).toBeInTheDocument();
+  expect(card.getByText("Observed attacks")).toBeInTheDocument();
+  expect(card.getByText("DEGRADED")).toBeInTheDocument();
+});
+it("does not render stale identities when both reads fail",()=>{
+  render(<SourceCatalog statuses={[status]} registryUnavailable statusUnavailable/>);
+  expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  expect(screen.getByText("Coverage and recovery unknown.")).toBeInTheDocument();
+});
