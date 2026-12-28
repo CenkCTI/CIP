@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6H geography implementation complete; acceptance CI pending. Next 6I after review.
+- Current phase — 6I.1 factual feed implemented; CI pending. Next 6I.2 after review.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -100,3 +100,8 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 - 6H.3 dedicated CI passed (run 52275017655); general CI still running at review; live NODE gates skipped.
 - 6H.4: eight regression cases check schema rejection, all three exact geography classes and UTC HTTP windows, encoded entity geography reads, nonempty country distribution, independent geography failure and entity temporal grouping. Existing dedicated CI includes both test suites. Live Node and browser acceptance remain open; no geographic map fabricated.
 - Next: 6I Changes and provenance after CI.
+
+## 6I progress
+- 6H.4 dedicated CI passed (run 52275840785), Phase 2.1A and Stage 3 passed; live NODE gates skipped. PREVIEW-5 full suite had one failure in tests/knowledge-graph-layout.test.tsx (reset DELETE failure layout assertion; 1778 tests passed). Failed verify job rerun requested, outcome pending. No graph changes in this phase.
+- 6I.1: shared factual change preview and full feed, returned-page bounds, date-only versus instant UTC, generated time, entity/revision identity, exact numeric values, independent unavailable/empty states and range navigation. Four regression cases added to dedicated CI. Continuation disclosed but not fetched; facts only, no inferred incidents.
+- Next: 6I.2 feed filtering and pagination after CI.
