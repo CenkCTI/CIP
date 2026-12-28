@@ -103,3 +103,25 @@ describe("Infrastructure workspaces",()=>{
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });
+
+import { DiscoveryTabs, DiscoveryWorkbench, parseDiscoverySection } from "./discovery-workbench";
+describe("Integrated discovery",()=>{
+  it("allows only known sections and preserves the observation window",()=>{
+    expect(parseDiscoverySection("invalid")).toBe("summary");
+    render(<DiscoveryTabs range="7d" section="composition"/>);
+    expect(screen.getByRole("link",{name:"Composition"})).toHaveAttribute("aria-current","page");
+    expect(screen.getByRole("link",{name:"Top movers"})).toHaveAttribute("href","/techint/global?view=discovery&range=7d&section=top-movers");
+  });
+  it("renders only the chosen finding panel and distinguishes empty from unknown",()=>{
+    render(<DiscoveryWorkbench range="24h" section="new-entities" newEntities={[]}/>);
+    expect(screen.getByText("No current new entities published for this range.")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByText("Multi-source movement")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation",{name:"Geographic assertion class"})).not.toBeInTheDocument();
+  });
+  it("marks selected finding failure unknown without showing other panels",()=>{
+    render(<DiscoveryWorkbench range="30d" section="top-movers" topMoversUnavailable/>);
+    expect(screen.getByRole("status")).toHaveTextContent("Missing Node data is not zero activity.");
+    expect(screen.queryByText("Effective first seen")).not.toBeInTheDocument();
+  });
+});
