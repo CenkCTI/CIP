@@ -29,6 +29,6 @@ export function EntityReviewHeader({entityType,entityKey,range}:{entityType:stri
       <p className="mt-2 text-sm text-stone-400">{reviewGuidance(entityType)}</p>
       <p className="mt-1 text-xs text-stone-500">Relationships do not constitute attribution, causation, exploitation or a threat score. The discovery range is retained for navigation only; entity evidence is not filtered by it.</p>
     </div>
-    <Link href={`/techint/discovery?range=${range}`} className="citem-button-ghost">Back to discovery · {range.toUpperCase()}</Link>
+    <div className="flex flex-wrap gap-2"><Link href={`/techint/global?view=profiles&range=${range}`} className="citem-button-ghost">Investigation Profiles</Link><Link href={`/techint/discovery?range=${range}`} className="citem-button-ghost">Back to discovery · {range.toUpperCase()}</Link></div>
   </header>;
 }
