@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { redirect } from "next/navigation";
+import { InvestigationProfiles, profileLookupHref } from "@/components/techint/investigation-profiles";
 import { InfrastructureTabs, InfrastructureGeography } from "@/components/techint/geography-distribution";
 import { geographyMapSchema } from "@/lib/baykush-node/discovery-schema";
 import { WorkspaceTabs,RecordExplorer,vulnerabilitySources,threatSources } from "@/components/techint/record-explorer";
@@ -24,7 +25,7 @@ import * as q from "@/lib/baykush-node/queries";
 import { requireUser } from "@/lib/auth";
 const titles={overview:"Global Overview",vulnerabilities:"Vulnerabilities",threats:"Threat Intelligence",infrastructure:"Infrastructure & Geography",discovery:"Discovery",profiles:"Investigation Profiles",sources:"Data Sources"} as const;
 const value=<T,>(r:PromiseSettledResult<T>)=>r.status==="fulfilled"?r.value:undefined;
-export default async function Page({searchParams}:{searchParams:Promise<{range?:string;view?:string;source?:string;q?:string;section?:string;geoClass?:string}>}){
+export default async function Page({searchParams}:{searchParams:Promise<{range?:string;view?:string;source?:string;q?:string;section?:string;geoClass?:string;entityType?:string;entityKey?:string}>}){
   await requireUser();
   const query=await searchParams;
   const range=globalRangeSchema.catch("24h").parse(query.range);
@@ -93,7 +94,10 @@ export default async function Page({searchParams}:{searchParams:Promise<{range?:
     }
     panel=<><DiscoveryTabs range={range} section={section}/>{panel}</>;
   }else if(view==="profiles"){
-    panel=<section className="card space-y-3"><h2 className="citem-section-title">Explore observed entities</h2><p>Open an entity from Discovery to inspect its related records and provenance. Saved profiles are not yet available.</p><Link className="citem-button" href={`/techint/discovery?range=${range}`}>Open Discovery Workbench</Link></section>;
+    const submitted=query.entityType!==undefined||query.entityKey!==undefined;
+    const href=profileLookupHref(query.entityType,query.entityKey,range);
+    if(href)redirect(href);
+    panel=<InvestigationProfiles range={range} entityType={typeof query.entityType==="string"?query.entityType:undefined} entityKey={typeof query.entityKey==="string"?query.entityKey:undefined} invalid={submitted}/>;
   }else{
     const [measurements,comparisons,changes,status,discovery,records]=await Promise.allSettled([q.getNodeOverviewMeasurements(range,now),q.getNodeComparisons(range,now,overviewKeys),q.getNodeChanges(range,now),q.getNodeSourceStatus(range,now),q.getNodeDiscoverySummary(range,now),q.getNodeRecentRecords(range,now)]);
     panel=<><GlobalOverviewDashboard range={range} series={value(measurements)?.data??[]} comparisons={value(comparisons)?.data??[]} sources={value(status)?.data} sourceTime={value(status)?.generatedAt} newEntities={value(discovery)?.data.newEntityCount} measurementsUnavailable={measurements.status==="rejected"} comparisonsUnavailable={comparisons.status==="rejected"||Boolean(value(comparisons)?.unavailableMeasurementKeys.length)}/><RecentIntelligence groups={value(records)??[]} comparisons={value(comparisons)?.data??[]} range={range}/><FactualChangesPreview range={range} feed={value(changes)}/></>;
