@@ -2,7 +2,7 @@ import Link from "next/link";
 import { GlobalControls, type GlobalView } from "@/components/techint/global-controls";
 import { FactualChangesPreview } from "@/components/techint/factual-changes";
 import { DiscoverySummary } from "@/components/techint/discovery-summary";
-import { SeriesCard,metricLabels } from "@/components/techint/node-global-view";
+import { SeriesCard } from "@/components/techint/node-global-view";
 import { SourceCatalog } from "@/components/techint/source-catalog";
 import { VulnerabilityGroups } from "@/components/techint/vulnerability-groups";
 import { MalwareGroups } from "@/components/techint/malware-groups";
@@ -11,9 +11,7 @@ import { MalwareObservationSignals } from "@/components/techint/malware-observat
 import { VulnerabilityPeriodAnalysis } from "@/components/techint/vulnerability-period-analysis";
 import { MalwarePeriodAnalysis } from "@/components/techint/malware-period-analysis";
 import { InternetInfrastructureLane } from "@/components/techint/internet-infrastructure-lane";
-import { OverviewChanges } from "@/components/techint/overview-changes";
-import { OverviewObservations } from "@/components/techint/overview-observations";
-import { NodeDegradedState } from "@/components/techint/node-degraded-state";
+import { GlobalOverviewDashboard,overviewKeys } from "@/components/techint/global-overview-dashboard";
 import { globalRangeSchema } from "@/lib/baykush-node/range";
 import { VULNERABILITY_MEASUREMENTS,MALWARE_IOC_MEASUREMENTS } from "@/lib/baykush-node/routing";
 import * as q from "@/lib/baykush-node/queries";
@@ -46,9 +44,8 @@ export default async function Page({searchParams}:{searchParams:Promise<{range?:
   }else if(view==="profiles"){
     panel=<section className="card space-y-3"><h2 className="citem-section-title">Explore observed entities</h2><p>Open an entity from Discovery to inspect its related records and provenance. Saved profiles are not yet available.</p><Link className="citem-button" href={`/techint/discovery?range=${range}`}>Open Discovery Workbench</Link></section>;
   }else{
-    const [measurements,comparisons,changes]=await Promise.allSettled([q.getNodeMeasurements(range,now),q.getNodeComparisons(range,now),q.getNodeChanges(range,now)]);
-    const series=value(measurements)?.data??[],items=value(comparisons)?.data??[];
-    panel=<>{measurements.status==="rejected"&&<NodeDegradedState context="CORE MEASUREMENTS"/>}{comparisons.status==="rejected"||value(comparisons)?.unavailableMeasurementKeys.length?<NodeDegradedState context="COMPARISONS"/>:null}<OverviewObservations series={series} labels={metricLabels}/><OverviewChanges comparisons={items} series={series} labels={metricLabels}/><FactualChangesPreview range={range} feed={value(changes)}/></>;
+    const [measurements,comparisons,changes,status,discovery]=await Promise.allSettled([q.getNodeOverviewMeasurements(range,now),q.getNodeComparisons(range,now,overviewKeys),q.getNodeChanges(range,now),q.getNodeSourceStatus(range,now),q.getNodeDiscoverySummary(range,now)]);
+    panel=<><GlobalOverviewDashboard range={range} series={value(measurements)?.data??[]} comparisons={value(comparisons)?.data??[]} sources={value(status)?.data} sourceTime={value(status)?.generatedAt} newEntities={value(discovery)?.data.newEntityCount} measurementsUnavailable={measurements.status==="rejected"} comparisonsUnavailable={comparisons.status==="rejected"||Boolean(value(comparisons)?.unavailableMeasurementKeys.length)}/><FactualChangesPreview range={range} feed={value(changes)}/></>;
   }
   return <section className="min-w-0 space-y-5"><header className="citem-page-header"><div><p className="citem-eyebrow">CİTEM / Global TechINT</p><h1 className="citem-title">{titles[view]}</h1></div></header><GlobalControls range={range} view={view}/>{panel}</section>;
 }
