@@ -1,5 +1,9 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import ChangeRoute from "@/app/techint/global/changes/page";
+const mocks=vi.hoisted(()=>({requireUser:vi.fn(),getNodeChanges:vi.fn()}));
+vi.mock("@/lib/auth",()=>({requireUser:mocks.requireUser}));
+vi.mock("@/lib/baykush-node/queries",()=>({getNodeChanges:mocks.getNodeChanges}));
 import { FactualChangesPage, FactualChangesPreview } from "./factual-changes";
 
 afterEach(cleanup);
@@ -35,5 +39,47 @@ describe("Factual change feed",()=>{
     expect(screen.getAllByRole("listitem")).toHaveLength(10);
     expect(screen.getByText(/Showing 10 of 12 returned facts/)).toBeInTheDocument();
     expect(screen.getByRole("link",{name:"Full feed"})).toHaveAttribute("href","/techint/global/changes?range=24h");
+  });
+});
+
+describe("Bounded change filtering and cursor navigation",()=>{
+  const asOf="2026-01-03T00:00:00.000Z";
+  const measurement=fact.measurement_key;
+  const feed={generatedAt,data:[fact,{...fact,measurement_key:"other.fact",fact_revision_id:"r2"}],meta:{nextCursor:"next_-"}};
+
+  it("filters only the returned page and preserves cursor, range and window in navigation",()=>{
+    render(<FactualChangesPage feed={feed} range="7d" asOf={asOf} cursor="current_-" measurement={measurement}/>);
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText(/Showing 1 of 2 returned facts/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox",{name:"Measurement (returned page only)"})).toHaveValue(measurement);
+    const next=new URL(screen.getByRole("link",{name:"Next page"}).getAttribute("href")!,"https://citem.invalid");
+    expect(Object.fromEntries(next.searchParams)).toEqual({range:"7d",asOf,cursor:"next_-",measurement});
+    const first=new URL(screen.getByRole("link",{name:"First page"}).getAttribute("href")!,"https://citem.invalid");
+    expect(Object.fromEntries(first.searchParams)).toEqual({range:"7d",asOf,measurement});
+    const rangeLink=new URL(screen.getByRole("link",{name:"30D"}).getAttribute("href")!,"https://citem.invalid");
+    expect(Object.fromEntries(rangeLink.searchParams)).toEqual({range:"30d",measurement});
+  });
+
+  it("distinguishes no matches from an empty feed and suppresses repeated cursors",()=>{
+    render(<FactualChangesPage feed={feed} range="24h" asOf={asOf} cursor="next_-" measurement="absent"/>);
+    expect(screen.getByText("No matching facts on this returned page.")).toBeInTheDocument();
+    expect(screen.queryByRole("link",{name:"Next page"})).not.toBeInTheDocument();
+    expect(screen.getByRole("link",{name:"First page"})).toBeInTheDocument();
+  });
+
+  it("uses the supplied anchor and opaque cursor in the authenticated route",async()=>{
+    mocks.requireUser.mockResolvedValue({id:"test"});
+    mocks.getNodeChanges.mockResolvedValue(feed);
+    render(await ChangeRoute({searchParams:Promise.resolve({range:"7d",asOf,cursor:"current_-",measurement})}));
+    expect(mocks.getNodeChanges).toHaveBeenLastCalledWith("7d",new Date(asOf),"current_-");
+    expect(screen.getByText(/Observation window ends 2026-01-03 00:00:00 UTC/)).toBeInTheDocument();
+  });
+
+  it("does not pass an unanchored or invalid cursor to Node",async()=>{
+    mocks.requireUser.mockResolvedValue({id:"test"});
+    mocks.getNodeChanges.mockResolvedValue(feed);
+    render(await ChangeRoute({searchParams:Promise.resolve({range:"24h",asOf:"invalid",cursor:"bad&cursor"})}));
+    expect(mocks.getNodeChanges).toHaveBeenLastCalledWith("24h",expect.any(Date),undefined);
+    expect(screen.getByRole("status")).toHaveTextContent("Invalid page parameters");
   });
 });
