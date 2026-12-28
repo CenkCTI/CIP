@@ -7,6 +7,7 @@ export function GeographyDistribution({countries}:{countries:Readonly<NodeGeogra
   const maximum=rows[0].observedEntityCount;
   return <div className="space-y-3">
     <p className="text-xs text-stone-400">Showing all {formatMeasurement(rows.length)} returned country rows, ordered by entity count. Bars are relative to the largest returned country count, not shares of global activity. Entities and sources may overlap across countries; do not sum these rows.</p>
+    <p className="text-xs text-stone-500">Country aggregates do not provide assertion-level timestamps, temporal policy or source identities. Review the exact entity evidence before making historical or source-specific claims.</p>
     <div className="overflow-x-auto rounded border border-stone-800">
       <table className="w-full min-w-[32rem] text-left text-sm">
         <caption className="sr-only">Country distribution of returned geographic assertions</caption>
