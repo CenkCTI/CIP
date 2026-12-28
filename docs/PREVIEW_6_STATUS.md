@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6F implementation complete; CI acceptance pending. Next 6G after review.
+- Current phase — 6G.1 discovery workbench implemented; CI pending. Next 6G.2 after review.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -78,3 +78,8 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 - 6F.3: expose distinct announced and withdrawn prefix series alongside distinct observed prefixes and origin ASNs; per-bucket semantics and capture-profile comparison caveats.
 - 6F.4: four routing regression tests included in dedicated CI; live/browser acceptance pending.
 - Next: 6G Discovery & Entity Correlation.
+
+## 6G progress
+- 6F dedicated CI, PREVIEW-5, Phase 2.1A and Stage 3 passed; live NODE gates skipped.
+- 6G.1: existing Discovery Workbench now exposes section navigation and returned-row counts (not totals), independent unknown/empty states, UTC times and selected range. Two regression tests included in dedicated CI. No Node API or database changes.
+- Next: 6G.2 entity review after CI.
