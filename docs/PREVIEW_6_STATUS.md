@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6G implementation complete; integration CI pending. Next 6H after review.
+- Current phase — 6H.1 geographic assertion classes implemented; CI pending. Next 6H.2 after review.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -89,3 +89,8 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 - 6G.3 dedicated CI passed (run 52268431916); general CI still running at review; live NODE gates skipped.
 - 6G.4: four mocked page integration tests cover authentication before data access, invalid range, independent failure, exact catch-all canonical subject and IP-only routing. Dedicated CI now also triggers on Discovery route changes. Live Node, browser and related-record pagination acceptance remain open.
 - Next: 6H Geography after CI.
+
+## 6H progress
+- 6G.4 dedicated CI passed (run 52268691167), as did PREVIEW-5, Phase 2.1A and Stage 3; live NODE gates skipped.
+- 6H.1: existing Discovery geography section exposes separate observed infrastructure, reported target and reported activity classes. Selected class is validated and requested once, retained with range changes, and mismatched payloads remain unknown. Three integration regression cases added. No new endpoints or geolocation inference.
+- Next: 6H.2 country distribution visualization and review.
