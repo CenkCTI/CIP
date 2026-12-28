@@ -91,3 +91,38 @@ it("displays fact-specific provenance without linking a fact revision as a bucke
   expect(screen.getByText(/Fact revision IDs are not measurement bucket revision IDs/)).toBeInTheDocument();
   expect(screen.queryByRole("link",{name:/provenance/i})).not.toBeInTheDocument();
 });
+
+describe("Change feed acceptance",()=>{
+  it("authenticates before reading the change feed",async()=>{
+    mocks.getNodeChanges.mockClear();
+    mocks.requireUser.mockRejectedValueOnce(new Error("not authenticated"));
+    await expect(ChangeRoute({searchParams:Promise.resolve({})})).rejects.toThrow("not authenticated");
+    expect(mocks.getNodeChanges).not.toHaveBeenCalled();
+  });
+
+  it("follows a returned cursor into the next page without changing the observation window",async()=>{
+    const asOf="2026-01-03T00:00:00.000Z";
+    mocks.requireUser.mockResolvedValue({id:"test"});
+    mocks.getNodeChanges.mockClear();
+    mocks.getNodeChanges.mockResolvedValueOnce({generatedAt,data:[fact],meta:{nextCursor:"second_-"}})
+      .mockResolvedValueOnce({generatedAt,data:[{...fact,entity_key:"CVE-2099-0002",fact_revision_id:"r2"}],meta:{nextCursor:null}});
+    const {rerender}=render(await ChangeRoute({searchParams:Promise.resolve({range:"7d",asOf})}));
+    const next=new URL(screen.getByRole("link",{name:"Next page"}).getAttribute("href")!,"https://citem.invalid");
+    rerender(await ChangeRoute({searchParams:Promise.resolve(Object.fromEntries(next.searchParams))}));
+    expect(mocks.getNodeChanges).toHaveBeenNthCalledWith(1,"7d",new Date(asOf),undefined);
+    expect(mocks.getNodeChanges).toHaveBeenNthCalledWith(2,"7d",new Date(asOf),"second_-");
+    expect(screen.getByText("Entity: CVE-2099-0002")).toBeInTheDocument();
+    expect(screen.queryByText("Entity: CVE-2099-0001")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link",{name:"Next page"})).not.toBeInTheDocument();
+    expect(screen.getByRole("link",{name:"First page"})).toBeInTheDocument();
+  });
+
+  it("keeps navigation available on a failed continuation read",async()=>{
+    mocks.requireUser.mockResolvedValue({id:"test"});
+    mocks.getNodeChanges.mockRejectedValueOnce(new Error("unavailable"));
+    render(await ChangeRoute({searchParams:Promise.resolve({range:"7d",asOf:"2026-01-03T00:00:00.000Z",cursor:"second_-"})}));
+    expect(screen.getByRole("status")).toHaveTextContent("UNKNOWN");
+    expect(screen.getByRole("link",{name:"First page"})).toBeInTheDocument();
+    expect(screen.queryByRole("link",{name:"Next page"})).not.toBeInTheDocument();
+  });
+});
