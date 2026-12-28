@@ -26,4 +26,4 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npm test -- src/components/techint/visual-format.test.ts src/components/techint/node-series-chart.test.tsx src/components/techint/measurement-visuals.test.tsx src/components/techint/measurement-data-table.test.tsx src/lib/baykush-node/global-contract.test.ts src/components/techint/global-controls.test.tsx src/components/techint/overview.test.tsx src/components/techint/vulnerability.test.tsx src/components/techint/malware.test.tsx src/components/techint/routing-intelligence.test.tsx
+      - run: npm test -- src/components/techint/visual-format.test.ts src/components/techint/node-series-chart.test.tsx src/components/techint/measurement-visuals.test.tsx src/components/techint/measurement-data-table.test.tsx src/lib/baykush-node/global-contract.test.ts src/components/techint/global-controls.test.tsx src/components/techint/overview.test.tsx src/components/techint/vulnerability.test.tsx src/components/techint/malware.test.tsx src/components/techint/routing-intelligence.test.tsx src/components/techint/discovery-workbench.test.tsx
