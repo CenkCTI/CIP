@@ -145,3 +145,5 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 
 - 6M.1 dedicated CI passed on 8f5dc3c; general CI pending at review.
 - 6M.2 compact overview: four independent Node comparison period KPIs, gap-aware sparklines, percentage changes, Discovery new entities and returned source health snapshot; four series in one request and four comparison calls. Factual changes retained below pending 6M.3. Two dashboard regressions added. No unsupported combined totals or news. CI/browser pending.
+
+- 6M.3: verified Node read-api.ts at fd440c6: records filters sourceKey/recordKind/entityId/from/to/cursor/limit; received_at range, UUID descending order, nextCursor. Six source-specific pages of 10 records, validated optional timestamps, sample sorted by receipt time, 12 displayed, independent failure/truncation notice, deterministic comparison developments. Not globally latest; lane links only, no news or Node modifications. Two regression cases added. CI/live pending.
