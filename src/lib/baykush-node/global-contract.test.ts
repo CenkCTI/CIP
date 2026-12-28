@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getNodeChanges, getNodeComparisons, getNodeRecords, getNodeGeographyMap, getNodeEntityGeography } from "./queries";
+import { getNodeChanges, getNodeComparisons, getNodeRecords, getNodeGeographyMap, getNodeEntityGeography, getNodeProvenance } from "./queries";
 import { COMPARABLE_MEASUREMENTS, GLOBAL_MEASUREMENTS, ROUTING_MEASUREMENTS } from "./routing";
 import { nodeMeasurementEnvelopeSchema } from "./measurement-schema";
 import { newEntityFindingSchema, geographyMapSchema, entityGeographySchema } from "./discovery-schema";
@@ -156,6 +156,24 @@ describe("Global TechINT v1 reads with simulated HTTP responses", () => {
     const url=new URL(fetchMock.mock.calls[0]![0]);
     expect(url.pathname).toBe("/v1/techint/changes");
     expect(Object.fromEntries(url.searchParams)).toEqual({from,to:generatedAt,limit:"25",cursor:"opaque_-"});
+  });
+
+  it("reads a bucket revision through its exact provenance endpoint and preserves the knowledge boundary",async()=>{
+    const revisionId="11111111-1111-4111-8111-111111111111";
+    const data={measurement:{key:"vulnerability.nvd.publications",contractVersion:"v1",calculationVersion:"v1",unit:"RECORDS",timeAxis:"SOURCE_PUBLISHED_TIME",populationProfile:null,represents:"Retained publications",doesNotRepresent:"Attacks"},revision:{id:revisionId,revisionNumber:2,calculatedAt:from,inputFingerprint:"fp",coverageInputFingerprint:"coverage-fp"},inputs:[{id:"fact-1",event_time:null,event_date:"2026-01-01",created_at:from}]};
+    const fetchMock=vi.fn<(url:string)=>Promise<Response>>(async()=>Response.json(envelope(data,{limit:100,knowledgeBoundary:from})));
+    vi.stubGlobal("fetch",fetchMock);
+    const result=await getNodeProvenance(revisionId);
+    expect(new URL(fetchMock.mock.calls[0]![0]).pathname).toBe(`/v1/techint/provenance/measurement/${revisionId}`);
+    expect(result.data).toEqual(data);
+    expect(result.meta?.knowledgeBoundary).toBe(from);
+  });
+
+  it("rejects provenance responses exceeding the bounded input contract",async()=>{
+    const revisionId="11111111-1111-4111-8111-111111111111";
+    const data={measurement:{key:"vulnerability.nvd.publications",contractVersion:"v1",calculationVersion:"v1",unit:"RECORDS",timeAxis:"SOURCE_PUBLISHED_TIME",populationProfile:null,represents:"Retained publications",doesNotRepresent:"Attacks"},revision:{id:revisionId,revisionNumber:1},inputs:Array.from({length:101},()=>({id:"row"}))};
+    vi.stubGlobal("fetch",async()=>Response.json(envelope(data)));
+    await expect(getNodeProvenance(revisionId)).rejects.toThrow();
   });
 
 });
