@@ -56,3 +56,19 @@ describe("Compact dashboard",()=>{
     expect(screen.getByText(/Missing values are not zero/)).toBeInTheDocument();
   });
 });
+
+import { RecentIntelligence } from "./recent-intelligence";
+describe("Recent intelligence",()=>{
+  it("labels bounded samples and preserves receipt time ordering",()=>{
+    const row={id:"a",sourceKey:"THREATFOX",sourceRecordId:"1",canonicalKey:"example.org",recordKind:"IOC",entities:[],facts:[],referenceUrls:[],receivedAt:"2026-12-28T09:00:00Z"};
+    render(<RecentIntelligence range="24h" comparisons={[]} groups={[{sourceKey:"THREATFOX",records:[row,{...row,id:"b",canonicalKey:"example.net",receivedAt:"2026-12-28T10:00:00Z"}],unavailable:false,truncated:true}]}/>);
+    expect(screen.getAllByRole("article")[0]).toHaveTextContent("example.net");
+    expect(screen.getByText(/not guaranteed globally latest/)).toBeInTheDocument();
+    expect(screen.getByText(/1 source pages have more records/)).toBeInTheDocument();
+  });
+  it("does not display failed source records",()=>{
+    render(<RecentIntelligence range="24h" comparisons={[{...comparison,comparisonStatus:"INSUFFICIENT_COVERAGE"}]} groups={[{sourceKey:"THREATFOX",records:[],unavailable:true,truncated:false}]}/>);
+    expect(screen.getByText(/THREATFOX · 0 source pages/)).toBeInTheDocument();
+    expect(screen.getByText("No nonzero available comparisons returned.")).toBeInTheDocument();
+  });
+});
