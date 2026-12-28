@@ -30,7 +30,7 @@ function ChangeRows({feed,compact=false,measurement,continuation=false}:{feed:Fe
         <p className="break-all text-sm font-medium text-stone-200">{measurementKey(item)??"Source change"}</p>
         <p className="mt-1 text-xs text-stone-400">{factTime(item)}</p>
         <p className="mt-1 break-all text-xs text-stone-400">Entity: {item.entity_key??"Not supplied"}</p>
-        {!compact?<dl className="mt-2 grid gap-2 text-xs text-stone-400 sm:grid-cols-2"><div><dt className="text-stone-500">Recorded numeric value</dt><dd className="break-all">{item.numeric_value??"Not supplied"}</dd></div><div><dt className="text-stone-500">Fact revision</dt><dd className="break-all">{item.fact_revision_id??"Not supplied"}</dd></div></dl>:null}
+        {!compact?<dl className="mt-2 grid gap-2 text-xs text-stone-400 sm:grid-cols-2"><div><dt className="text-stone-500">Recorded numeric value</dt><dd className="break-all">{item.numeric_value??"Not supplied"}</dd></div><div><dt className="text-stone-500">Fact revision</dt><dd className="break-all">{item.fact_revision_id??"Not supplied"}</dd></div><div><dt className="text-stone-500">Entity type</dt><dd className="break-all">{item.entity_type??"Not supplied"}</dd></div><div><dt className="text-stone-500">Fact recorded</dt><dd>{item.created_at?formatUtc(item.created_at):"Unknown time"}</dd></div></dl>:null}
       </li>)}
     </ul>}
   </div>;
@@ -73,6 +73,7 @@ export function FactualChangesPage({feed,range,asOf,cursor,measurement,invalidCu
         </label>
         <button type="submit" className="citem-button-ghost">Apply filter</button>
       </form>:null}
+      <p className="text-xs text-stone-500">Fact revision IDs are not measurement bucket revision IDs. The fact feed does not expose a complete source input history.</p>
       <ChangeRows feed={feed} measurement={measurement} continuation={Boolean(cursor)}/>
       {asOf&&(cursor||nextCursor)?<nav aria-label="Change feed pages" className="flex flex-wrap gap-2">
         {cursor?<Link href={feedHref(range,asOf,undefined,measurement)} className="citem-button-ghost">First page</Link>:null}
