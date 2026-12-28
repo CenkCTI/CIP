@@ -90,4 +90,31 @@ describe("Node measurement provenance page", () => {
     expect(screen.queryByText("Measurement: "+provenance.measurement.key)).not.toBeInTheDocument();
   });
 
+  it("does not request revision provenance before authentication",async()=>{
+    getNodeProvenance.mockClear();
+    requireUser.mockRejectedValueOnce(new Error("not authenticated"));
+    const Page=(await import("@/app/techint/global/provenance/[revisionId]/page")).default;
+    await expect(Page({params:Promise.resolve({revisionId:provenance.revision.id}),searchParams:Promise.resolve({})})).rejects.toThrow("not authenticated");
+    expect(getNodeProvenance).not.toHaveBeenCalled();
+  });
+
+  it("retains a zero referring value without certifying it as Node revision data",async()=>{
+    requireUser.mockResolvedValueOnce({user:{id:"local-test-user"}});
+    getNodeProvenance.mockResolvedValueOnce({apiVersion:"v1",generatedAt:"2026-08-13T18:00:00.000Z",data:{...provenance,inputs:[]}});
+    const Page=(await import("@/app/techint/global/provenance/[revisionId]/page")).default;
+    render(await Page({params:Promise.resolve({revisionId:provenance.revision.id}),searchParams:Promise.resolve({measurementKey:provenance.measurement.key,value:"0",coverage:"COMPLETE",availability:"AVAILABLE"})}));
+    expect(screen.getByText("Value: 0")).toBeInTheDocument();
+    expect(screen.getByText(/not verified by this provenance response/)).toBeInTheDocument();
+    expect(screen.getByText("No input references returned for this revision.")).toBeInTheDocument();
+  });
+
+  it("discloses the 100-row response bound without treating input rows as unique facts",async()=>{
+    requireUser.mockResolvedValueOnce({user:{id:"local-test-user"}});
+    getNodeProvenance.mockResolvedValueOnce({apiVersion:"v1",generatedAt:"2026-08-13T18:00:00.000Z",data:{...provenance,inputs:Array.from({length:100},()=>({id:"same-fact",input_role:"SOURCE"}))}});
+    const Page=(await import("@/app/techint/global/provenance/[revisionId]/page")).default;
+    render(await Page({params:Promise.resolve({revisionId:provenance.revision.id}),searchParams:Promise.resolve({})}));
+    expect(screen.getByText(/100 returned input rows.*not a unique-fact total.*response reached its limit/)).toBeInTheDocument();
+    expect(screen.getAllByText("same-fact")).toHaveLength(100);
+  });
+
 });
