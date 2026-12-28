@@ -6,6 +6,7 @@ import { resolveGlobalRange } from "@/lib/baykush-node/range";
 import { RecentIntelligence } from "@/components/techint/recent-intelligence";
 import { GlobalControls, type GlobalView } from "@/components/techint/global-controls";
 import { FactualChangesPreview } from "@/components/techint/factual-changes";
+import { DiscoveryTabs, DiscoveryWorkbench, parseDiscoverySection } from "@/components/techint/discovery-workbench";
 import { DiscoverySummary } from "@/components/techint/discovery-summary";
 import { SeriesCard } from "@/components/techint/node-global-view";
 import { SourceCatalog } from "@/components/techint/source-catalog";
@@ -62,8 +63,35 @@ export default async function Page({searchParams}:{searchParams:Promise<{range?:
     }
     panel=<><InfrastructureTabs range={range} geography={geography}/>{panel}</>;
   }else if(view==="discovery"){
-    const [result]=await Promise.allSettled([q.getNodeDiscoverySummary(range,now)]);
-    panel=<DiscoverySummary range={range} data={value(result)?.data} unavailable={result.status==="rejected"}/>;
+    const section=parseDiscoverySection(query.section);
+    rangeParams=`&section=${section}`;
+    switch(section){
+      case "convergence":{
+        const [result]=await Promise.allSettled([q.getNodeConvergence(range,now)]);
+        panel=<DiscoveryWorkbench range={range} section={section} convergence={value(result)?.data} convergenceUnavailable={result.status==="rejected"}/>;
+        break;
+      }
+      case "new-entities":{
+        const [result]=await Promise.allSettled([q.getNodeNewEntities(range,now)]);
+        panel=<DiscoveryWorkbench range={range} section={section} newEntities={value(result)?.data} newEntitiesUnavailable={result.status==="rejected"}/>;
+        break;
+      }
+      case "composition":{
+        const [result]=await Promise.allSettled([q.getNodeComposition(range,now)]);
+        panel=<DiscoveryWorkbench range={range} section={section} composition={value(result)?.data} compositionUnavailable={result.status==="rejected"}/>;
+        break;
+      }
+      case "top-movers":{
+        const [result]=await Promise.allSettled([q.getNodeTopMovers(range,now)]);
+        panel=<DiscoveryWorkbench range={range} section={section} topMovers={value(result)?.data} topMoversUnavailable={result.status==="rejected"}/>;
+        break;
+      }
+      default:{
+        const [result]=await Promise.allSettled([q.getNodeDiscoverySummary(range,now)]);
+        panel=<DiscoverySummary range={range} data={value(result)?.data} unavailable={result.status==="rejected"} integrated/>;
+      }
+    }
+    panel=<><DiscoveryTabs range={range} section={section}/>{panel}</>;
   }else if(view==="profiles"){
     panel=<section className="card space-y-3"><h2 className="citem-section-title">Explore observed entities</h2><p>Open an entity from Discovery to inspect its related records and provenance. Saved profiles are not yet available.</p><Link className="citem-button" href={`/techint/discovery?range=${range}`}>Open Discovery Workbench</Link></section>;
   }else{
