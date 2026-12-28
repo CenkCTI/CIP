@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6H.3 geographic provenance implemented; CI pending. Next 6H.4 after review.
+- Current phase — 6H geography implementation complete; acceptance CI pending. Next 6I after review.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -97,4 +97,6 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 - 6H.2: accessible country distribution table with all returned rows, deterministic entity-count ordering, relative bars against largest returned value, exact source and origin counts, empty/zero handling and no global share or additive totals. Three regression cases added. No geographic map assets or new API calls.
 - 6H.2 dedicated CI passed (run 52274718366); general CI still running at review; live NODE gates skipped.
 - 6H.3: separate historical assertions from current snapshots, preserve observation precision, show independent assertion record UTC time, location codes and assertion ID; disclose 50-row bound and missing country-aggregate provenance. Three regression cases added. No inference of historical location from current snapshots or unvalidated provider data.
-- Next: 6H.4 geography integration and acceptance.
+- 6H.3 dedicated CI passed (run 52275017655); general CI still running at review; live NODE gates skipped.
+- 6H.4: eight regression cases check schema rejection, all three exact geography classes and UTC HTTP windows, encoded entity geography reads, nonempty country distribution, independent geography failure and entity temporal grouping. Existing dedicated CI includes both test suites. Live Node and browser acceptance remain open; no geographic map fabricated.
+- Next: 6I Changes and provenance after CI.
