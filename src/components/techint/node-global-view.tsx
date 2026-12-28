@@ -48,7 +48,7 @@ function SeriesCard({ series, comparison }: { series: NodeMeasurementSeries; com
   return (
     <article className="card panel-corners min-w-0 space-y-3">
       <div>
-        <p className="citem-eyebrow">{series.measurement.measurementKey}</p>
+        <p className="citem-eyebrow break-all">{series.measurement.measurementKey}</p>
         <h3 className="mt-1 text-base font-semibold text-stone-100">{metricLabels[series.measurement.measurementKey] ?? series.measurement.measurementKey}</h3>
         <p className="mt-1 text-xs text-stone-500">Unit: {series.measurement.unit}</p>
       </div>
@@ -83,13 +83,13 @@ export function NodeGlobalView(input: {
   comparisons: readonly NodeComparison[];
 }) {
   return (
-    <section className="space-y-5">
+    <section className="min-w-0 space-y-5">
       <header id="overview" className="citem-page-header scroll-mt-24">
         <div>
           <p className="citem-eyebrow">CİTEM / TechINT / BAYKUSH Intelligence Node</p>
-          <h1 className="citem-title">Global View v2</h1>
+          <h1 className="citem-title">Global View</h1>
           <p className="citem-subtitle">Coverage-aware public technical measurements from the central BAYKUSH Intelligence Node. Vulnerability reporting, malware/IOC reporting, and Internet infrastructure observations remain separate semantic lanes.</p>
-          <p className="mt-2 text-xs text-stone-500">Generated {formatUtc(input.generatedAt)} · range {input.range.toUpperCase()} · source status {input.sources.length}</p>
+          <p className="mt-2 text-xs text-stone-500">Generated {formatUtc(input.generatedAt)} · range {input.range.toUpperCase()} · returned source status rows {input.sourcesUnavailable?"UNKNOWN":input.sources.length}</p>
         </div>
       </header>
 
