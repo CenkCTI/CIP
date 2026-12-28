@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getNodeChanges, getNodeComparisons, getNodeRecords } from "./queries";
+import { getNodeChanges, getNodeComparisons, getNodeRecords, getNodeGeographyMap, getNodeEntityGeography } from "./queries";
 import { COMPARABLE_MEASUREMENTS, GLOBAL_MEASUREMENTS, ROUTING_MEASUREMENTS } from "./routing";
 import { nodeMeasurementEnvelopeSchema } from "./measurement-schema";
-import { newEntityFindingSchema } from "./discovery-schema";
+import { newEntityFindingSchema, geographyMapSchema, entityGeographySchema } from "./discovery-schema";
 
 const now = new Date("2026-01-03T00:00:00.000Z");
 const generatedAt = now.toISOString();
@@ -39,6 +39,14 @@ describe("Global TechINT analytical boundaries", () => {
     const result = nodeMeasurementEnvelopeSchema.parse(envelope([series]));
     expect(result.data[0]?.points).toEqual(points);
     expect(nodeMeasurementEnvelopeSchema.safeParse(envelope(Array(9).fill(series))).success).toBe(false);
+  });
+
+  it("rejects unsupported geographic classes, invalid counts and unsupported temporal policies", () => {
+    const row={countryCode:"PL",observedEntityCount:1,sourceSystemCount:1,upstreamOriginCount:1};
+    expect(geographyMapSchema.safeParse({geoClass:"REPORTED_TARGET",countries:[row]}).success).toBe(true);
+    expect(geographyMapSchema.safeParse({geoClass:"ATTACKER_ORIGIN",countries:[row]}).success).toBe(false);
+    expect(geographyMapSchema.safeParse({geoClass:"REPORTED_TARGET",countries:[{...row,observedEntityCount:-1}]}).success).toBe(false);
+    expect(entityGeographySchema.safeParse([{id:"geo",geoClass:"REPORTED_ACTIVITY",countryCode:null,countryName:null,continentCode:null,continentName:null,locationPrecision:"UNKNOWN",basisType:"REPORT",basisSourceKey:"source",upstreamOriginKey:"origin",observedTime:null,observedDate:null,timePrecision:"DATE",temporalPolicy:"INFERRED",qualityClass:"REPORTED",providerContext:{},policyRevisionId:"policy",createdAt:generatedAt}]).success).toBe(false);
   });
 
   it("retains effective date and later Node discovery time for a historical acquisition", () => {
@@ -118,4 +126,27 @@ describe("Global TechINT v1 reads with simulated HTTP responses", () => {
     expect(page.data[0]).toEqual(fact);
     expect(page.meta?.nextCursor).toBe("opaque");
   });
+  it.each(["OBSERVED_INFRASTRUCTURE_LOCATION","REPORTED_TARGET","REPORTED_ACTIVITY"] as const)("requests the exact geographic class %s and UTC window",async(geoClass)=>{
+    const fetchMock=vi.fn<(url:string)=>Promise<Response>>(async()=>Response.json(envelope({geoClass,countries:[{countryCode:"PL",observedEntityCount:0,sourceSystemCount:1,upstreamOriginCount:1}]})));
+    vi.stubGlobal("fetch",fetchMock);
+    const result=await getNodeGeographyMap("24h",geoClass,now);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const url=new URL(fetchMock.mock.calls[0]![0]);
+    expect(url.pathname).toBe("/v1/techint/geography/map");
+    expect(Object.fromEntries(url.searchParams)).toEqual({from,to:generatedAt,geoClass});
+    expect(result.data).toMatchObject({geoClass,countries:[{countryCode:"PL",observedEntityCount:0}]});
+  });
+
+  it("preserves encoded entity identity and temporal provenance on the actual geography read path",async()=>{
+    const key="https://Example.test/A?X=Y";
+    const assertion={id:"geo",geoClass:"OBSERVED_INFRASTRUCTURE_LOCATION",countryCode:"PL",countryName:"Poland",continentCode:"EU",continentName:"Europe",locationPrecision:"COUNTRY",basisType:"PROVIDER",basisSourceKey:"source",upstreamOriginKey:"origin",observedTime:null,observedDate:"2026-01-02",timePrecision:"DATE",temporalPolicy:"CURRENT_SNAPSHOT_ONLY",qualityClass:"OBSERVED",providerContext:{},policyRevisionId:"policy",createdAt:generatedAt};
+    const fetchMock=vi.fn<(url:string)=>Promise<Response>>(async()=>Response.json(envelope([assertion])));
+    vi.stubGlobal("fetch",fetchMock);
+    const result=await getNodeEntityGeography("URL",key);
+    const url=new URL(fetchMock.mock.calls[0]![0]);
+    expect(url.pathname).toBe(`/v1/techint/entities/${encodeURIComponent(key)}/geography`);
+    expect(Object.fromEntries(url.searchParams)).toEqual({entityType:"URL"});
+    expect(result.data[0]).toEqual(assertion);
+  });
+
 });
