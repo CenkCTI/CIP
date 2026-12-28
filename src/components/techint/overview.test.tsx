@@ -39,3 +39,20 @@ describe("Intelligence overview",()=>{
     expect(screen.getByText(/Some measurement lanes are unavailable/)).toBeInTheDocument();
   });
 });
+
+import { GlobalOverviewDashboard,overviewKeys } from "./global-overview-dashboard";
+describe("Compact dashboard",()=>{
+  it("keeps four independent metrics and true zero",()=>{
+    render(<GlobalOverviewDashboard range="24h" series={[]} comparisons={[{...comparison,measurementKey:overviewKeys[0],current:{...comparison.current,value:0},absoluteDelta:0}]} newEntities={0}/>);
+    expect(screen.getAllByRole("article")).toHaveLength(4);
+    expect(screen.getAllByText("0")).toHaveLength(2);
+    expect(screen.getByText("Source health unknown.")).toBeInTheDocument();
+    expect(screen.getByRole("link",{name:"Inspect NVD →"})).toHaveAttribute("href","/techint/global?view=vulnerabilities&range=24h");
+  });
+  it("suppresses insufficient coverage and missing comparisons",()=>{
+    render(<GlobalOverviewDashboard range="7d" series={[]} comparisons={[{...comparison,measurementKey:overviewKeys[0],comparisonStatus:"INSUFFICIENT_COVERAGE"}]} comparisonsUnavailable/>);
+    expect(screen.queryByText("12")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Period value unavailable")).toHaveLength(4);
+    expect(screen.getByText(/Missing values are not zero/)).toBeInTheDocument();
+  });
+});
