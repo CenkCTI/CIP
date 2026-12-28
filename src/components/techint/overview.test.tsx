@@ -87,3 +87,19 @@ describe("Source workspaces",()=>{
     expect(screen.getByText(/1 of 1 returned records/)).toBeInTheDocument();
   });
 });
+
+import { InfrastructureTabs, InfrastructureGeography } from "./geography-distribution";
+describe("Infrastructure workspaces",()=>{
+  it("keeps routing and geography separate",()=>{
+    render(<InfrastructureTabs range="7d" geography/>);
+    expect(screen.getByRole("link",{name:"Geography"})).toHaveAttribute("aria-current","page");
+    expect(screen.getByRole("link",{name:"Routing & network"})).toHaveAttribute("href","/techint/global?view=infrastructure&range=7d");
+  });
+  it("keeps geographic classes separate and marks missing data unknown",()=>{
+    render(<InfrastructureGeography range="30d" geoClass="REPORTED_TARGET" unavailable/>);
+    expect(screen.getByRole("link",{name:"Reported targets"})).toHaveAttribute("aria-current","page");
+    expect(screen.getByRole("link",{name:"Reported activity"})).toHaveAttribute("href","/techint/global?view=infrastructure&range=30d&section=geography&geoClass=REPORTED_ACTIVITY");
+    expect(screen.getByRole("status")).toHaveTextContent("Missing data is not zero activity.");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+});
