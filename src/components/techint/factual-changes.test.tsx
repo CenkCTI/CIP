@@ -83,3 +83,11 @@ describe("Bounded change filtering and cursor navigation",()=>{
     expect(screen.getByRole("status")).toHaveTextContent("Invalid page parameters");
   });
 });
+
+it("displays fact-specific provenance without linking a fact revision as a bucket revision",()=>{
+  render(<FactualChangesPage range="24h" feed={{generatedAt,data:[{...fact,entity_type:"CVE",created_at:"2026-12-28T01:00:00Z"}]}}/>);
+  expect(screen.getByText("CVE")).toBeInTheDocument();
+  expect(screen.getByText("2026-12-28 01:00:00 UTC")).toBeInTheDocument();
+  expect(screen.getByText(/Fact revision IDs are not measurement bucket revision IDs/)).toBeInTheDocument();
+  expect(screen.queryByRole("link",{name:/provenance/i})).not.toBeInTheDocument();
+});
