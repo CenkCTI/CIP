@@ -6,7 +6,7 @@ export const views=[["overview","Overview"],["vulnerabilities","Vulnerabilities"
 export type GlobalView=typeof views[number][0];
 export function parseGlobalView(value:unknown):GlobalView{return views.find(([id])=>id===value)?.[0]??"overview";}
 export function globalSection(hash:string):GlobalView{return hash==="#malware-ioc"?"threats":parseGlobalView(hash.slice(1));}
-export function GlobalControls({range,view="overview"}:{range:GlobalRange;view?:GlobalView;unavailable?:boolean}){
+export function GlobalControls({range,view="overview",rangeParams=""}:{range:GlobalRange;view?:GlobalView;unavailable?:boolean;rangeParams?:string}){
   useEffect(()=>{
     const sync=()=>{const url=new URL(window.location.href);const hash=url.hash;
       if(!url.searchParams.has("view")&&["#vulnerabilities","#malware-ioc","#infrastructure","#sources","#discovery"].includes(hash)){
@@ -18,6 +18,6 @@ export function GlobalControls({range,view="overview"}:{range:GlobalRange;view?:
     <nav aria-label="Global intelligence sections" className="flex flex-wrap gap-1 border-b border-stone-800 pb-2">
       {views.map(([id,label])=><Link key={id} href={`/techint/global?view=${id}&range=${range}`} aria-current={view===id?"page":undefined} className={(view===id?"citem-button":"citem-button-ghost")+" min-w-0 whitespace-normal"}>{label}</Link>)}
     </nav>
-    <nav aria-label="Global history range" className="flex flex-wrap items-center gap-2"><span className="text-xs text-stone-400">Observation window (UTC)</span>{(["24h","7d","30d"] as const).map(value=><Link key={value} href={`/techint/global?view=${view}&range=${value}`} aria-current={range===value?"page":undefined} className={range===value?"citem-button":"citem-button-ghost"}>{value.toUpperCase()}</Link>)}</nav>
+    <nav aria-label="Global history range" className="flex flex-wrap items-center gap-2"><span className="text-xs text-stone-400">Observation window (UTC)</span>{(["24h","7d","30d"] as const).map(value=><Link key={value} href={`/techint/global?view=${view}&range=${value}${rangeParams}`} aria-current={range===value?"page":undefined} className={range===value?"citem-button":"citem-button-ghost"}>{value.toUpperCase()}</Link>)}</nav>
   </div>;
 }
