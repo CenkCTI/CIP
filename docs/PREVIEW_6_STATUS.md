@@ -1,6 +1,6 @@
 # PREVIEW-6 · Global Technical Intelligence & Situational Awareness
 
-- Current phase — 6J.2 collection health implemented; CI pending. Next 6J.3 after review.
+- Current phase — 6J.3 coverage and reliability implemented; CI pending. Next 6J.4 after review.
 - Completed — 6.0 architecture and data audit, commit `b0277b1a8bc6`.
 - Branch — `feature/preview-6-global-techint` from `main` at `8e29bd211a7f`.
 - Draft PR — [#111](https://github.com/CenkCTI/CIP/pull/111). Continue here. No merge or deployment.
@@ -118,3 +118,6 @@ Remaining sequence — 6B navigation and presentation, 6C overview, 6D vulnerabi
 
 - 6J.1 dedicated CI passed (run 52279885287); general CI pending at review.
 - 6J.2: independent status snapshot UTC, last attempt and last success, returned-row health/freshness distributions, unknown states and three regression cases included in dedicated CI. No inferred freshness thresholds or credibility score. Live Node acceptance pending.
+
+- 6J.2 CI still running at review (52280213669).
+- 6J.3: separate coverage, availability and historical recovery distributions; returned identity and missing definition/status counts; suppress failed registry/status payloads independently; explicit no-zero-activity and no-confidence-score semantics. Three regression cases added to existing dedicated suite. Live Node acceptance pending.
