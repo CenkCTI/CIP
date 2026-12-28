@@ -55,17 +55,31 @@ export function EntityLineageEvidence({data}:{data?:Lineage}){
 }
 
 export function EntityGeographyEvidence({data}:{data?:Geography}){
+  const historical=data?.filter(item=>item.temporalPolicy==="HISTORICAL")??[];
+  const snapshots=data?.filter(item=>item.temporalPolicy==="CURRENT_SNAPSHOT_ONLY")??[];
   return <div className="card panel-corners space-y-3">
     <div><p className="citem-eyebrow">Geography</p><h2 className="citem-section-title">Explicit assertions</h2><p className="mt-1 text-xs text-stone-500">Infrastructure location is not attacker origin. Current snapshots are not historical claims.</p></div>
-    {!data?<Unknown label="Geography"/>:data.length?<div className="space-y-2">
-      {data.map(item=><article key={item.id} className="rounded border border-stone-800 px-3 py-2">
-        <p className="text-xs uppercase tracking-[0.12em] text-amber-300">{item.geoClass}</p>
-        <p className="mt-1 text-sm text-stone-200">{item.countryName??item.countryCode??"Unknown location"} · {item.locationPrecision}</p>
-        <p className="mt-1 break-all text-xs text-stone-400">Basis: {item.basisType} · {item.basisSourceKey} · upstream {item.upstreamOriginKey}</p>
-        <p className="mt-1 text-xs text-stone-400">Observed: {item.timePrecision==="DATE"?(item.observedDate??"Unknown date"):(item.observedTime?formatUtc(item.observedTime):"Unknown time")} · {item.timePrecision}</p>
-        <p className="mt-1 text-xs text-stone-500">{item.temporalPolicy} · quality {item.qualityClass}</p>
-        <p className="mt-1 break-all text-xs text-stone-500">Policy revision: {item.policyRevisionId}</p>
-      </article>)}
+    {!data?<Unknown label="Geography"/>:data.length?<div className="space-y-4">
+      <p className="text-xs text-stone-400">{data.length} returned assertions · {historical.length} historical · {snapshots.length} current snapshots. Counts are returned assertions, not unique locations.{data.length>=50?" The response reached its 50-row bound; more assertions may exist.":""}</p>
+      {historical.length>0?<GeographyAssertionGroup title="Historical assertions" items={historical}/>:null}
+      {snapshots.length>0?<GeographyAssertionGroup title="Current snapshots only" items={snapshots}/>:null}
     </div>:<p className="text-sm text-stone-500">No geographic assertions available.</p>}
   </div>;
+}
+
+function GeographyAssertionGroup({title,items}:{title:string;items:Geography}){
+  return <section className="space-y-2" aria-label={title}>
+    <h3 className="text-sm font-medium text-stone-200">{title}</h3>
+    {items.map(item=><article key={item.id} className="rounded border border-stone-800 px-3 py-2">
+      <p className="text-xs uppercase tracking-[0.12em] text-amber-300">{item.geoClass}</p>
+      <p className="mt-1 text-sm text-stone-200">{item.countryName??item.countryCode??"Unknown location"} · {item.locationPrecision}</p>
+      <p className="mt-1 text-xs text-stone-500">Country code: {item.countryCode??"Unknown"} · Continent: {item.continentName??item.continentCode??"Unknown"}</p>
+      <p className="mt-1 break-all text-xs text-stone-400">Basis: {item.basisType} · {item.basisSourceKey} · upstream {item.upstreamOriginKey}</p>
+      <p className="mt-1 text-xs text-stone-400">Observed: {item.timePrecision==="DATE"?(item.observedDate??"Unknown date"):(item.observedTime?formatUtc(item.observedTime):"Unknown time")} · {item.timePrecision}</p>
+      <p className="mt-1 text-xs text-stone-400">Assertion recorded: {formatUtc(item.createdAt)}</p>
+      <p className="mt-1 text-xs text-stone-500">{item.temporalPolicy} · quality {item.qualityClass}</p>
+      <p className="mt-1 break-all text-xs text-stone-500">Policy revision: {item.policyRevisionId}</p>
+      <p className="mt-1 break-all text-xs text-stone-500">Assertion ID: {item.id}</p>
+    </article>)}
+  </section>;
 }
