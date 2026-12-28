@@ -52,3 +52,12 @@ export const getNodeRelatedRecords=(entityType:string,entityKey:string)=>nodeGet
 export const getNodeEntityLineage=(entityType:string,entityKey:string)=>nodeGet(`${entitySubresourcePath(entityType,entityKey,'lineage')}&depth=3&limit=100`,envelope(lineageResponseSchema),{revalidate:120});
 export const getNodeEntityGeography=(entityType:string,entityKey:string)=>nodeGet(entitySubresourcePath(entityType,entityKey,'geography'),envelope(entityGeographySchema),{revalidate:300});
 export function getNodeInfrastructureContext(entityType:string,entityKey:string,now=new Date()){const to=now.toISOString(),from=new Date(now.getTime()-60*60*1000).toISOString();return nodeGet(`${entitySubresourcePath(entityType,entityKey,'infrastructure-context')}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&limit=250`,envelope(infrastructureContextSchema),{revalidate:60});}
+
+export const recentRecordSources=["NVD_CVE","CISA_KEV","THREATFOX","MALWAREBAZAAR","GITHUB_ADVISORY_REVIEWED","CISA_ICS_CSAF"] as const;
+export async function getNodeRecentRecords(range:GlobalRange,now=new Date()){
+  const {from,to}=resolveGlobalRange(range,now);
+  return Promise.all(recentRecordSources.map(async sourceKey=>{
+    try{const response=await getNodeRecords(new URLSearchParams({sourceKey,from,to,limit:"10"}).toString());return {sourceKey,records:response.data.filter(row=>row.sourceKey===sourceKey),unavailable:false,truncated:Boolean(response.meta?.nextCursor)};}
+    catch{return {sourceKey,records:[],unavailable:true,truncated:false};}
+  }));
+}
