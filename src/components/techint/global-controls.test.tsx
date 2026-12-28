@@ -18,6 +18,11 @@ describe("Global controls", () => {
     fireEvent(window,new Event("hashchange"));
     expect(screen.getByRole("link",{name:"Sources"})).toHaveAttribute("aria-current","location");
   });
+  it("orders section links in rendered page order",()=>{
+    render(<GlobalControls range="24h"/>);
+    const nav=screen.getByRole("navigation",{name:"Global intelligence sections"});
+    expect(Array.from(nav.querySelectorAll("a")).map(a=>a.getAttribute("href"))).toEqual(["#overview","#vulnerabilities","#malware-ioc","#infrastructure","#sources","#discovery","#changes"]);
+  });
   it("keeps range selection available during degraded mode", () => {
     render(<GlobalControls range="24h" unavailable/>);
     expect(screen.queryByRole("navigation",{name:"Global intelligence sections"})).not.toBeInTheDocument();
