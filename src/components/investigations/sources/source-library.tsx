@@ -361,6 +361,8 @@ export function SourceLibrary({
   const [from,setFrom]=useState("");
   const [to,setTo]=useState("");
   const [selected,setSelected]=useState("");
+  const [checked,setChecked]=useState<string[]>([]);
+  const [dragIds,setDragIds]=useState<string[]>([]);
   const [folder,setFolder]=useState("all");
   const [memberships,setMemberships]=useState<{folder_id:string;source_id:string}[]>([]);
   const [adding,setAdding]=useState(Boolean(webPrefill));
@@ -409,6 +411,8 @@ export function SourceLibrary({
     return !query || haystack.includes(query.toLowerCase());
   });
 
+  const visibleIds=visible.map(row=>String(row.id));
+  const selectedIds=checked.filter(id=>visibleIds.includes(id));
   const active=visible.find(row=>s(row.id)===selected);
   const reset=()=>{setQuery("");setCategory("All sources");setPublisher("");setReview("");setFrom("");setTo("");setLinkFilter("all");};
   return <div className="space-y-4">
@@ -427,11 +431,12 @@ export function SourceLibrary({
       </div>}
       <p className="mt-3 text-xs text-stone-500">{visible.length} of {sources.length} sources · Inbox contains records without a usable URL or ready file; classification is not verification.</p>
     </section>
-    <div className="grid gap-3 lg:grid-cols-[230px_minmax(0,1fr)]"><SourceFolders projectId={projectId} selected={folder} onSelect={setFolder} sourceId={selected} onMemberships={setMemberships}/>
+    <div className="grid gap-3 lg:grid-cols-[230px_minmax(0,1fr)]"><SourceFolders projectId={projectId} selected={folder} onSelect={setFolder} sourceId={selected} onMemberships={setMemberships} dragIds={dragIds} selectedIds={selectedIds} onBulkDone={()=>{setChecked([]);setDragIds([])}}/>
     <div className={`grid gap-3 ${active?"lg:grid-cols-[minmax(0,1fr)_340px]":""}`}>
       <section className="overflow-hidden rounded-lg border border-stone-800 bg-[#101518]">
-        {visible.map(source=>{const id=s(source.id);return <button type="button" key={id} onClick={()=>setSelected(selected===id?"":id)} aria-pressed={selected===id} className={`flex w-full items-center gap-3 border-b border-stone-800 px-4 py-3 text-left last:border-0 hover:bg-stone-800/50 ${selected===id?"bg-stone-800/60":""}`}>
-          <span className="text-xs text-amber-200">{kind(source)==="Documents"?"▤":kind(source)==="References"?"↗":"○"}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-stone-100">{s(source.title)}</span><span className="block truncate text-xs text-stone-500">{s(source.publisher)||"Unknown publisher"} · {kind(source)} · {s(source.published_at).slice(0,10)||"Undated"}{source.archived_at?" · Archived":""}</span></span><span className="shrink-0 text-xs text-stone-400">{noteCounts[id]??0} notes · {annotationCounts[id]??0} annotations</span><span className="text-stone-500">›</span></button>})}
+        <div className="flex flex-wrap items-center gap-3 border-b border-stone-800 px-4 py-2 text-xs text-stone-400"><label className="flex items-center gap-2"><input type="checkbox" className="accent-amber-600" checked={visibleIds.length>0&&selectedIds.length===visibleIds.length} onChange={e=>setChecked(e.target.checked?visibleIds:[])}/>Select all ({visibleIds.length})</label><span aria-live="polite">{selectedIds.length} selected</span><button type="button" onClick={()=>setChecked([])} disabled={!checked.length} className="text-amber-200 disabled:opacity-40">Clear selection</button></div>
+        {visible.map(source=>{const id=s(source.id);return <div key={id} draggable onDragStart={e=>{const ids=selectedIds.includes(id)?selectedIds:[id];setChecked(ids);setDragIds(ids);e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("application/x-citem-sources",JSON.stringify(ids));const badge=document.createElement("div");badge.textContent=ids.length+" sources";badge.style.cssText="position:fixed;top:-100px;left:0;padding:8px 14px;background:#28231b;color:#f2d29a;border:1px solid #a87b3d;border-radius:6px";document.body.appendChild(badge);e.dataTransfer.setDragImage(badge,10,10);requestAnimationFrame(()=>badge.remove());}} onDragEnd={()=>setDragIds([])} className={`flex items-center border-b border-stone-800 last:border-0 ${selectedIds.includes(id)?"bg-amber-900/20":""}`}><input type="checkbox" aria-label={`Select ${s(source.title)}`} className="ml-4 accent-amber-600" checked={selectedIds.includes(id)} onChange={e=>setChecked(e.target.checked?[...selectedIds,id]:selectedIds.filter(x=>x!==id))}/><button type="button" onClick={()=>setSelected(selected===id?"":id)} aria-pressed={selected===id} className={`flex min-w-0 flex-1 cursor-grab items-center gap-3 px-3 py-3 text-left hover:bg-stone-800/50 ${selected===id?"bg-stone-800/60":""}`}>
+          <span className="text-xs text-amber-200">{kind(source)==="Documents"?"▤":kind(source)==="References"?"↗":"○"}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-stone-100">{s(source.title)}</span><span className="block truncate text-xs text-stone-500">{s(source.publisher)||"Unknown publisher"} · {kind(source)} · {s(source.published_at).slice(0,10)||"Undated"}{source.archived_at?" · Archived":""}</span></span><span className="shrink-0 text-xs text-stone-400">{noteCounts[id]??0} notes · {annotationCounts[id]??0} annotations</span><span className="text-stone-500">›</span></button></div>})}
         {!visible.length&&<p className="p-6 text-sm text-stone-500">No matching sources.</p>}
       </section>
       {active&&<aside className="self-start rounded-lg border border-stone-800 bg-[#14191d] p-4"><div className="flex justify-between gap-2"><p className="citem-label">{kind(active)}</p><button aria-label="Close details" onClick={()=>setSelected("")}>×</button></div><h3 className="mt-2 break-words font-semibold text-stone-100">{s(active.title)}</h3><p className="mt-2 text-xs text-stone-400">{s(active.publisher)||"Unknown publisher"}</p><p className="mt-3 whitespace-pre-wrap break-words text-sm text-stone-300">{s(active.description)||"No description recorded."}</p><p className="mt-3 whitespace-pre-wrap break-words text-xs text-stone-400">{s(active.collection_rationale)}</p><p className="mt-3 break-all text-xs text-stone-400">{s(active.url)||"No original URL recorded"}</p><p className="mt-3 text-xs text-stone-400">{assetCounts[selected]??0} files · {gapIdsBySource.get(selected)?.length??0} gaps · {requirementIdsBySource.get(selected)?.length??0} requirements · {unprocessedAnnotationCounts[selected]??0} unprocessed</p>
