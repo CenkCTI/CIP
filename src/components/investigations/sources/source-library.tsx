@@ -370,7 +370,8 @@ export function SourceLibrary({
   useEffect(()=>{const el=dialog.current;if(!el)return;if(adding&&!el.open)el.showModal();else if(!adding&&el.open)el.close();},[adding]);
   const kind=(source:Row)=>assetCounts[String(source.id)]>0?"Documents":/^https?:\/\/[^\s]+$/i.test(String(source.url??"").trim())?"References":"Inbox";
   const categories=["All sources","Documents","References","Inbox"];
-  const publishers=[...new Set(sources.map(row=>String(row.publisher??"")).filter(Boolean))].sort();
+  const scopedSources=sources.filter(row=>folder==="all"||(folder==="uncategorized"?!memberships.some(m=>m.source_id===s(row.id)):memberships.some(m=>m.source_id===s(row.id)&&m.folder_id===folder)));
+  const publishers=[...new Set(scopedSources.map(row=>String(row.publisher??"")).filter(Boolean))].sort();
 
   const [linkFilter, setLinkFilter] = useState<"all" | "linked" | "unlinked">("all");
 
@@ -391,10 +392,8 @@ export function SourceLibrary({
     return map;
   }, [sourceRequirementLinks]);
 
-  const visible = sources.filter((source) => {
+  const visible = scopedSources.filter((source) => {
     const id = s(source.id);
-    if(folder==="uncategorized"&&memberships.some(m=>m.source_id===id))return false;
-    if(folder!=="all"&&folder!=="uncategorized"&&!memberships.some(m=>m.source_id===id&&m.folder_id===folder))return false;
     if(category!=="All sources"&&kind(source)!==category)return false;
     if(publisher&&s(source.publisher)!==publisher)return false;
     if(review&&(s(source.review_status)||"NOT_REVIEWED")!==review)return false;
@@ -418,8 +417,8 @@ export function SourceLibrary({
   return <div className="space-y-4">
     <section className="rounded-lg border border-stone-800 bg-[#14191d] p-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="citem-label">Collection & Validation</p><h2 className="text-xl font-semibold text-stone-100">Source Library</h2></div><button type="button" className="citem-button" onClick={()=>setAdding(true)}>+ Add source</button></div>
-      <input aria-label="Search sources" className="field mt-4" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search title, publisher, URL or rationale…"/>
-      <div className="mt-3 flex flex-wrap gap-1">{categories.map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>setCategory(c)} className={`rounded px-3 py-1.5 text-sm ${category===c?"bg-amber-900/30 text-amber-200":"text-stone-400 hover:bg-stone-800"}`}>{c} <span className="ml-1 text-xs opacity-70">{c==="All sources"?sources.length:sources.filter(row=>kind(row)===c).length}</span></button>)}</div>
+      <input aria-label="Search sources" className="field mt-4" value={query} onChange={e=>setQuery(e.target.value)} placeholder={folder==="all"?"Search all sources…":"Search current folder…"}/>
+      <div className="mt-3 flex flex-wrap gap-1">{categories.map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>setCategory(c)} className={`rounded px-3 py-1.5 text-sm ${category===c?"bg-amber-900/30 text-amber-200":"text-stone-400 hover:bg-stone-800"}`}>{c} <span className="ml-1 text-xs opacity-70">{c==="All sources"?scopedSources.length:scopedSources.filter(row=>kind(row)===c).length}</span></button>)}</div>
       <button type="button" aria-expanded={advanced} aria-controls="source-advanced-filters" onClick={()=>setAdvanced(v=>!v)} className="mt-3 flex items-center gap-2 text-xs text-stone-400 hover:text-amber-200"><svg viewBox="0 0 16 16" width="12" height="12" className={advanced?"rotate-90":""} aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>Advanced filters</button>
       {advanced&&<div id="source-advanced-filters" className="mt-3 grid gap-3 border-t border-stone-800 pt-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-xs text-stone-400">Publisher<select className="field mt-1" value={publisher} onChange={e=>setPublisher(e.target.value)}><option value="">All publishers</option>{publishers.map(p=><option key={p}>{p}</option>)}</select></label>
@@ -429,13 +428,13 @@ export function SourceLibrary({
         <label className="text-xs text-stone-400">Published to<input type="date" className="field mt-1" value={to} onChange={e=>setTo(e.target.value)}/></label>
         <button type="button" className="citem-button-ghost self-end" onClick={reset}>Clear filters</button>
       </div>}
-      <p className="mt-3 text-xs text-stone-500">{visible.length} of {sources.length} sources · Inbox contains records without a usable URL or ready file; classification is not verification.</p>
+      <p className="mt-3 text-xs text-stone-500">{visible.length} of {scopedSources.length} sources · Inbox contains records without a usable URL or ready file; classification is not verification.</p>
     </section>
-    <div className="grid gap-3 lg:grid-cols-[230px_minmax(0,1fr)]"><SourceFolders projectId={projectId} selected={folder} onSelect={setFolder} sourceId={selected} onMemberships={setMemberships} dragIds={dragIds} selectedIds={selectedIds} onBulkDone={()=>{setChecked([]);setDragIds([])}}/>
+    <div className="grid gap-3 lg:grid-cols-[230px_minmax(0,1fr)]"><SourceFolders projectId={projectId} selected={folder} onSelect={id=>{setFolder(id);setChecked([]);setSelected("");reset()}} sourceId={selected} onMemberships={setMemberships} dragIds={dragIds} selectedIds={selectedIds} onBulkDone={()=>{setChecked([]);setDragIds([])}}/>
     <div className={`grid gap-3 ${active?"lg:grid-cols-[minmax(0,1fr)_340px]":""}`}>
       <section className="overflow-hidden rounded-lg border border-stone-800 bg-[#101518]">
         <div className="flex flex-wrap items-center gap-3 border-b border-stone-800 px-4 py-2 text-xs text-stone-400"><label className="flex items-center gap-2"><input type="checkbox" className="accent-amber-600" checked={visibleIds.length>0&&selectedIds.length===visibleIds.length} onChange={e=>setChecked(e.target.checked?visibleIds:[])}/>Select all ({visibleIds.length})</label><span aria-live="polite">{selectedIds.length} selected</span><button type="button" onClick={()=>setChecked([])} disabled={!checked.length} className="text-amber-200 disabled:opacity-40">Clear selection</button></div>
-        {visible.map(source=>{const id=s(source.id);return <div key={id} draggable onDragStart={e=>{const ids=selectedIds.includes(id)?selectedIds:[id];setChecked(ids);setDragIds(ids);e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("application/x-citem-sources",JSON.stringify(ids));const badge=document.createElement("div");badge.textContent=ids.length+" sources";badge.style.cssText="position:fixed;top:-100px;left:0;padding:8px 14px;background:#28231b;color:#f2d29a;border:1px solid #a87b3d;border-radius:6px";document.body.appendChild(badge);e.dataTransfer.setDragImage(badge,10,10);requestAnimationFrame(()=>badge.remove());}} onDragEnd={()=>setDragIds([])} className={`flex items-center border-b border-stone-800 last:border-0 ${selectedIds.includes(id)?"bg-amber-900/20":""}`}><input type="checkbox" aria-label={`Select ${s(source.title)}`} className="ml-4 accent-amber-600" checked={selectedIds.includes(id)} onChange={e=>setChecked(e.target.checked?[...selectedIds,id]:selectedIds.filter(x=>x!==id))}/><button type="button" onClick={()=>setSelected(selected===id?"":id)} aria-pressed={selected===id} className={`flex min-w-0 flex-1 cursor-grab items-center gap-3 px-3 py-3 text-left hover:bg-stone-800/50 ${selected===id?"bg-stone-800/60":""}`}>
+        {visible.map(source=>{const id=s(source.id);return <div key={id} draggable onDragStart={e=>{const ids=selectedIds.includes(id)?selectedIds:[id];setChecked(ids);setDragIds(ids);e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("application/x-citem-sources",JSON.stringify(ids));const badge=document.createElement("div");badge.textContent=ids.length+" sources";badge.style.cssText="position:fixed;top:-100px;left:0;padding:8px 14px;background:#28231b;color:#f2d29a;border:1px solid #a87b3d;border-radius:6px";document.body.appendChild(badge);e.dataTransfer.setDragImage(badge,10,10);requestAnimationFrame(()=>badge.remove());}} onDragEnd={()=>setDragIds([])} className={`flex items-center border-b border-stone-800 last:border-0 ${selectedIds.includes(id)?"bg-amber-900/20":""}`}><input type="checkbox" aria-label={`Select ${s(source.title)}`} className="ml-4 accent-amber-600" checked={selectedIds.includes(id)} onChange={e=>setChecked(e.target.checked?[...selectedIds,id]:selectedIds.filter(x=>x!==id))}/><button type="button" onClick={()=>setSelected(selected===id?"":id)} aria-pressed={selected===id} className={`flex min-w-0 flex-1 cursor-grab items-center gap-3 px-3 py-3 text-left hover:bg-stone-800/50 ${selected===id?"bg-stone-800/60":""}`}>
           <span className="text-xs text-amber-200">{kind(source)==="Documents"?"▤":kind(source)==="References"?"↗":"○"}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-stone-100">{s(source.title)}</span><span className="block truncate text-xs text-stone-500">{s(source.publisher)||"Unknown publisher"} · {kind(source)} · {s(source.published_at).slice(0,10)||"Undated"}{source.archived_at?" · Archived":""}</span></span><span className="shrink-0 text-xs text-stone-400">{noteCounts[id]??0} notes · {annotationCounts[id]??0} annotations</span><span className="text-stone-500">›</span></button></div>})}
         {!visible.length&&<p className="p-6 text-sm text-stone-500">No matching sources.</p>}
       </section>
