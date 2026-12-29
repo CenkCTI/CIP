@@ -4,7 +4,7 @@ const aliases: Record<string,string> = {"russia":"RU","russian federation":"RU",
 export function actorCountryCode(value: string | null): string | undefined {
  const key=value?.trim().toLowerCase();
  if(!key)return undefined;
- return countries.find(c=>[c.iso2,c.iso3,c.name].some(v=>v.toLowerCase()===key))?.iso2 ?? (Object.hasOwn(aliases,key)?aliases[key]:undefined);
+ return countries.find(c=>[c.iso2,c.iso3,c.name].some(v=>v.toLowerCase()===key))?.iso2 ?? (Object.prototype.hasOwnProperty.call(aliases,key)?aliases[key]:undefined);
 }
 export function groupMapActors(rows: MapActor[]): Record<string,MapActor[]> {
  const result: Record<string,MapActor[]> = {};

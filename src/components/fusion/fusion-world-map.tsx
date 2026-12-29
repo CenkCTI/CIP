@@ -8,7 +8,6 @@ import {
  MAP_WIDTH,MAP_HEIGHT,geometryPath,getWorldLabels,visibleMapLabels,
  type WorldFeature
 } from "@/lib/fusion/world-map-labels";
-import Link from "next/link";
 import type { MapActor } from "@/lib/fusion/actor-countries";
 import { CountryIntelligencePopup } from "./country-intelligence-popup";
 
@@ -259,7 +258,6 @@ export function FusionWorldMap({projectId,selectedCountry,counts,preset,actors={
    <span className="fusion-atlas-corner-status" aria-live="polite">{hover||selected?.name||""} · {Math.round(zoom*100)}%</span>
   </div>
   <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-xs text-stone-400"><button type="button" aria-pressed={showActors} onClick={()=>setShowActors(v=>!v)} className={`rounded border px-3 py-1.5 ${showActors?"border-amber-700 text-amber-200":"border-stone-700"}`}>Threat Actors</button><span>Reported country associations · not verified attribution</span>{actors===null&&<span role="alert">Actor layer unavailable</span>}</div>
-  {showActors&&popupCountry&&<section className="mx-4 rounded border border-stone-700 bg-[#14191d] p-3"><h3 className="text-sm text-amber-200">Threat Actors · {selected?.name} ({actorGroups[popupCountry]?.length??0})</h3>{(actorGroups[popupCountry]??[]).map(actor=><Link key={actor.id} className="block py-1 text-sm text-stone-200 hover:text-amber-300" href={`/projects/${projectId}/actors/${actor.id}`}>{actor.name}</Link>)}</section>}
-  {popupCountry&&<CountryIntelligencePopup key={popupCountry} projectId={projectId} code={popupCountry} onClose={close} onCountry={switchCountry} preset={preset}/>}
+  {popupCountry&&<CountryIntelligencePopup key={popupCountry} projectId={projectId} code={popupCountry} onClose={close} onCountry={switchCountry} preset={preset} actors={showActors?actorGroups[popupCountry]??[]:undefined}/>}
  </section>;
 }

@@ -41,8 +41,8 @@ function Pager({page,total,limit,onChange}:{page:number;total:number;limit:numbe
   <span>Page {page} · {total} matching</span><button disabled={page*limit>=total} className="disabled:opacity-30" onClick={()=>onChange(page+1)}>Next →</button>
  </div>;
 }
-export function CountryIntelligencePopup({projectId,code,onClose,onCountry,preset}:{
- projectId:string;code:string;onClose:()=>void;onCountry:(code:string)=>void;preset?:{type:string;id:string}|null
+export function CountryIntelligencePopup({projectId,code,onClose,onCountry,preset,actors}:{
+ projectId:string;code:string;onClose:()=>void;onCountry:(code:string)=>void;preset?:{type:string;id:string}|null;actors?:import("@/lib/fusion/actor-countries").MapActor[]
 }){
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true);
  const [tab,setTab]=useState<Tab>("overview"),[dirty,setDirty]=useState(false),[maximized,setMaximized]=useState(false);
@@ -212,6 +212,7 @@ export function CountryIntelligencePopup({projectId,code,onClose,onCountry,prese
         ["Linked sources",data.sourceCount]
        ].map(([label,value])=><div key={label} className="rounded border border-stone-800 bg-[#14191d] p-3">
         <p className="text-xs text-stone-400">{label}</p><p className="mt-1 text-xl text-amber-200">{value}</p></div>)}</div>
+       {actors&&<section className="rounded border border-stone-700 bg-[#14191d] p-4"><h3 className="text-sm font-semibold text-amber-200">Threat Actors ({actors.length})</h3><p className="text-xs text-stone-400">Reported profile associations, not verified attribution.</p>{actors.length===0&&<p className="mt-2 text-xs text-stone-500">No associated profiles.</p>}{actors.map(actor=><a key={actor.id} className="block py-1 text-sm text-stone-200 hover:text-amber-300" href={`/projects/${projectId}/actors/${actor.id}`}>{actor.name}</a>)}</section>}
        <CountryBrief key={code} projectId={projectId} code={code} data={data} mutate={mutate} dirty={setDirty}/>
        {data.overviewRecords.some(r=>r.gap_ids?.length||r.requirement_ids?.length)&&<section className="rounded border border-stone-800 bg-[#14191d] p-3 text-xs text-stone-400">
         <h3 className="mb-2 font-medium text-[#e8e1d6]">Information Gaps & Collection Requirements</h3>
