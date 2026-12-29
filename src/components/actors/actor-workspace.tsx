@@ -334,6 +334,7 @@ export function ActorProfileHeader({
   techniqueCount,
   malwareCount,
   indicatorCount,
+  readOnly = false,
 }: {
   projectId: string;
   actor: Row;
@@ -341,6 +342,7 @@ export function ActorProfileHeader({
   techniqueCount: number;
   malwareCount: number;
   indicatorCount: number;
+  readOnly?: boolean;
 }) {
   const aliases = list(actor.aliases);
   return (
@@ -353,7 +355,7 @@ export function ActorProfileHeader({
             {aliases.length ? aliases.join(" · ") : "No aliases recorded"}
           </p>
         </div>
-        <ActorModal projectId={projectId} actor={actor} triggerLabel="Edit profile" />
+        {!readOnly && <ActorModal projectId={projectId} actor={actor} triggerLabel="Edit profile" />}
       </div>
 
       <div className="mt-5 grid gap-4 md:grid-cols-[minmax(0,1fr)_260px]">
