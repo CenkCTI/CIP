@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import {
@@ -353,6 +353,20 @@ export function SourceLibrary({
 }: Props) {
   const [mode, setMode] = useState<"url" | "file">(webPrefill?"url":"file");
   const [query, setQuery] = useState("");
+  const [category,setCategory]=useState("All sources");
+  const [advanced,setAdvanced]=useState(false);
+  const [publisher,setPublisher]=useState("");
+  const [review,setReview]=useState("");
+  const [from,setFrom]=useState("");
+  const [to,setTo]=useState("");
+  const [selected,setSelected]=useState("");
+  const [adding,setAdding]=useState(Boolean(webPrefill));
+  const dialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{const el=dialog.current;if(!el)return;if(adding&&!el.open)el.showModal();else if(!adding&&el.open)el.close();},[adding]);
+  const kind=(source:Row)=>assetCounts[String(source.id)]>0?"Documents":/^https?:\/\/[^\s]+$/i.test(String(source.url??"").trim())?"References":"Inbox";
+  const categories=["All sources","Documents","References","Inbox"];
+  const publishers=[...new Set(sources.map(row=>String(row.publisher??"")).filter(Boolean))].sort();
+
   const [linkFilter, setLinkFilter] = useState<"all" | "linked" | "unlinked">("all");
 
   const gapIdsBySource = useMemo(() => {
@@ -374,6 +388,11 @@ export function SourceLibrary({
 
   const visible = sources.filter((source) => {
     const id = s(source.id);
+    if(category!=="All sources"&&kind(source)!==category)return false;
+    if(publisher&&s(source.publisher)!==publisher)return false;
+    if(review&&(s(source.review_status)||"NOT_REVIEWED")!==review)return false;
+    const date=s(source.published_at).slice(0,10);
+    if((from&&(!date||date<from))||(to&&(!date||date>to)))return false;
     const linked =
       (gapIdsBySource.get(id)?.length ?? 0) + (requirementIdsBySource.get(id)?.length ?? 0) > 0;
     if (linkFilter === "linked" && !linked) return false;
@@ -385,152 +404,38 @@ export function SourceLibrary({
     return !query || haystack.includes(query.toLowerCase());
   });
 
-  return (
-    <div className="space-y-5">
-      <section className="card">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="citem-label">Yeni Kaynak</p>
-            <h2 className="mt-1 text-xl font-semibold text-stone-100">
-              Collection materyalini Investigation'a al
-            </h2>
-          </div>
-          <div className="flex rounded border border-stone-800 p-1 text-sm">
-            <button
-              type="button"
-              className={`rounded px-3 py-1.5 ${mode === "file" ? "bg-stone-800 text-amber-300" : "text-stone-500"}`}
-              onClick={() => setMode("file")}
-            >
-              Dosya
-            </button>
-            <button
-              type="button"
-              className={`rounded px-3 py-1.5 ${mode === "url" ? "bg-stone-800 text-amber-300" : "text-stone-500"}`}
-              onClick={() => setMode("url")}
-            >
-              URL
-            </button>
-          </div>
-        </div>
-        <div className="mt-5">
-          {mode === "file" ? (
-            <FileSourceForm projectId={projectId} gaps={gaps} requirements={requirements} />
-          ) : (
-            <UrlSourceForm projectId={projectId} gaps={gaps} requirements={requirements}
-              prefill={webPrefill}/>
-          )}
-        </div>
+  const active=visible.find(row=>s(row.id)===selected);
+  const reset=()=>{setQuery("");setCategory("All sources");setPublisher("");setReview("");setFrom("");setTo("");setLinkFilter("all");};
+  return <div className="space-y-4">
+    <section className="rounded-lg border border-stone-800 bg-[#14191d] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="citem-label">Collection & Validation</p><h2 className="text-xl font-semibold text-stone-100">Source Library</h2></div><button type="button" className="citem-button" onClick={()=>setAdding(true)}>+ Add source</button></div>
+      <input aria-label="Search sources" className="field mt-4" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search title, publisher, URL or rationale…"/>
+      <div className="mt-3 flex flex-wrap gap-1">{categories.map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>setCategory(c)} className={`rounded px-3 py-1.5 text-sm ${category===c?"bg-amber-900/30 text-amber-200":"text-stone-400 hover:bg-stone-800"}`}>{c} <span className="ml-1 text-xs opacity-70">{c==="All sources"?sources.length:sources.filter(row=>kind(row)===c).length}</span></button>)}</div>
+      <button type="button" aria-expanded={advanced} aria-controls="source-advanced-filters" onClick={()=>setAdvanced(v=>!v)} className="mt-3 flex items-center gap-2 text-xs text-stone-400 hover:text-amber-200"><svg viewBox="0 0 16 16" width="12" height="12" className={advanced?"rotate-90":""} aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5"/></svg>Advanced filters</button>
+      {advanced&&<div id="source-advanced-filters" className="mt-3 grid gap-3 border-t border-stone-800 pt-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="text-xs text-stone-400">Publisher<select className="field mt-1" value={publisher} onChange={e=>setPublisher(e.target.value)}><option value="">All publishers</option>{publishers.map(p=><option key={p}>{p}</option>)}</select></label>
+        <label className="text-xs text-stone-400">Review status<select className="field mt-1" value={review} onChange={e=>setReview(e.target.value)}><option value="">Any status</option>{["NOT_REVIEWED","IN_PROGRESS","NEEDS_REVIEW","REVIEWED"].map(v=><option key={v}>{v}</option>)}</select></label>
+        <label className="text-xs text-stone-400">Collection context<select className="field mt-1" value={linkFilter} onChange={e=>setLinkFilter(e.target.value as typeof linkFilter)}><option value="all">All</option><option value="linked">Linked</option><option value="unlinked">Unlinked</option></select></label>
+        <label className="text-xs text-stone-400">Published from<input type="date" className="field mt-1" value={from} onChange={e=>setFrom(e.target.value)}/></label>
+        <label className="text-xs text-stone-400">Published to<input type="date" className="field mt-1" value={to} onChange={e=>setTo(e.target.value)}/></label>
+        <button type="button" className="citem-button-ghost self-end" onClick={reset}>Clear filters</button>
+      </div>}
+      <p className="mt-3 text-xs text-stone-500">{visible.length} of {sources.length} sources · Inbox contains records without a usable URL or ready file; classification is not verification.</p>
+    </section>
+    <div className={`grid gap-3 ${active?"lg:grid-cols-[minmax(0,1fr)_340px]":""}`}>
+      <section className="overflow-hidden rounded-lg border border-stone-800 bg-[#101518]">
+        {visible.map(source=>{const id=s(source.id);return <button type="button" key={id} onClick={()=>setSelected(selected===id?"":id)} aria-pressed={selected===id} className={`flex w-full items-center gap-3 border-b border-stone-800 px-4 py-3 text-left last:border-0 hover:bg-stone-800/50 ${selected===id?"bg-stone-800/60":""}`}>
+          <span className="text-xs text-amber-200">{kind(source)==="Documents"?"▤":kind(source)==="References"?"↗":"○"}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-stone-100">{s(source.title)}</span><span className="block truncate text-xs text-stone-500">{s(source.publisher)||"Unknown publisher"} · {kind(source)} · {s(source.published_at).slice(0,10)||"Undated"}{source.archived_at?" · Archived":""}</span></span><span className="shrink-0 text-xs text-stone-400">{noteCounts[id]??0} notes · {annotationCounts[id]??0} annotations</span><span className="text-stone-500">›</span></button>})}
+        {!visible.length&&<p className="p-6 text-sm text-stone-500">No matching sources.</p>}
       </section>
-
-      <section className="card">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="grow text-sm text-stone-300">
-            Kaynaklarda ara
-            <input
-              className="field mt-1"
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder="Başlık, kurum, neden toplandı..."
-            />
-          </label>
-          <label className="text-sm text-stone-300">
-            Collection context
-            <select
-              className="field mt-1"
-              value={linkFilter}
-              onChange={(event) => setLinkFilter(event.currentTarget.value as typeof linkFilter)}
-            >
-              <option value="all">Tümü</option>
-              <option value="linked">Gap/requirement bağlı</option>
-              <option value="unlinked">Bağlantısız</option>
-            </select>
-          </label>
-        </div>
-      </section>
-
-      <section className="overflow-hidden rounded border border-stone-800 bg-black/10">
-        <div className="hidden grid-cols-[minmax(0,1fr)_120px_120px_120px] gap-3 border-b border-stone-800 px-4 py-2 text-xs uppercase tracking-wider text-stone-600 md:grid">
-          <span>Kaynak</span>
-          <span>Collection</span>
-          <span>Çalışma</span>
-          <span></span>
-        </div>
-        {visible.map((source) => {
-          const id = s(source.id);
-          const gapsCount = gapIdsBySource.get(id)?.length ?? 0;
-          const reqCount = requirementIdsBySource.get(id)?.length ?? 0;
-          const linked = gapsCount + reqCount > 0;
-          return (
-            <article
-              key={id}
-              className="grid gap-3 border-b border-stone-900 px-4 py-4 last:border-b-0 md:grid-cols-[minmax(0,1fr)_120px_120px_120px] md:items-center"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap gap-2">
-                  <span className="citem-badge">{s(source.source_type)}</span>
-                  {source.archived_at ? <span className="citem-badge">ARCHIVED</span> : null}
-                  {!linked ? (
-                    <span className="rounded border border-amber-900/70 px-2 py-0.5 text-[11px] text-amber-300">
-                      CONTEXT YOK
-                    </span>
-                  ) : null}
-                </div>
-                <Link
-                  className="mt-2 block truncate font-medium text-stone-100 hover:text-amber-300"
-                  href={`/projects/${projectId}/sources/${id}`}
-                >
-                  {s(source.title)}
-                </Link>
-                <p className="mt-1 truncate text-xs text-stone-500">
-                  {s(source.publisher) || "Yayıncı belirtilmedi"}
-                </p>
-                <p className="mt-2 line-clamp-2 text-sm text-stone-400">
-                  {s(source.collection_rationale) || "Neden toplandığı henüz belirtilmemiş."}
-                </p>
-              </div>
-              <div className="text-xs text-stone-500">
-                {gapsCount} gap
-                <br />
-                {reqCount} requirement
-              </div>
-              <div className="text-xs text-stone-500">
-                {assetCounts[id] ?? 0} dosya
-                <br />
-                {noteCounts[id] ?? 0} not · {annotationCounts[id] ?? 0} annotation
-                {(unprocessedAnnotationCounts[id] ?? 0) > 0 ? (
-                  <>
-                    <br />
-                    <span className="text-amber-300">
-                      {unprocessedAnnotationCounts[id]} unprocessed
-                    </span>
-                  </>
-                ) : null}
-              </div>
-              <div className="space-y-2">
-                <form action={setSourceReviewStatus} className="flex flex-col gap-1 text-xs text-stone-400">
-                  <input type="hidden" name="projectId" value={projectId}/>
-                  <input type="hidden" name="sourceId" value={id}/>
-                  <label htmlFor={`source-review-${id}`} className="sr-only">Manual review state</label>
-                  <select id={`source-review-${id}`} name="reviewStatus" defaultValue={s(source.review_status)||"NOT_REVIEWED"}
-                    className="rounded border border-stone-700 bg-[#101417] px-2 py-1 text-stone-200">
-                    <option value="NOT_REVIEWED">Not reviewed</option>
-                    <option value="IN_PROGRESS">In progress</option>
-                    <option value="NEEDS_REVIEW">Needs review</option>
-                    <option value="REVIEWED">Reviewed</option>
-                  </select>
-                  <button className="text-left text-amber-300 underline" type="submit">Save review</button>
-                </form>
-              </div>
-              <Link className="citem-button-ghost text-center" href={`/projects/${projectId}/sources/${id}`}>
-                Aç / düzenle
-              </Link>
-            </article>
-          );
-        })}
-        {!visible.length ? (
-          <p className="p-6 text-sm text-stone-500">Bu görünümde kaynak yok.</p>
-        ) : null}
-      </section>
+      {active&&<aside className="self-start rounded-lg border border-stone-800 bg-[#14191d] p-4"><div className="flex justify-between gap-2"><p className="citem-label">{kind(active)}</p><button aria-label="Close details" onClick={()=>setSelected("")}>×</button></div><h3 className="mt-2 break-words font-semibold text-stone-100">{s(active.title)}</h3><p className="mt-2 text-xs text-stone-400">{s(active.publisher)||"Unknown publisher"}</p><p className="mt-3 whitespace-pre-wrap break-words text-sm text-stone-300">{s(active.description)||"No description recorded."}</p><p className="mt-3 whitespace-pre-wrap break-words text-xs text-stone-400">{s(active.collection_rationale)}</p><p className="mt-3 break-all text-xs text-stone-400">{s(active.url)||"No original URL recorded"}</p><p className="mt-3 text-xs text-stone-400">{assetCounts[selected]??0} files · {gapIdsBySource.get(selected)?.length??0} gaps · {requirementIdsBySource.get(selected)?.length??0} requirements · {unprocessedAnnotationCounts[selected]??0} unprocessed</p>
+      <form key={selected} action={setSourceReviewStatus} className="mt-4 space-y-2"><input type="hidden" name="projectId" value={projectId}/><input type="hidden" name="sourceId" value={selected}/><label className="text-xs text-stone-400">Manual review<select className="field mt-1" name="reviewStatus" defaultValue={s(active.review_status)||"NOT_REVIEWED"}>{["NOT_REVIEWED","IN_PROGRESS","NEEDS_REVIEW","REVIEWED"].map(v=><option key={v}>{v}</option>)}</select></label><button className="citem-button-ghost" type="submit">Save review</button></form>
+      <Link className="citem-button mt-4 block text-center" href={`/projects/${projectId}/sources/${selected}`}>Open source ↗</Link></aside>}
     </div>
-  );
+    <dialog ref={dialog} onCancel={e=>{e.preventDefault();setAdding(false)}} className="m-auto max-h-[90vh] w-[min(760px,94vw)] overflow-auto rounded-lg border border-stone-700 bg-[#14191d] p-5 text-stone-200 backdrop:bg-black/70">
+      <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">Add source</h2><button type="button" aria-label="Close add source" onClick={()=>setAdding(false)} className="citem-button-ghost">×</button></div>
+      <div className="mb-4 flex gap-2">{(["file","url"] as const).map(v=><button key={v} type="button" aria-pressed={mode===v} onClick={()=>setMode(v)} className={mode===v?"citem-button":"citem-button-ghost"}>{v==="file"?"Document / file":"Web reference"}</button>)}</div>
+      {adding&&(mode==="file"?<FileSourceForm projectId={projectId} gaps={gaps} requirements={requirements}/>:<UrlSourceForm projectId={projectId} gaps={gaps} requirements={requirements} prefill={webPrefill}/>)}
+    </dialog>
+  </div>;
 }
