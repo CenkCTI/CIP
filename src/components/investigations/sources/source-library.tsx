@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {SourceFolders} from "./source-folders";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -360,6 +361,8 @@ export function SourceLibrary({
   const [from,setFrom]=useState("");
   const [to,setTo]=useState("");
   const [selected,setSelected]=useState("");
+  const [folder,setFolder]=useState("all");
+  const [memberships,setMemberships]=useState<{folder_id:string;source_id:string}[]>([]);
   const [adding,setAdding]=useState(Boolean(webPrefill));
   const dialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{const el=dialog.current;if(!el)return;if(adding&&!el.open)el.showModal();else if(!adding&&el.open)el.close();},[adding]);
@@ -388,6 +391,8 @@ export function SourceLibrary({
 
   const visible = sources.filter((source) => {
     const id = s(source.id);
+    if(folder==="uncategorized"&&memberships.some(m=>m.source_id===id))return false;
+    if(folder!=="all"&&folder!=="uncategorized"&&!memberships.some(m=>m.source_id===id&&m.folder_id===folder))return false;
     if(category!=="All sources"&&kind(source)!==category)return false;
     if(publisher&&s(source.publisher)!==publisher)return false;
     if(review&&(s(source.review_status)||"NOT_REVIEWED")!==review)return false;
@@ -422,6 +427,7 @@ export function SourceLibrary({
       </div>}
       <p className="mt-3 text-xs text-stone-500">{visible.length} of {sources.length} sources · Inbox contains records without a usable URL or ready file; classification is not verification.</p>
     </section>
+    <div className="grid gap-3 lg:grid-cols-[230px_minmax(0,1fr)]"><SourceFolders projectId={projectId} selected={folder} onSelect={setFolder} sourceId={selected} onMemberships={setMemberships}/>
     <div className={`grid gap-3 ${active?"lg:grid-cols-[minmax(0,1fr)_340px]":""}`}>
       <section className="overflow-hidden rounded-lg border border-stone-800 bg-[#101518]">
         {visible.map(source=>{const id=s(source.id);return <button type="button" key={id} onClick={()=>setSelected(selected===id?"":id)} aria-pressed={selected===id} className={`flex w-full items-center gap-3 border-b border-stone-800 px-4 py-3 text-left last:border-0 hover:bg-stone-800/50 ${selected===id?"bg-stone-800/60":""}`}>
@@ -431,6 +437,7 @@ export function SourceLibrary({
       {active&&<aside className="self-start rounded-lg border border-stone-800 bg-[#14191d] p-4"><div className="flex justify-between gap-2"><p className="citem-label">{kind(active)}</p><button aria-label="Close details" onClick={()=>setSelected("")}>×</button></div><h3 className="mt-2 break-words font-semibold text-stone-100">{s(active.title)}</h3><p className="mt-2 text-xs text-stone-400">{s(active.publisher)||"Unknown publisher"}</p><p className="mt-3 whitespace-pre-wrap break-words text-sm text-stone-300">{s(active.description)||"No description recorded."}</p><p className="mt-3 whitespace-pre-wrap break-words text-xs text-stone-400">{s(active.collection_rationale)}</p><p className="mt-3 break-all text-xs text-stone-400">{s(active.url)||"No original URL recorded"}</p><p className="mt-3 text-xs text-stone-400">{assetCounts[selected]??0} files · {gapIdsBySource.get(selected)?.length??0} gaps · {requirementIdsBySource.get(selected)?.length??0} requirements · {unprocessedAnnotationCounts[selected]??0} unprocessed</p>
       <form key={selected} action={setSourceReviewStatus} className="mt-4 space-y-2"><input type="hidden" name="projectId" value={projectId}/><input type="hidden" name="sourceId" value={selected}/><label className="text-xs text-stone-400">Manual review<select className="field mt-1" name="reviewStatus" defaultValue={s(active.review_status)||"NOT_REVIEWED"}>{["NOT_REVIEWED","IN_PROGRESS","NEEDS_REVIEW","REVIEWED"].map(v=><option key={v}>{v}</option>)}</select></label><button className="citem-button-ghost" type="submit">Save review</button></form>
       <Link className="citem-button mt-4 block text-center" href={`/projects/${projectId}/sources/${selected}`}>Open source ↗</Link></aside>}
+    </div>
     </div>
     <dialog ref={dialog} onCancel={e=>{e.preventDefault();setAdding(false)}} className="m-auto max-h-[90vh] w-[min(760px,94vw)] overflow-auto rounded-lg border border-stone-700 bg-[#14191d] p-5 text-stone-200 backdrop:bg-black/70">
       <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold">Add source</h2><button type="button" aria-label="Close add source" onClick={()=>setAdding(false)} className="citem-button-ghost">×</button></div>
