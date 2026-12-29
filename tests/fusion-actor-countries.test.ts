@@ -1,0 +1,3 @@
+import { describe,it,expect } from "vitest";
+import { actorCountryCode,groupMapActors } from "../src/lib/fusion/actor-countries";
+describe("actor country associations",()=>{it("normalizes explicit country names and codes only",()=>{expect(actorCountryCode(" Russia ")).toBe("RU");expect(actorCountryCode("BLR")).toBe("BY");expect(actorCountryCode("Unknown")).toBeUndefined();expect(actorCountryCode("Russia / Belarus")).toBeUndefined();});it("groups actors without guessing unknown origins",()=>{expect(groupMapActors([{id:"1",name:"A",country:"Russia"},{id:"2",name:"B",country:"RU"},{id:"3",name:"C",country:null}]).RU).toHaveLength(2);});});

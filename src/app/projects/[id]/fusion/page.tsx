@@ -7,6 +7,7 @@ import { FusionWorldMap } from "@/components/fusion/fusion-world-map";
 import { requireOwnedProject } from "@/lib/projects/ownership";
 import { loadFusionInventory,parseInventoryFilters } from "@/lib/fusion/inventory";
 import countries from "@/lib/fusion/countries.json";
+import { groupMapActors, type MapActor } from "@/lib/fusion/actor-countries";
 import type { FusionInventoryItem } from "@/lib/fusion/types";
 
 type Search=Record<string,string|string[]|undefined>;
@@ -22,6 +23,15 @@ async function countryCounts(ctx:Context){
  return Object.fromEntries((data??[]).map(row=>[row.country_iso2,{
   links:Number(row.links??0),notes:Number(row.notes??0),attachments:Number(row.attachments??0)
  }]));
+}
+async function loadActors(ctx:Context){
+ const rows:MapActor[]=[];
+ for(let offset=0;;offset+=500){
+  const {data,error}=await ctx.supabase.from("threat_actors").select("id,name,country").eq("project_id",ctx.projectId).order("id").range(offset,offset+499);
+  if(error)throw Error("Actor associations unavailable");
+  rows.push(...(data??[]));if(!data||data.length<500)break;
+ }
+ return groupMapActors(rows);
 }
 async function selectedCountry(ctx:Context,sp:Search){
  const input=first(sp,"country",3);
@@ -57,14 +67,14 @@ export default async function FusionPage({params,searchParams}:{
  type ViewData =
   | {kind:"inventory"; data:Awaited<ReturnType<typeof loadFusionInventory>>; filters:ReturnType<typeof parseInventoryFilters>; focusedItem:FusionInventoryItem|null}
   | {kind:"graph"}
-  | {kind:"map"; selected:string; counts:Awaited<ReturnType<typeof countryCounts>>}
+  | {kind:"map"; selected:string; counts:Awaited<ReturnType<typeof countryCounts>>; actors:Record<string,MapActor[]>|null}
   | {kind:"error"};
  let viewData:ViewData={kind:"error"};
  try{
   if(view==="graph"){
    viewData={kind:"graph"};
   }else if(view==="map"){
-   viewData={kind:"map",selected:await selectedCountry(ctx,sp),counts:await countryCounts(ctx)};
+   viewData={kind:"map",selected:await selectedCountry(ctx,sp),counts:await countryCounts(ctx),actors:await loadActors(ctx).catch(()=>null)};
   }else{
    const filters=parseInventoryFilters(sp);
    const focusType=first(sp,"focusType",40);
@@ -107,7 +117,7 @@ export default async function FusionPage({params,searchParams}:{
       <h1 className="mt-1 text-2xl font-semibold text-stone-100">Relationship Graph</h1>
       <p className="mt-1 text-xs text-stone-500">Existing CİTEM graph service; source-derived and manual edges remain distinct.</p>
      </header><KnowledgeGraph projectId={id}/></section>}
-   {viewData.kind==="map"&&<FusionWorldMap projectId={id} selectedCountry={viewData.selected} counts={viewData.counts}
+   {viewData.kind==="map"&&<FusionWorldMap projectId={id} selectedCountry={viewData.selected} counts={viewData.counts} actors={viewData.actors}
      preset={VALID_TYPES.includes(first(sp,"linkType",40))&&z.string().uuid().safeParse(first(sp,"linkId",40)).success?
       {type:first(sp,"linkType",40),id:first(sp,"linkId",40)}:null}/>}
   </main>;

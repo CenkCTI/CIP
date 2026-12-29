@@ -8,6 +8,8 @@ import {
  MAP_WIDTH,MAP_HEIGHT,geometryPath,getWorldLabels,visibleMapLabels,
  type WorldFeature
 } from "@/lib/fusion/world-map-labels";
+import Link from "next/link";
+import type { MapActor } from "@/lib/fusion/actor-countries";
 import { CountryIntelligencePopup } from "./country-intelligence-popup";
 
 type CountryCount={links:number;notes:number;attachments:number};
@@ -18,8 +20,8 @@ const features=world.features as WorldFeature[];
 const mapShapes=features.map(f=>({...f,path:geometryPath(f.geometry)}));
 const mapLabels=getWorldLabels(features,countryLookup);
 
-export function FusionWorldMap({projectId,selectedCountry,counts,preset}:{
- projectId:string;selectedCountry:string;counts:Record<string,CountryCount>;preset?:{type:string;id:string}|null
+export function FusionWorldMap({projectId,selectedCountry,counts,preset,actors={}}:{
+ projectId:string;selectedCountry:string;counts:Record<string,CountryCount>;preset?:{type:string;id:string}|null;actors?:Record<string,MapActor[]>|null
 }){
  const router=useRouter();
  const [popupCountry,setPopupCountry]=useState(selectedCountry);
@@ -30,6 +32,7 @@ export function FusionWorldMap({projectId,selectedCountry,counts,preset}:{
  const [center,setCenter]=useState<[number,number]>([W/2,H/2]);
  const [query,setQuery]=useState("");
  const [showLinked,setShowLinked]=useState(false);
+ const [showActors,setShowActors]=useState(true);
  const [hover,setHover]=useState("");
  const gesture=useRef<{x:number;y:number;cx:number;cy:number;dragged:boolean}|null>(null);
  const suppressClick=useRef(false);
@@ -74,6 +77,7 @@ export function FusionWorldMap({projectId,selectedCountry,counts,preset}:{
   window.addEventListener("fusion-country-updated",refresh);
   return ()=>window.removeEventListener("fusion-country-updated",refresh);
  },[router]);
+ const actorGroups=actors??{};
  const linkedCodes=useMemo(()=>new Set(Object.entries(counts).filter(([,c])=>c.links+c.notes+c.attachments>0).map(([code])=>code)),[counts]);
  const displayedLabels=useMemo(()=>visibleMapLabels(mapLabels,zoom,center,linkedCodes),[zoom,center,linkedCodes]);
  const totalLinked=linkedCodes.size;
@@ -164,14 +168,15 @@ export function FusionWorldMap({projectId,selectedCountry,counts,preset}:{
       const code=iso3to2.get(f.id);
       const linked=code?linkedCodes.has(code):false;
       const chosen=code===popupCountry;
+      const actorCount=code&&showActors?(actorGroups[code]?.length??0):0;
       const count=code?(counts[code]?.links??0)+(counts[code]?.notes??0)+(counts[code]?.attachments??0):0;
       return <path key={f.id} d={f.path}
         className={`fusion-map-country ${chosen?"is-selected":linked?"has-intelligence":""}`}
-        fill={chosen?"rgba(167,115,57,.37)":linked?"rgba(104,92,63,.2)":"rgba(24,43,37,.12)"}
-        stroke={chosen?"#d7b37f":linked?"#9c8966":"#9b8669"}
+        fill={chosen?"rgba(167,115,57,.37)":actorCount?"rgba(190,110,65,.42)":linked?"rgba(104,92,63,.2)":"rgba(24,43,37,.12)"}
+        stroke={chosen?"#d7b37f":actorCount?"#e8a36d":linked?"#9c8966":"#9b8669"}
         strokeWidth={(chosen?1.5:linked?.81:.68)/zoom} strokeOpacity={chosen?1:.63}
         role={code?"button":undefined} tabIndex={code?0:undefined}
-        aria-label={code?`${f.properties.name}: ${count} linked materials`:f.properties.name}
+        aria-label={code?`${f.properties.name}: ${count} linked materials, ${actorCount} reported actor associations`:f.properties.name}
         onMouseEnter={()=>setHover(f.properties.name)} onMouseLeave={()=>setHover("")}
         onFocus={()=>setHover(f.properties.name)} onBlur={()=>setHover("")}
         onKeyDown={e=>{if(code&&(e.key==="Enter"||e.key===" ")){e.preventDefault();go(code);}}}
@@ -199,6 +204,7 @@ export function FusionWorldMap({projectId,selectedCountry,counts,preset}:{
        fill={popupCountry===label.code?"#f4d8a9":"#d9d6cb"}
        className="fusion-map-country-name">{label.label}</text>)}
     </g>
+    {showActors&&<g pointerEvents="none" aria-hidden="true">{mapLabels.filter(l=>actorGroups[l.code]?.length).map(l=><g key={l.code} transform={`translate(${l.x},${l.y-13/zoom})`}><circle r={8/zoom} fill="#b86d40" stroke="#f4d8a9" strokeWidth={.8/zoom}/><text textAnchor="middle" dominantBaseline="central" fontSize={8/zoom} fill="white">{actorGroups[l.code].length}</text></g>)}</g>}
    </svg>
    <aside className="fusion-atlas-search" aria-label="Country quick search">
     <svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>
@@ -252,6 +258,8 @@ export function FusionWorldMap({projectId,selectedCountry,counts,preset}:{
    </div>
    <span className="fusion-atlas-corner-status" aria-live="polite">{hover||selected?.name||""} · {Math.round(zoom*100)}%</span>
   </div>
+  <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-xs text-stone-400"><button type="button" aria-pressed={showActors} onClick={()=>setShowActors(v=>!v)} className={`rounded border px-3 py-1.5 ${showActors?"border-amber-700 text-amber-200":"border-stone-700"}`}>Threat Actors</button><span>Reported country associations · not verified attribution</span>{actors===null&&<span role="alert">Actor layer unavailable</span>}</div>
+  {showActors&&popupCountry&&<section className="mx-4 rounded border border-stone-700 bg-[#14191d] p-3"><h3 className="text-sm text-amber-200">Threat Actors · {selected?.name} ({actorGroups[popupCountry]?.length??0})</h3>{(actorGroups[popupCountry]??[]).map(actor=><Link key={actor.id} className="block py-1 text-sm text-stone-200 hover:text-amber-300" href={`/projects/${projectId}/actors/${actor.id}`}>{actor.name}</Link>)}</section>}
   {popupCountry&&<CountryIntelligencePopup key={popupCountry} projectId={projectId} code={popupCountry} onClose={close} onCountry={switchCountry} preset={preset}/>}
  </section>;
 }
