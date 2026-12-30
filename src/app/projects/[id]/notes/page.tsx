@@ -66,6 +66,16 @@ export default async function NotesPage({
     );
   }
 
+  // Backlinks are optional until the task workspace migration is deployed.
+  let linkedTasks: { id: string; task_name: string }[] = [];
+  if (activeNoteId) {
+    const { data: taskLinks } = await supabase.from("project_task_links").select("task_id").eq("project_id", id).eq("note_id", activeNoteId);
+    if (taskLinks?.length) {
+      const { data: found } = await supabase.from("project_tasks").select("id,task_name").eq("project_id", id).in("id", taskLinks.map(link => link.task_id));
+      linkedTasks = found ?? [];
+    }
+  }
+
   return (
     <section className="mx-auto max-w-[1500px] px-2">
       <div className="flex items-end justify-between gap-4">
@@ -75,6 +85,7 @@ export default async function NotesPage({
         </div>
         <p className="hidden text-xs text-slate-500 sm:block">Folders · notes · autosave</p>
       </div>
+      {linkedTasks.length > 0 && <div className="my-3 flex flex-wrap items-center gap-2 rounded-lg border border-stone-800 bg-stone-900/40 p-3 text-xs"><span className="text-stone-400">Linked tasks</span>{linkedTasks.map(task => <Link key={task.id} className="rounded-md border border-stone-700 px-2 py-1 text-amber-200 hover:border-amber-500" href={`/projects/${id}?tab=tasks&task=${task.id}`}>{task.task_name}</Link>)}</div>}
       <NotesWorkspace
         key={activeNoteId ?? "empty"}
         projectId={id}

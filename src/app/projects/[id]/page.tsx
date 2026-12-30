@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { TaskWorkspace } from "@/components/tasks/task-workspace";
+import { stepSchema, type Task, type ResearchLink, type Catalog } from "@/lib/workspace/task-workspace";
 import { InvestigationDirectionWorkspace } from "@/components/investigations/direction-workspace";
 import { KnowledgeGraph } from "@/components/graph/knowledge-graph";
 import { InfrastructureWorkspace } from "@/components/infrastructure/infrastructure-workspace";
@@ -52,6 +54,7 @@ import { AdversaryBehaviorWorkspace } from "@/components/attack/adversary-behavi
 
 type SP = CtiSearchParams & {
   tab?: string;
+  task?: string;
   status?: string;
   priority?: string;
   deadline?: string;
@@ -126,6 +129,34 @@ export default async function Page({
         <InvestigationDirectionWorkspace key={id} project={project} />
       </section>
     );
+  }
+
+  if (tab === "tasks") {
+    const [taskResult, linksResult, noteResult, sourceResult, evidenceResult, questionResult, requirementResult] = await Promise.all([
+      supabase.from("project_tasks").select("*").eq("project_id", id).order("updated_at", { ascending: false }),
+      supabase.from("project_task_links").select("*").eq("project_id", id),
+      supabase.from("research_notes").select("id,title").eq("project_id", id).order("title"),
+      supabase.from("sources").select("id,title").eq("project_id", id).order("title"),
+      supabase.from("evidence").select("id,title").eq("project_id", id).order("title"),
+      supabase.from("investigation_questions").select("id,question").eq("project_id", id).order("sort_order"),
+      supabase.from("collection_requirements").select("id,requirement").eq("project_id", id).order("sort_order"),
+    ]);
+    if (taskResult.error) return <p role="alert" className="card text-red-300">Unable to load tasks. Refresh and try again.</p>;
+    if ([linksResult, noteResult, sourceResult, evidenceResult, questionResult, requirementResult].some(r => r.error)) {
+      return <section className="mx-auto max-w-6xl space-y-4"><p role="alert" className="card text-amber-200">The new research task workspace is unavailable. Check project migrations and permissions. Existing tasks remain accessible below.</p><Tasks id={id} ownerId={project.owner_id} rows={(taskResult.data ?? []) as Row[]} /></section>;
+    }
+    const catalog: Catalog = {
+      note: (noteResult.data ?? []).map(r => ({ id: r.id, label: r.title })),
+      source: (sourceResult.data ?? []).map(r => ({ id: r.id, label: r.title })),
+      evidence: (evidenceResult.data ?? []).map(r => ({ id: r.id, label: r.title })),
+      question: (questionResult.data ?? []).map(r => ({ id: r.id, label: r.question })),
+      requirement: (requirementResult.data ?? []).map(r => ({ id: r.id, label: r.requirement })),
+    };
+    const taskRows = ((taskResult.data ?? []) as Task[]).map(t => {
+      const subtasks = stepSchema.safeParse(t.subtasks);
+      return { ...t, subtasks: subtasks.success ? subtasks.data : [] };
+    });
+    return <TaskWorkspace projectId={id} projectName={project.name} tasks={taskRows} links={(linksResult.data ?? []) as ResearchLink[]} catalog={catalog} initialTask={sp.task} initialQuery={sp.q} initialPriority={sp.priority} initialStatus={sp.status} initialDeadline={sp.deadline}/>;
   }
 
   if (tab === "infrastructure") {
@@ -371,22 +402,6 @@ export default async function Page({
               && (!start || ss(event.event_date).slice(0, 10) >= start)
               && (!end || ss(event.event_date).slice(0, 10) <= end);
           }).sort((a, b) => (sp.order === "desc" ? -1 : 1) * ss(a.event_date).localeCompare(ss(b.event_date)))}
-        />
-      )}{" "}
-      {tab === "tasks" && (
-        <Tasks
-          id={id}
-          ownerId={project.owner_id}
-          rows={filtered(
-            ((tasks ?? []) as Row[]).filter(
-              (t) =>
-                (!sp.status || ss(t.status) === sp.status) &&
-                (!sp.priority || ss(t.priority) === sp.priority) &&
-                (!sp.deadline || Boolean(t.deadline)),
-            ),
-            sp,
-            ["task_name", "description"],
-          )}
         />
       )}{" "}
       {tab === "actors" && (
