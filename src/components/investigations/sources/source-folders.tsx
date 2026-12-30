@@ -1,12 +1,18 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useCallback,useEffect,useState} from "react";
 import {createClient} from "@/lib/supabase/browser";
 type Folder={id:string;parent_id:string|null;name:string};
 type Membership={folder_id:string;source_id:string};
+function readFolderLibrary(projectId:string){const db=createClient();return Promise.all([db.from("source_folders").select("id,parent_id,name").eq("project_id",projectId).order("name"),db.from("source_folder_memberships").select("folder_id,source_id").eq("project_id",projectId)]);}
 export function SourceFolders({projectId,selected,onSelect,sourceId,onMemberships,dragIds,selectedIds,onBulkDone}:{projectId:string;selected:string;onSelect:(id:string)=>void;sourceId:string;onMemberships:(rows:Membership[])=>void;dragIds:string[];selectedIds:string[];onBulkDone:()=>void}){
  const [folders,F]=useState<Folder[]>([]),[members,M]=useState<Membership[]>([]),[expanded,E]=useState<string[]>([]),[error,X]=useState(""),[name,N]=useState(""),[editing,D]=useState<"new"|"rename"|null>(null),[busy,B]=useState(false),[ready,R]=useState(false);
- async function load(){const db=createClient();const [a,b]=await Promise.all([db.from("source_folders").select("id,parent_id,name").eq("project_id",projectId).order("name"),db.from("source_folder_memberships").select("folder_id,source_id").eq("project_id",projectId)]);if(a.error||b.error){X("Folder library unavailable. Check migration.");return;}F(a.data??[]);M(b.data??[]);onMemberships(b.data??[]);R(true);}
- useEffect(()=>{void load();},[projectId]);
+ const applyLibrary=useCallback(([a,b]:Awaited<ReturnType<typeof readFolderLibrary>>)=>{if(a.error||b.error){X("Folder library unavailable. Check migration.");R(false);return;}F(a.data??[]);M(b.data??[]);onMemberships(b.data??[]);R(true);},[onMemberships]);
+ async function load(){applyLibrary(await readFolderLibrary(projectId));}
+ useEffect(()=>{
+   let active=true;
+   void readFolderLibrary(projectId).then(result=>{if(active)applyLibrary(result);},()=>{if(active){X("Folder library unavailable. Check migration.");R(false);}});
+   return ()=>{active=false;};
+ },[projectId,applyLibrary]);
  const [hover,H]=useState("");
  const [message,Msg]=useState("");
  async function bulk(folderId:string,ids:string[]){if(busy||!ready||!ids.length)return;B(true);X("");Msg("");try{const rows=[...new Set(ids)];const r=await createClient().rpc("move_source_folder_memberships",{p_project_id:projectId,p_folder_id:folderId,p_source_ids:rows});if(r.error)throw r.error;await load();Msg(`${rows.length} sources moved to folder.`);onBulkDone();}catch(e){X(e instanceof Error?e.message:"Could not link selected sources.");}finally{B(false);H("");}}
