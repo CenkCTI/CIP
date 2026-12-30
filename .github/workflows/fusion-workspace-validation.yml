@@ -35,17 +35,30 @@ jobs:
   postgres-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: local-ci-only
     steps:
       - uses: actions/checkout@v4
-      - name: Install PostgreSQL 16
+      - name: Install PostgreSQL client
         run: |
-          sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsSLo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(. /etc/os-release && echo $VERSION_CODENAME)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-client-16
-          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
-          sudo pg_ctlcluster 16 main start || true
-          sudo -u postgres createuser --superuser runner
+          sudo apt-get install -y postgresql-client
+          psql --version
+
       - name: Isolated full migrations and project-RLS acceptance
         run: bash scripts/test-fusion-workspace-migrations.sh
