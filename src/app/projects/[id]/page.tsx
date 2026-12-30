@@ -1,3 +1,4 @@
+import { SendToAnalysis } from "@/components/analysis/structured/send-to-analysis";
 import Link from "next/link";
 import { TaskWorkspace } from "@/components/tasks/task-workspace";
 import { stepSchema, type Task, type ResearchLink, type Catalog } from "@/lib/workspace/task-workspace";
@@ -839,6 +840,7 @@ function Evidence({ id, rows }: { id: string; rows: Row[] }) {
                 {ss(e.original_file_name || e.source_url)} · {ss(e.mime_type)} ·{" "}
                 {ss(e.file_size)} bytes · {tagText(e.tags)}
               </p>
+              <SendToAnalysis projectId={id} type="EVIDENCE" recordId={ss(e.id)}/>
               <EvidenceDownload projectId={id} id={ss(e.id)} />
               <EvidenceEdit projectId={id} evidence={e} />
               <DeleteEvidence projectId={id} id={ss(e.id)} />

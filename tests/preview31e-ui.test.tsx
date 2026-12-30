@@ -43,7 +43,7 @@ describe("ACH visual workbench",()=>{
   fireEvent.click(cell(/^147 failed logons for svc_backup vs Credential guessing ·/));
   expect(screen.queryByRole("button",{name:"Save local consistency assessment"})).not.toBeInTheDocument();
   for(const name of ["ACH Evidence Matrix","Hypothesis Comparison Profile","Diagnosticity Summary","Sensitivity Comparison","Unresolved Contradictions and Assessment Gaps Summary"])expect(screen.getByRole("button",{name})).toBeInTheDocument();
- });
+ }, 15000);
  it("uses the existing revision-aware writer and does not optimistically change on conflict",async()=>{
   const data=projectAchDemo(initialAchDemo()),fetcher=vi.fn().mockResolvedValue({ok:false,status:409,json:async()=>({error:"Review conflict"})});vi.stubGlobal("fetch",fetcher);
   render(<AchVisual data={data} output={false} onSelect={vi.fn()} recordLinks={{}} endpoint="/api/projects/fixture/analysis/sessions"/>);

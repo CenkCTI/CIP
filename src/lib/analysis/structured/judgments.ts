@@ -41,9 +41,12 @@ export function basisLink(projectId:string,binding:Binding) {
 }
 
 /** A revision editor always targets the latest saved judgment, never a historical version. */
-export function judgmentEditHref(projectId:string,judgmentId:string,attach?:string) {
+export function judgmentEditHref(projectId:string,judgmentId:string,attach?:string,attachEntry?:string) {
   const params=new URLSearchParams({workspace:"records",edit:"1"});
-  if(attach)params.set("attach",attach);
+  if(attach){
+    params.set("attach",attach);
+    if(attachEntry)params.set("attachEntry",attachEntry);
+  }
   return `/projects/${projectId}/judgments/${judgmentId}?${params.toString()}#edit-judgment`;
 }
 export function judgmentEditRequested(edit:unknown,historic:boolean) {

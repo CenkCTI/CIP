@@ -7,7 +7,7 @@ export type JudgmentRole=typeof judgmentRoles[number];
 const roleSchema=z.enum(judgmentRoles),id=z.uuid();
 const fields={SUPPORTING:"supporting",CONTRADICTING:"contradicting",LIMITATION:"limiting",SESSION:"sessions",HYPOTHESIS:"hypotheses",GAP:"gaps"} as const;
 type BindingRecord=Binding&{method?:string;status?:string;material?:Record<string,unknown>|null;[key:string]:unknown};
-const allowed=["MATERIAL","FINDING","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION"];
+const allowed=["MATERIAL","FINDING","ASSUMPTION","QIC_DIMENSION","ACH_EVIDENCE","SIGNPOST","OBSERVATION","DM_EVENT","DM_FEATURE","DM_RELATION","DM_THREAD","DM_GROUP","DM_MEMBERSHIP","CKC_PHASE_ASSESSMENT","CKC_ACTIVITY","CKC_CONTROL","POP_DETECTION","POP_COVERAGE_REVIEW","POP_PRIORITY","INTRUSION_LINK"];
 const object=(v:unknown):Record<string,unknown>|null=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:null;
 function binding(v:unknown,role:JudgmentRole,target:string):BindingRecord|null{
  const b=object(v);if(!b||b.id!==target||typeof b.label!=="string"||!b.label.trim()||typeof b.type!=="string")return null;
