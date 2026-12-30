@@ -39,3 +39,16 @@ export function basisLink(projectId:string,binding:Binding) {
   if(binding.type==="HYPOTHESIS") return `${root}/analysis/hypotheses/${binding.id}`;
   return binding.sessionId?`${root}/analysis/${binding.sessionId}${binding.type==="SESSION"?"":`?workspace=records&record=${binding.id}#${binding.id}`}`:root;
 }
+
+/** A revision editor always targets the latest saved judgment, never a historical version. */
+export function judgmentEditHref(projectId:string,judgmentId:string,attach?:string,attachEntry?:string) {
+  const params=new URLSearchParams({workspace:"records",edit:"1"});
+  if(attach){
+    params.set("attach",attach);
+    if(attachEntry)params.set("attachEntry",attachEntry);
+  }
+  return `/projects/${projectId}/judgments/${judgmentId}?${params.toString()}#edit-judgment`;
+}
+export function judgmentEditRequested(edit:unknown,historic:boolean) {
+  return edit==="1"&&!historic;
+}

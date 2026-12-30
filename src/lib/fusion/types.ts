@@ -21,12 +21,32 @@ export type FusionInventoryItem = {
   assigned_gap_ids: string[];
   assigned_requirement_ids: string[];
   attack_ids?: string[];
+  direct_requirement_ids?: string[];
+  inherited_requirement_ids?: string[];
+  all_requirement_ids?: string[];
 };
 export type FusionGroupKind = "source" | "all" | "gap" | "requirement" | "type" | "country";
 export const fusionGroupKinds: FusionGroupKind[] = ["source","all","gap","requirement","type","country"];
 export type FusionInventoryGroup = { key: string; label: string; items: FusionInventoryItem[] };
+export type FusionRequirementScope = "direct" | "inherited" | "all";
+export const fusionRequirementScopes: FusionRequirementScope[] = ["direct", "inherited", "all"];
+export const fusionRequirementColumns = {
+  direct: "direct_requirement_ids",
+  inherited: "inherited_requirement_ids",
+  all: "all_requirement_ids",
+} as const;
+export function inventoryRequirementIds(item: FusionInventoryItem, scope: FusionRequirementScope = "direct"): string[] {
+  const ids = item[fusionRequirementColumns[scope]];
+  if (ids) return [...new Set(ids)];
+  // Older payloads can only establish manual assignments as direct; never
+  // present the broad source-derived union as passage-level evidence.
+  const manual = item.assigned_requirement_ids ?? [];
+  if (scope === "direct") return [...new Set(manual)];
+  if (scope === "inherited") return item.requirement_ids.filter(id => !manual.includes(id));
+  return [...new Set([...item.requirement_ids, ...manual])];
+}
 export type FusionInventoryFilters = {
-  q:string; type:string; source:string; gap:string; requirement:string;
+  q:string; type:string; source:string; gap:string; requirement:string; requirementScope?:FusionRequirementScope;
   country:string; state:string; credibility?:string; attack:string; group:FusionGroupKind; page:number; sort:string;
 };
 
@@ -83,7 +103,7 @@ export function inventoryDetailUrl(projectId:string, item:Pick<FusionInventoryIt
 export function groupInventory(items:FusionInventoryItem[],kind:FusionGroupKind, labels?:{
   source?:Record<string,string>;gap?:Record<string,string>;
   requirement?:Record<string,string>;country?:Record<string,string>
-}):FusionInventoryGroup[] {
+}, requirementScope:FusionRequirementScope="direct"):FusionInventoryGroup[] {
   if(kind==="all") return [{key:"all",label:"All records",items}];
   const groups=new Map<string,FusionInventoryGroup>();
   function add(key:string,label:string,item:FusionInventoryItem) {
@@ -95,7 +115,7 @@ export function groupInventory(items:FusionInventoryItem[],kind:FusionGroupKind,
     const combined=(canonical:string[],manual:string[]|undefined)=>[...new Set([...canonical,...(manual??[])])];
     const ids=kind==="source"?combined(item.source_ids,item.assigned_source_ids):
       kind==="gap"?combined(item.gap_ids,item.assigned_gap_ids):
-      kind==="requirement"?combined(item.requirement_ids,item.assigned_requirement_ids):
+      kind==="requirement"?inventoryRequirementIds(item,requirementScope):
       kind==="country"?item.country_codes:[item.record_type];
     if(!ids?.length){add("unlinked","Independent / Unlinked",item);continue;}
     for(const id of ids) {

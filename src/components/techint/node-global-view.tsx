@@ -1,3 +1,13 @@
+import { SourceCatalog, type SourceDefinition } from "./source-catalog";
+import { MalwarePeriodAnalysis } from "./malware-period-analysis";
+import { MalwareObservationSignals } from "./malware-observation-signals";
+import { MalwareGroups } from "./malware-groups";
+import { VulnerabilityPeriodAnalysis } from "./vulnerability-period-analysis";
+import { ExploitationSignals } from "./exploitation-signals";
+import { VulnerabilityGroups } from "./vulnerability-groups";
+import { OverviewReliability } from "./overview-reliability";
+import { OverviewChanges } from "./overview-changes";
+import { OverviewObservations } from "./overview-observations";
 import { NodeSeriesChart } from "./node-series-chart";
 import { InternetInfrastructureLane } from "./internet-infrastructure-lane";
 import type { NodeMeasurementSeries } from "@/lib/baykush-node/measurement-schema";
@@ -5,11 +15,14 @@ import type { NodeRoutingStatus } from "@/lib/baykush-node/routing-schema";
 import type { GlobalRange } from "@/lib/baykush-node/range";
 import type { NodeComparison } from "@/lib/baykush-node/schemas";
 import { NodeDegradedState } from "./node-degraded-state";
+import { PeriodComparison } from "./measurement-visuals";
+import { formatUtc } from "./visual-format";
 
 export interface NodeSourceStatusView {
   sourceKey: string;
   displayName: string;
   operationalHealth: string;
+  lastAttemptAt?: string | null;
   lastSuccessfulCollectionAt: string | null;
   freshness?: string;
   coverage?: string;
@@ -17,7 +30,7 @@ export interface NodeSourceStatusView {
   historicalBackfillStatus?: string;
 }
 
-const metricLabels: Record<string, string> = {
+export const metricLabels: Record<string, string> = {
   "vulnerability.cisa_kev.additions": "CISA KEV additions",
   "vulnerability.nvd.publications": "NVD CVE publications",
   "exploitation.epss.scored_records": "EPSS retained scored records",
@@ -31,20 +44,16 @@ const metricLabels: Record<string, string> = {
   "ioc.sslbl.certificate_listings_observed": "SSLBL certificate listings observed",
 };
 
-function freshness(value: string | null) {
-  return value ? new Date(value).toLocaleString() : "No successful collection reported";
-}
-
-function SeriesCard({ series, comparison }: { series: NodeMeasurementSeries; comparison?: NodeComparison }) {
+export function SeriesCard({ series, comparison }: { series: NodeMeasurementSeries; comparison?: NodeComparison }) {
   return (
-    <article className="card panel-corners space-y-3">
+    <article className="card panel-corners min-w-0 space-y-3">
       <div>
-        <p className="citem-eyebrow">{series.measurement.measurementKey}</p>
+        <p className="citem-eyebrow break-all">{series.measurement.measurementKey}</p>
         <h3 className="mt-1 text-base font-semibold text-stone-100">{metricLabels[series.measurement.measurementKey] ?? series.measurement.measurementKey}</h3>
         <p className="mt-1 text-xs text-stone-500">Unit: {series.measurement.unit}</p>
       </div>
       <NodeSeriesChart series={series} />
-      {comparison?.comparisonStatus === "AVAILABLE" ? <div className="rounded border border-stone-800 px-3 py-2 text-xs text-stone-400"><p>Current period: {comparison.current.value ?? "Unavailable"} · Previous period: {comparison.previous.value ?? "Unavailable"}</p><p className="mt-1">Node-computed change: {comparison.absoluteDelta === null ? "Unavailable" : comparison.absoluteDelta} {comparison.percentChange === null ? "" : `(${comparison.percentChange.toFixed(1)}%)`}</p></div>:<div className="rounded border border-stone-800 px-3 py-2 text-xs text-stone-500"><p>Comparison unavailable</p><p>Incomplete or non-comparable coverage</p></div>}
+      <PeriodComparison comparison={comparison} unit={series.measurement.unit}/>
       <details className="rounded border border-stone-800 px-3 py-2 text-xs text-stone-400">
         <summary className="cursor-pointer text-stone-300">Measurement semantics</summary>
         <p className="mt-2"><strong className="text-stone-300">Represents:</strong> {series.measurement.represents}</p>
@@ -59,6 +68,9 @@ export function NodeGlobalView(input: {
   generatedAt: string;
   range: GlobalRange;
   sources: readonly NodeSourceStatusView[];
+  sourceDefinitions?: readonly SourceDefinition[];
+  sourceRegistryUnavailable?: boolean;
+  sourceStatusGeneratedAt?: string;
   vulnerability: readonly NodeMeasurementSeries[];
   malwareIoc: readonly NodeMeasurementSeries[];
   routing: readonly NodeMeasurementSeries[];
@@ -71,13 +83,13 @@ export function NodeGlobalView(input: {
   comparisons: readonly NodeComparison[];
 }) {
   return (
-    <section className="space-y-5">
-      <header className="citem-page-header">
+    <section className="min-w-0 space-y-5">
+      <header id="overview" className="citem-page-header scroll-mt-24">
         <div>
           <p className="citem-eyebrow">CİTEM / TechINT / BAYKUSH Intelligence Node</p>
-          <h1 className="citem-title">Global View v2</h1>
+          <h1 className="citem-title">Global View</h1>
           <p className="citem-subtitle">Coverage-aware public technical measurements from the central BAYKUSH Intelligence Node. Vulnerability reporting, malware/IOC reporting, and Internet infrastructure observations remain separate semantic lanes.</p>
-          <p className="mt-2 text-xs text-stone-500">Generated {new Date(input.generatedAt).toLocaleString()} · range {input.range.toUpperCase()} · source status {input.sources.length}</p>
+          <p className="mt-2 text-xs text-stone-500">Generated {formatUtc(input.generatedAt)} · range {input.range.toUpperCase()} · returned source status rows {input.sourcesUnavailable?"UNKNOWN":input.sources.length}</p>
         </div>
       </header>
 
@@ -85,30 +97,45 @@ export function NodeGlobalView(input: {
       {input.coreMeasurementsUnavailable ? <NodeDegradedState context="CORE MEASUREMENTS" /> : null}
       {input.comparisonsUnavailable ? <NodeDegradedState context="COMPARISONS" detail="One or more Node comparisons are unavailable. Available comparisons remain visible; missing comparisons are not zero change." /> : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {input.sources.map((source) => (
-          <article className="card panel-corners" key={source.sourceKey}>
-            <p className="citem-eyebrow">{source.displayName}</p>
-            <p className="mt-2 text-sm font-semibold text-stone-200">{source.operationalHealth}</p>
-            <p className="mt-1 text-xs text-stone-500">Last success: {freshness(source.lastSuccessfulCollectionAt)}</p>
-            <p className="mt-1 text-xs text-stone-500">Freshness: {source.freshness ?? "UNKNOWN"}</p>
-            <p className="mt-1 text-xs text-stone-500">Coverage: {source.coverage ?? "NO_COVERAGE"}</p>
-            <p className="mt-1 text-xs text-stone-500">Availability: {source.dataAvailability ?? "UNKNOWN"}</p>
-          </article>
-        ))}
-      </div>
+      <section aria-label="Intelligence lanes" className="grid gap-3 sm:grid-cols-3">
+        {([
+          ["vulnerabilities", "Vulnerability & Exploitation", input.vulnerability.length, input.coreMeasurementsUnavailable],
+          ["malware-ioc", "Malware & IOC", input.malwareIoc.length, input.coreMeasurementsUnavailable],
+          ["infrastructure", "Internet Infrastructure", input.routing.length, input.routingMeasurementsUnavailable],
+        ] as const).map(([id, label, count, unavailable]) => <a key={id} href={"#"+id} className="card panel-corners min-w-0 space-y-2 hover:border-amber-700 focus-visible:outline focus-visible:outline-amber-400">
+          <h2 className="text-sm font-semibold text-stone-200">{label}</h2>
+          <p className="text-lg tabular-nums text-amber-300">{unavailable ? "Unavailable" : count}</p>
+          <p className="text-xs text-stone-400">{unavailable ? "Measurement retrieval failed" : "Returned measurement series"}</p>
+        </a>)}
+      </section>
+      <p className="text-xs text-stone-400">Series counts describe returned data structure, not threat activity or global totals.</p>
 
-      <section className="space-y-3">
+      <OverviewReliability sources={input.sources} series={[...input.vulnerability,...input.malwareIoc,...input.routing]} sourcesUnavailable={input.sourcesUnavailable} coreUnavailable={input.coreMeasurementsUnavailable} routingUnavailable={input.routingMeasurementsUnavailable}/>
+      <OverviewObservations series={[...input.vulnerability,...input.malwareIoc,...input.routing]} labels={metricLabels}/>
+
+      <OverviewChanges comparisons={input.comparisons} series={[...input.vulnerability,...input.malwareIoc]} labels={metricLabels}/>
+
+      <section id="vulnerabilities" className="space-y-3 scroll-mt-24">
         <div><p className="citem-eyebrow">Lane 01</p><h2 className="citem-section-title">Vulnerability & Exploitation</h2></div>
-        <div className="grid gap-4 xl:grid-cols-2">{input.vulnerability.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
+        {!input.coreMeasurementsUnavailable && input.vulnerability.length === 0 && <p role="status" className="text-sm text-stone-400">No vulnerability measurements returned for this range.</p>}
+        <ExploitationSignals series={input.vulnerability}/>
+        <VulnerabilityPeriodAnalysis series={input.vulnerability} comparisons={input.comparisons} unavailable={input.comparisonsUnavailable}/>
+        <VulnerabilityGroups series={input.vulnerability} unavailable={input.coreMeasurementsUnavailable} renderSeries={series => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)}/>}/>
       </section>
+      <div className="flex justify-end"><a href="#global-controls" className="citem-button-ghost">Back to navigation</a></div>
 
-      <section className="space-y-3">
+      <section id="malware-ioc" className="space-y-3 scroll-mt-24">
         <div><p className="citem-eyebrow">Lane 02</p><h2 className="citem-section-title">Malware & IOC</h2></div>
-        <div className="grid gap-4 xl:grid-cols-2">{input.malwareIoc.map((series) => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)} />)}</div>
+        {!input.coreMeasurementsUnavailable && input.malwareIoc.length === 0 && <p role="status" className="text-sm text-stone-400">No malware or IOC measurements returned for this range.</p>}
+        <MalwareObservationSignals series={input.malwareIoc}/>
+        <MalwarePeriodAnalysis series={input.malwareIoc} comparisons={input.comparisons} unavailable={input.comparisonsUnavailable}/>
+        <MalwareGroups series={input.malwareIoc} unavailable={input.coreMeasurementsUnavailable} renderSeries={series => <SeriesCard key={series.measurement.measurementKey} series={series} comparison={input.comparisons.find(item=>item.measurementKey===series.measurement.measurementKey)}/>}/>
       </section>
+      <div className="flex justify-end"><a href="#global-controls" className="citem-button-ghost">Back to navigation</a></div>
 
-      <InternetInfrastructureLane series={input.routing} status={input.routingStatus} statusUnavailable={input.routingStatusUnavailable} measurementsUnavailable={input.routingMeasurementsUnavailable}/>
+      <section id="infrastructure" className="scroll-mt-24"><InternetInfrastructureLane series={input.routing} status={input.routingStatus} statusUnavailable={input.routingStatusUnavailable} measurementsUnavailable={input.routingMeasurementsUnavailable}/></section>
+      <div className="flex justify-end"><a href="#global-controls" className="citem-button-ghost">Back to navigation</a></div>
+      <SourceCatalog definitions={input.sourceDefinitions} statuses={input.sources} registryUnavailable={input.sourceRegistryUnavailable} statusUnavailable={input.sourcesUnavailable} statusGeneratedAt={input.sourceStatusGeneratedAt}/>
     </section>
   );
 }

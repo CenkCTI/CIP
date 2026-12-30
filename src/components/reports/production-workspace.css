@@ -1,0 +1,409 @@
+.pw {
+  --edge: #344439;
+  --accent: #e5c785;
+  --muted: #a9baaf;
+  container: production / inline-size;
+  background: #101914;
+  color: #e3ebe5;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  scroll-margin-top: 5.5rem;
+}
+.pw header {
+  background: #121c17;
+  border-radius: 10px 10px 0 0;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  border-bottom: 1px solid var(--edge);
+}
+.pw-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.pw-title {
+  min-width: 8rem;
+  flex: 1;
+  background: transparent;
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 600;
+  padding: 2px 6px;
+}
+.pw .pw-info {
+  color: #c0cec4;
+  gap: 6px 14px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.pw .text-slate-500 {
+  color: var(--muted);
+}
+.pw
+  :is(
+    input:not([type="checkbox"], [type="hidden"], .pw-title),
+    select,
+    textarea
+  ) {
+  max-width: 100%;
+  min-width: 0;
+  background: #0e1512;
+  border: 1px solid var(--edge);
+  color: #e4ece5;
+  padding: 5px 7px;
+  border-radius: 5px;
+  font: inherit;
+}
+.pw .pw-info select {
+  padding: 3px 4px;
+}
+.pw
+  :is(
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    a,
+    [contenteditable]
+  ):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.pw button:not(:disabled),
+.pw summary {
+  cursor: pointer;
+}
+.pw button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.pw .pw-control,
+.pw-tabs button,
+.pw-close {
+  color: #d5dfd9;
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--edge);
+  font-size: 12px;
+}
+.pw .pw-control:hover,
+.pw .pw-tabs button:hover,
+.pw [aria-pressed="true"] {
+  color: var(--accent);
+  border-color: #957943;
+  background: #342e20;
+}
+.pw-grid {
+  display: flex;
+  min-width: 0;
+  height: clamp(490px, calc(100dvh - 16rem), 1040px);
+}
+.pw-grid > aside {
+  width: clamp(204px, 18cqw, 285px);
+  flex: none;
+  background: #111713;
+  padding: 14px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border-right: 1px solid var(--edge);
+}
+.pw-grid > aside:last-child {
+  width: clamp(286px, 25cqw, 364px);
+  border-left: 1px solid var(--edge);
+  border-right: 0;
+  background: #121715;
+}
+.pw-grid[data-nav="false"] > aside:first-child,
+.pw-grid[data-inspect="false"] > aside:last-child,
+.pw-close {
+  display: none;
+}
+.pw-document {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #162218;
+}
+.pw-document > div:first-child {
+  max-height: 47%;
+  overflow: auto;
+}
+.pw .pw-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  scroll-padding: 1rem;
+}
+.pw .pw-scroll .ProseMirror {
+  overflow-wrap: anywhere;
+  min-height: 58dvh;
+}
+.pw-tools,
+.pw-preview {
+  padding: 7px 12px;
+  color: var(--accent);
+  border-bottom: 1px solid var(--edge);
+}
+.pw .pw-tools input[type="search"] {
+  width: 8rem;
+}
+.pw-tools form {
+  flex-wrap: wrap;
+}
+.pw aside :is(h2, h3) {
+  font-weight: 600;
+  color: #eef3ed;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.pw aside > h2 {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+.pw aside h3 {
+  margin-top: 16px;
+}
+.pw aside p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 7px 0;
+}
+.pw aside a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pw aside .card {
+  padding: 10px 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  margin: 12px 0;
+}
+.pw aside .card::after {
+  display: none;
+}
+.pw aside .field {
+  display: block;
+  width: 100%;
+}
+.pw aside .grid > * {
+  min-width: 0;
+}
+.pw aside :is(label, summary) {
+  color: #d9e3da;
+}
+.pw aside details {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.pw .pw-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 5px 0;
+  border-bottom: 1px solid #29342c;
+}
+.pw-entry input {
+  accent-color: var(--accent);
+}
+.pw-entry button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.pw-entry small {
+  color: var(--accent);
+}
+.pw-entry input:checked + button::after {
+  content: " ✓";
+  color: #99d9b2;
+}
+.pw aside form > .pw-control {
+  margin-top: 8px;
+}
+.pw-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 12px;
+}
+.pw-tabs button {
+  padding: 4px 6px;
+}
+.pw aside [hidden],
+.pw-document > [hidden] {
+  display: none;
+}
+@container production (width < 1000px) {
+  .pw-grid > aside {
+    display: none;
+  }
+  .pw[data-mobile="left"] .pw-grid > aside:first-child,
+  .pw[data-mobile="right"] .pw-grid > aside:last-child {
+    display: block;
+    width: 100%;
+  }
+  .pw:is([data-mobile="left"], [data-mobile="right"]) .pw-document {
+    display: none;
+  }
+  .pw-close {
+    display: block;
+    margin-bottom: 12px;
+  }
+}
+@container production (width < 560px) {
+  .pw header {
+    padding: 8px;
+    gap: 6px;
+  }
+  .pw .pw-title {
+    flex-basis: 100%;
+    order: -1;
+  }
+  .pw .pw-info {
+    gap: 4px 9px;
+  }
+  .pw .pw-control,
+  .pw-tabs button {
+    padding: 6px;
+  }
+  .pw .pw-scroll .ProseMirror {
+    padding: 14px;
+  }
+  .pw-grid {
+    height: clamp(460px, 73dvh, 800px);
+  }
+  .pw-document > div:first-child {
+    max-height: 36%;
+  }
+}
+.pw[data-focus="true"] .pw-info,
+.pw[data-focus="true"] .pw-tools {
+  display: none;
+}
+.pw[data-focus="true"] .pw-grid {
+  height: calc(100dvh - 13rem);
+  min-height: 420px;
+}
+.pw [aria-label="Report title"] {
+  min-width: 0;
+}
+.pw :is(button, input, select, textarea, summary) {
+  scroll-margin-block: 5.5rem 1rem;
+}
+.pw .pw-entry input {
+  flex-shrink: 0;
+}
+.pw .pw-entry button {
+  min-width: 0;
+}
+.pw .pw-grid > aside {
+  scrollbar-gutter: stable;
+}
+.production-dialog {
+  margin: auto;
+  width: min(1140px, 96vw);
+  max-height: 92dvh;
+  background: #101914;
+  color: #e3ebe5;
+  border: 1px solid #536554;
+  border-radius: 12px;
+  padding: 18px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.production-dialog::backdrop {
+  background: #050a08cc;
+}
+.production-dialog :is(h2, h3, summary) {
+  color: #e5c785;
+  font-weight: 600;
+  cursor: pointer;
+  margin: 8px 0;
+}
+.production-dialog h2 {
+  font-size: 18px;
+}
+.production-dialog button {
+  padding: 6px 9px;
+  border: 1px solid #475447;
+  border-radius: 5px;
+  margin: 3px 0;
+  text-align: left;
+}
+.production-dialog button:hover {
+  background: #304434;
+}
+.production-dialog [role="alert"] {
+  position: sticky;
+  top: 0;
+  background: #4b251e;
+  color: #ffe4c1;
+  padding: 8px;
+  z-index: 2;
+}
+.prod-grid,
+.prod-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 10px 0;
+}
+.prod-fields :is(input:not([type="checkbox"]), select, textarea) {
+  display: block;
+  width: 100%;
+}
+.prod-item {
+  padding: 9px 0;
+  border-bottom: 1px solid #35443b;
+}
+.prod-item small {
+  display: block;
+  color: #a6c1b2;
+}
+.prod-preview {
+  overflow: auto;
+  max-height: 300px;
+  margin: 12px 0;
+}
+.prod-preview td {
+  border: 1px solid #425345;
+  padding: 6px;
+  min-width: 105px;
+  vertical-align: top;
+}
+.prod-preview tr:first-child {
+  color: #efcc91;
+  background: #233627;
+}
+@media (max-width: 760px) {
+  .prod-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .prod-grid > div:first-child {
+    max-height: 42dvh;
+    overflow: auto;
+  }
+  .production-dialog {
+    padding: 10px;
+  }
+}
+.dissemination{position:fixed;inset:4vh 2vw auto auto;z-index:100;box-shadow:0 10px 40px #0009;max-width:96vw}
+.a4-preview{background:white;color:#18221c;width:min(210mm,100%);min-height:120mm;margin:1rem auto;padding:14mm;overflow-wrap:anywhere;box-sizing:border-box}
+.a4-preview.forest{background:#19261c;color:#eef6ed}
+.a4-preview.night{background:#101317;color:#f2f2f2}
+.a4-preview h1{font-size:2rem;font-weight:bold}
+.a4-preview h2,.a4-preview h3{font-size:1.3rem;font-weight:600;margin-top:1rem}
+.a4-preview table{width:100%;border-collapse:collapse;table-layout:fixed}
+.a4-preview td,.a4-preview th{border:1px solid #87958a;padding:4px}

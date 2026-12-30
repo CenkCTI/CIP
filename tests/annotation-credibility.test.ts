@@ -127,3 +127,28 @@ describe("Collection metrics and Fusion assessment filters", () => {
 });
 
 type LoadContext = typeof import("@/lib/projects/ownership").requireOwnedProject;
+
+describe("Fusion exact requirement scope",()=>{
+ const ir="20000000-0000-4000-8000-000000000002";
+ it.each([["direct","direct_requirement_ids"],["inherited","inherited_requirement_ids"],["all","all_requirement_ids"]])("applies %s before pagination with credibility and ATT&CK filters",async(scope,column)=>{
+  const calls:unknown[][]=[];
+  requireOwnedProject.mockResolvedValue({projectId,supabase:{from:(table:string)=>mockQuery(table,calls)}});
+  await loadFusionInventory(projectId,parseInventoryFilters({requirement:ir,requirementScope:scope,credibility:"2",attack:"T1566.002",page:"2"}));
+  const view="fusion_inventory_requirement_scope_v1";
+  const range=calls.findIndex(call=>call[0]===view&&call[1]==="range");
+  expect(calls[range]).toEqual([view,"range",50,99]);
+  expect(calls.slice(0,range)).toContainEqual([view,"contains",column,[ir]]);
+  expect(calls.slice(0,range)).toContainEqual([view,"contains","attack_ids",["T1566.002"]]);
+  expect(calls.slice(0,range)).toContainEqual([view,"eq","annotation_credibility",2]);
+ });
+ it("defaults invalid or omitted scopes to direct",()=>{
+  expect(parseInventoryFilters({}).requirementScope).toBe("direct");
+  expect(parseInventoryFilters({requirementScope:"invalid"}).requirementScope).toBe("direct");
+ });
+ it("fails closed when the scoped view is unavailable",async()=>{
+  const calls:unknown[][]=[];
+  requireOwnedProject.mockResolvedValue({projectId,supabase:{from:(table:string)=>mockQuery(table,calls,table==="fusion_inventory_requirement_scope_v1")}});
+  await expect(loadFusionInventory(projectId,parseInventoryFilters({requirement:ir}))).rejects.toThrow("Requirement scope unavailable");
+  expect(calls.some(call=>call[0]==="fusion_inventory_items")).toBe(false);
+ });
+});

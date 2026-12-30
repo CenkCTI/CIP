@@ -12,7 +12,7 @@ import {
   parseReportPdfAppearance,
   REPORT_PDF_APPEARANCES,
 } from "@/lib/reports/pdf-appearance";
-import { ReportPdfExportLink } from "@/components/reports/report-pdf-export-link";
+import { PdfAppearancePicker } from "@/components/reports/report-pdf-export-link";
 import { parseJsonDoc } from "@/lib/reports/schema";
 
 const fixture=parseJsonDoc({type:"doc",attrs:{version:1},content:[
@@ -41,15 +41,13 @@ describe("CİTEM report PDF export appearance",()=>{
     expect(DARK_REPORT_PDF_PALETTES.forest.ink).toBe("#E6EEE9");
   });
 
-  it("renders a real accessible PDF export picker for the draft and versioned URLs",()=>{
-    const html=renderToStaticMarkup(<ReportPdfExportLink href="/api/projects/p/reports/r/export/pdf?versionId=v1"/>);
+  it("renders an appearance picker without a separate download path",()=>{
+    const html=renderToStaticMarkup(<PdfAppearancePicker value="forest" onChange={()=>{}}/>);
     expect(html).toContain("PDF görünümü");
     expect(html).toContain("Koyu Yeşil");
     expect(html).toContain("Gece Siyahı");
-    expect(html).toContain("versionId=v1&amp;appearance=original");
-    const disabled=renderToStaticMarkup(<ReportPdfExportLink disabled href="/api/projects/p/reports/r/export/pdf"/>);
-    expect(disabled).toContain("Saving before PDF");
-    expect(disabled).not.toContain('href="/api/projects/p/reports/r/export/pdf');
+    expect(html).toContain('value="forest" selected');
+    expect(html).not.toContain("href=");
   });
 
   it("generates real A4 PDF body backgrounds in selected colors while preserving text",async()=>{

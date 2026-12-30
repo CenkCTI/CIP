@@ -14,9 +14,10 @@ const nextConfig: NextConfig = {
     "/api/projects/*/attack-catalog": ["./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],
     "/projects/*/sources/*": ["./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],
     "/projects/*/fusion": ["./data/attack/enterprise-*.json.gz", "./data/attack/enterprise-*.json.sha256"],
-    // Embed the same Turkish-capable Liberation Sans fonts in server-rendered reports.
+    // Include bundled report fonts and the local CİTEM cover logo in serverless exports.
     "/api/projects/*/reports/*/export/*": [
       "./src/lib/reports/assets/*.ttf",
+      "./src/lib/reports/assets/citem-cover-logo.png",
     ],
     // Use a wildcard for the dynamic [id] segment. Picomatch treats bare
     // brackets as a character class, so an unescaped literal "[id]" fails

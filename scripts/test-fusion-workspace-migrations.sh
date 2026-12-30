@@ -79,3 +79,5 @@ fi
 if [[ -f "$ROOT/tests/structured-analysis-integration.sql" ]]; then
   "${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/structured-analysis-integration.sql"
 fi
+"${PSQL[@]}" -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/tests/preview5-acceptance.sql"
+echo "PASS: PREVIEW-5 full-schema report workflow and two-owner isolation"

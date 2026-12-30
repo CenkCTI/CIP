@@ -448,7 +448,7 @@ function SourceNotes({
   );
 }
 
-function AnnotatedPdfDownloadButton({ projectId, sourceId }: { projectId: string; sourceId: string }) {
+function AnnotatedPdfDownloadButton({ projectId, sourceId, assetId }: { projectId: string; sourceId: string; assetId: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -461,7 +461,7 @@ function AnnotatedPdfDownloadButton({ projectId, sourceId }: { projectId: string
           setPending(true);
           setError("");
           try {
-            const response = await fetch(`/api/projects/${projectId}/sources/${sourceId}/exports/annotated-pdf`, { method: "POST" });
+            const response = await fetch(`/api/projects/${projectId}/sources/${sourceId}/exports/annotated-pdf?asset=${encodeURIComponent(assetId)}`, { method: "POST" });
             if (!response.ok) {
               const body = (await response.json().catch(() => ({}))) as { error?: string };
               throw new Error(body.error || "İşaretli PDF üretilemedi.");
@@ -591,8 +591,8 @@ export function SourceReaderWorkspace({
     () => [
       ...localAnnotations.filter((annotation) => !serverAnnotationIds.has(s(annotation.id))),
       ...annotations,
-    ],
-    [annotations, localAnnotations, serverAnnotationIds],
+    ].filter(annotation => s(annotation.asset_id) === s(asset?.id)),
+    [annotations, localAnnotations, serverAnnotationIds, asset?.id],
   );
   const liveAnnotationFragments = useMemo(
     () => [
@@ -600,8 +600,8 @@ export function SourceReaderWorkspace({
       ...localAnnotationFragments.filter(
         (fragment) => !serverAnnotationIds.has(s(fragment.annotation_id)),
       ),
-    ],
-    [annotationFragments, localAnnotationFragments, serverAnnotationIds],
+    ].filter(fragment => liveAnnotations.some(annotation => s(annotation.id) === s(fragment.annotation_id))),
+    [annotationFragments, localAnnotationFragments, serverAnnotationIds, liveAnnotations],
   );
   const liveAnnotationGapLinks = useMemo(
     () => [
@@ -776,7 +776,7 @@ export function SourceReaderWorkspace({
             <button type="button" className="citem-button" aria-label="Open AI Processing Copilot"
               onClick={() => setCopilotOpen(true)}>◈ AI Copilot</button>
           ) : null}
-          {isPdf && asset ? <AnnotatedPdfDownloadButton projectId={projectId} sourceId={s(source.id)} /> : null}
+          {isPdf && asset ? <AnnotatedPdfDownloadButton projectId={projectId} sourceId={s(source.id)} assetId={s(asset.id)} /> : null}
         </div>
       </header>
 

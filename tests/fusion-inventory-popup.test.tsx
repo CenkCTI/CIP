@@ -66,7 +66,7 @@ describe("Fusion Evidence Inventory inline record modal",()=>{
   render(<FusionInventory projectId={item.project_id} items={[item]} count={1} labels={{
    source:{},gap:{},requirement:{},country:{}
   }} filters={filters}/>);
-  await user.click(screen.getByRole("button",{name:/Research screenshot/}));
+  await user.click(screen.getByRole("button",{name:"Open details: Research screenshot"}));
   const modal=await screen.findByRole("dialog",{name:/Research screenshot/});
   expect(modal).toHaveAttribute("aria-modal","true");
   expect(within(modal).queryByText("Open original record")).not.toBeInTheDocument();
@@ -95,11 +95,50 @@ describe("Fusion Evidence Inventory inline record modal",()=>{
   const user=userEvent.setup();
   render(<FusionInventory projectId={item.project_id} items={[item]} count={1}
    labels={{source:{},gap:{},requirement:{},country:{}}} filters={filters}/>);
-  await user.click(screen.getByRole("button",{name:/Research screenshot/}));
+  await user.click(screen.getByRole("button",{name:"Open details: Research screenshot"}));
   const modal=await screen.findByRole("dialog");
   expect(await within(modal).findByText("Canonical vendor")).toBeInTheDocument();
   expect(within(modal).getByText(/Analyst relevance/)).toBeInTheDocument();
   await user.click(within(modal).getByRole("button",{name:"Evidence & provenance"}));
   expect(within(modal).getByText(/Original content/)).toBeInTheDocument();
+ });
+});
+
+describe("Fusion inline quick reading",()=>{
+ const note="Tam analist açıklaması: " + "Uzun kanıt değerlendirmesi. ".repeat(20);
+ const claim="Tam kaynak iddiası: " + "Kampanya hedeflemesi. ".repeat(20);
+ const annotation:FusionInventoryItem={...item,record_id:"ann",record_type:"ANNOTATION",
+  title:"Selected passage",summary:"Short preview",metadata:{comment:note}};
+ const sourceClaim:FusionInventoryItem={...item,record_id:"claim",record_type:"SOURCE_CLAIM",
+  title:"Claim title",summary:claim,metadata:{}};
+ it("expands the actual full note without opening a dialog, and collapses it independently",async()=>{
+  const user=userEvent.setup();
+  render(<FusionInventory projectId={item.project_id} items={[annotation,sourceClaim]} count={2}
+   labels={{source:{},gap:{},requirement:{},country:{}}} filters={filters}/>);
+  const toggle=screen.getByRole("button",{name:"Expand record: Selected passage"});
+  expect(toggle).toHaveAttribute("aria-expanded","false");
+  expect(screen.queryByText("Analyst note",{exact:true})).not.toBeInTheDocument();
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded","true");
+  expect(screen.getByText(note.trim())).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Expand record: Claim title"})).toHaveAttribute("aria-expanded","false");
+  await user.click(toggle);
+  expect(screen.queryByText(note.trim())).not.toBeInTheDocument();
+ });
+ it("expands and collapses all visible record types",async()=>{
+  const user=userEvent.setup();
+  render(<FusionInventory projectId={item.project_id} items={[annotation,sourceClaim,item]} count={3}
+   labels={{source:{},gap:{},requirement:{},country:{}}} filters={filters}/>);
+  await user.click(screen.getByRole("button",{name:"Expand all (3)"}));
+  expect(screen.getByText("Analyst note",{exact:true})).toBeInTheDocument();
+  expect(screen.getByText("Source claim",{exact:true})).toBeInTheDocument();
+  expect(screen.getByText("Evidence description",{exact:true})).toBeInTheDocument();
+  expect(screen.getAllByText(claim.trim())).toHaveLength(2);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button",{name:"Collapse all (3)"}));
+  expect(screen.queryByText("Analyst note",{exact:true})).not.toBeInTheDocument();
+  expect(screen.queryByText("Source claim",{exact:true})).not.toBeInTheDocument();
+  expect(screen.queryByText("Evidence description",{exact:true})).not.toBeInTheDocument();
  });
 });
