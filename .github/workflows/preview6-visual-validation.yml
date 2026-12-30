@@ -1,0 +1,31 @@
+name: PREVIEW-6 TechINT visual foundation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/components/techint/**'
+      - 'src/lib/baykush-node/**'
+      - 'src/app/techint/global/**'
+      - 'src/app/techint/discovery/**'
+      - 'tests/node-provenance-page.test.tsx'
+      - '.github/workflows/preview6-visual-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: preview6-visual-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  visual-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test -- src/components/techint/visual-format.test.ts src/components/techint/node-series-chart.test.tsx src/components/techint/measurement-visuals.test.tsx src/components/techint/measurement-data-table.test.tsx src/lib/baykush-node/global-contract.test.ts src/components/techint/global-controls.test.tsx src/components/techint/overview.test.tsx src/components/techint/vulnerability.test.tsx src/components/techint/malware.test.tsx src/components/techint/routing-intelligence.test.tsx src/components/techint/discovery-workbench.test.tsx src/components/techint/discovery-page.test.tsx src/components/techint/factual-changes.test.tsx tests/node-provenance-page.test.tsx src/components/techint/source-catalog.test.tsx src/components/techint/global-source-page.test.tsx src/components/techint/public-techint-demo.test.tsx
